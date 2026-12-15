@@ -13,9 +13,10 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_MOCK", "1");
 });
 
+const onView = vi.fn();
 function Of({ id }: { id: string }) {
   const pkg = usePackage(id).data;
-  return pkg ? <DocumentsPanel pkg={pkg} /> : null;
+  return pkg ? <DocumentsPanel pkg={pkg} onView={onView} /> : null;
 }
 const panel = () => screen.findByRole("region", { name: "Sənədlər və versiyalar" });
 
@@ -26,10 +27,11 @@ test("INV-1042: one card per document type with version, file, status and proven
   expect(invoice).toHaveTextContent(/v\d+/);
   expect(invoice).toHaveTextContent(/\.pdf|\.png|\.jpg|\.xlsx/i);
   expect(invoice).toHaveTextContent(/hash [0-9a-f]{8}/);
-  expect(within(invoice).getByRole("button", { name: "Bax" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  ); // viewer: W-09
+  // the file's first page; no quote is invented for it
+  within(invoice).getByRole("button", { name: "Faktura: faylın 1-ci səhifəsinə bax" }).click();
+  expect(onView).toHaveBeenCalledWith(
+    expect.objectContaining({ evidence: expect.objectContaining({ page: 1, quote: "" }) }),
+  );
   // the order link is not confirmed yet on INV-1042
   expect(within(p).getByRole("article", { name: "Sifariş" })).toHaveTextContent(
     "Uyğunlaşdırma gözləyir",
@@ -48,7 +50,7 @@ test("previous versions are listed for audit, newest first", async () => {
       found = d.result.current.data!;
   }
   expect(found).toBeDefined();
-  render(<DocumentsPanel pkg={found!} />);
+  render(<DocumentsPanel pkg={found!} onView={vi.fn()} />);
   expect(
     screen.getByText(/^Əvvəlki versiyalar \(\d+\) — audit üçün saxlanılır$/),
   ).toBeInTheDocument();
@@ -63,7 +65,7 @@ const bare = (requireDelivery: boolean) =>
   }) as unknown as Schemas["PackageDetail"];
 
 test("a missing required document: 'no document' is not 'unreadable'", () => {
-  render(<DocumentsPanel pkg={bare(true)} />);
+  render(<DocumentsPanel pkg={bare(true)} onView={vi.fn()} onUpload={vi.fn()} />);
   const delivery = screen.getByRole("article", { name: "Təhvil sənədi" });
   expect(delivery).toHaveTextContent("Təhvil sənədi yoxdur");
   expect(delivery).toHaveTextContent(
@@ -72,8 +74,15 @@ test("a missing required document: 'no document' is not 'unreadable'", () => {
   expect(within(delivery).getByRole("button", { name: "Yüklə" })).toBeInTheDocument();
 });
 
+test("a role that may not upload is offered no upload at all", () => {
+  render(<DocumentsPanel pkg={bare(true)} onView={vi.fn()} />);
+  expect(
+    within(screen.getByRole("article", { name: "Təhvil sənədi" })).queryByRole("button"),
+  ).toBeNull();
+});
+
 test("a missing optional document is just noted", () => {
-  render(<DocumentsPanel pkg={bare(false)} />);
+  render(<DocumentsPanel pkg={bare(false)} onView={vi.fn()} />);
   const delivery = screen.getByRole("article", { name: "Təhvil sənədi" });
   expect(delivery).toHaveTextContent("Bu müştəri üçün tələb olunmur.");
   expect(within(delivery).queryByRole("button")).toBeNull();

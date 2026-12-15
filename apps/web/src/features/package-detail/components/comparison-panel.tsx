@@ -1,7 +1,7 @@
 import type { Schemas } from "@payproof/api-client";
 import { formatMoney, formatQuantity } from "@payproof/api-client/format";
 import { detailText as t } from "@payproof/api-client/i18n";
-import { CircleHelp, CircleX, Eye, Info, Pencil, Sparkles } from "lucide-react";
+import { CircleHelp, CircleX, Eye, Info, Pencil } from "lucide-react";
 import { Fragment } from "react";
 import { Panel } from "@/components/ui/layout";
 import { cn } from "@/lib/utils";
@@ -12,12 +12,12 @@ type Cell = Schemas["ComparisonCell"];
 type Column = "invoice" | "order" | "delivery";
 
 /** "lines[KY-10].unit_price" → "KY-10" (the row key, not the display text). */
-const lineCode = (key: string) => /^lines\[(.+?)\]/.exec(key)?.[1] ?? "";
+export const lineCode = (key: string) => /^lines\[(.+?)\]/.exec(key)?.[1] ?? "";
 
-const COLUMNS: Column[] = ["invoice", "order", "delivery"];
+export const COLUMNS: Column[] = ["invoice", "order", "delivery"];
 
 /** Decimal strings stay strings: money and quantities go through the shared formatters. */
-function display(row: Row, cell: Cell) {
+export function display(row: Row, cell: Cell) {
   if (cell.value === null) return cell.state === "unknown" ? t.notRead : "—";
   if (row.key.endsWith(".qty")) return formatQuantity(cell.value);
   if (cell.currency) return formatMoney(cell.value, cell.currency);
@@ -25,7 +25,7 @@ function display(row: Row, cell: Cell) {
 }
 
 // colour is never the only signal: icon + words (sr-only) go with it
-const STATE = {
+export const STATE = {
   mismatch: { cls: "bg-danger-bg text-danger font-semibold", Icon: CircleX, sr: "mismatchSr" },
   unknown: { cls: "bg-warning-bg text-warning font-semibold", Icon: CircleHelp, sr: "unknownSr" },
 } as const;
@@ -49,13 +49,7 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
     <Panel
       title={t.comparison}
       flush
-      className="[grid-area:compare]"
-      actions={
-        <span className="bg-surface-2 text-text-2 border-border inline-flex items-center gap-1 rounded-sm border px-1.5 py-px text-[11px] font-bold">
-          <Sparkles aria-hidden className="size-3" />
-          {t.aiSourced}
-        </span>
-      }
+      actions={<span className="text-text-3 text-xs">{t.aiSourced}</span>}
     >
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
