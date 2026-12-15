@@ -15,10 +15,11 @@ beforeEach(() => {
 
 test("INV-1044: the price cell's source opens on the cited line, focus returns afterwards", async () => {
   renderWithQuery(<PackageDetailScreen id={mockIds.pkg("pkg_1044")} />);
-  const open = await screen.findByRole("button", {
+  // The open R-005 issue and the full comparison table both link the same cell.
+  const [open] = await screen.findAllByRole("button", {
     name: "Mənbəyə bax: KY-10 Vahid qiymət (Faktura)",
   });
-  await userEvent.click(open);
+  await userEvent.click(open!);
   const dialog = await screen.findByRole("dialog", { name: /^Faktura · .+ · v1$/ });
   expect(dialog).toHaveAccessibleDescription("Səhifə 1 · KY-10 Vahid qiymət");
   const quote = "Kərə yağı 82%, 10 kq blok — 50 blok × 110,00";
@@ -27,7 +28,7 @@ test("INV-1044: the price cell's source opens on the cited line, focus returns a
   expect(dialog).toHaveTextContent("Vurğulama koordinatı yoxdur — səhifə və sitat göstərilir.");
   await userEvent.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(open).toHaveFocus();
+  expect(open!).toHaveFocus();
 });
 
 const version = (id: string, n: number, source_kind: "pdf" | "scan" = "pdf") =>
@@ -42,6 +43,8 @@ const pkg = (current: Schemas["DocumentVersion"], history: Schemas["DocumentVers
     customer: { name: "C Restoran Qrupu" },
     documents: [{ id: "d1", type: "invoice", current, history }],
     fields: [],
+    checks: [],
+    comparison: { rows: [] },
   }) as unknown as Schemas["PackageDetail"];
 const evidence = (document_version_id: string) => ({
   document_version_id,
