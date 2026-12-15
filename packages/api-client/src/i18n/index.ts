@@ -39,6 +39,7 @@ export * from "./texts/tasks";
 export * from "./texts/customers";
 export * from "./texts/audit";
 export * from "./texts/dashboard";
+export * from "./texts/queue";
 export * from "./texts/notifications";
 export * from "./texts/shell";
 export * from "./texts/common";
