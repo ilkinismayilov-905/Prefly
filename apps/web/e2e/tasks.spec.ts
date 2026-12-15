@@ -10,8 +10,9 @@ test("a task from a failing check: created, taken, sent back by the rule — nev
   page,
 }) => {
   await enter(page, "/packages/INV-1042");
-  const checks = page.getByRole("region", { name: "Yoxlamalar" });
-  const card = checks.getByRole("article", { name: /^R-001/ });
+  // R-001 is the first discrepancy, open by default
+  const card = page.getByRole("region", { name: "Uyğunsuzluqlar" });
+  await expect(card.getByRole("button", { name: /R-001/, expanded: true })).toBeVisible();
   await card.getByRole("button", { name: "Tapşırıq yarat" }).click();
   const dialog = page.getByRole("dialog", { name: "Düzəliş tapşırığı yarat" });
   await expect(dialog.getByLabel("Məsul şəxs")).toHaveValue(/.+/); // the rule's usual owner
@@ -20,7 +21,7 @@ test("a task from a failing check: created, taken, sent back by the rule — nev
   const created = page.getByText(/^T-\d+ yaradıldı: Leyla Rzayeva/);
   await expect(created).toBeVisible();
   const number = (await created.textContent())!.split(" ")[0]!;
-  // the card now shows the open task instead of the create button
+  // the issue now shows the open task instead of the create button
   await expect(
     card.getByRole("link", { name: new RegExp(`^${number} · Leyla Rzayeva`) }),
   ).toBeVisible();

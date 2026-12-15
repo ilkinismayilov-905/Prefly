@@ -5,7 +5,7 @@ const pkgUrl = (n: number) => `/packages/INV-${n}`;
 
 async function open(page: Page, n: number) {
   await signIn(page, AYGUN, pkgUrl(n));
-  await expect(page.getByRole("region", { name: "Yoxlamalar" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Uyğunsuzluqlar" })).toBeVisible();
 }
 const status = (page: Page) => page.getByRole("heading", { level: 1 }).locator("..");
 

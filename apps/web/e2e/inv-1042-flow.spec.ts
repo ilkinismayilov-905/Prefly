@@ -39,11 +39,9 @@ test("INV-1042 end to end: operator fixes every problem, approver approves and e
   await page.getByRole("button", { name: "İmzaya bax və təsdiqlə" }).click();
   await page.getByRole("button", { name: "İmzanın mövcudluğunu təsdiqləyirəm" }).click();
   await expect(status(page)).toContainText("Təsdiq gözləyir");
-  // the operator cannot approve
-  await expect(page.getByRole("button", { name: "Təsdiqlə" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  // the operator cannot approve: no button, the package waits for the approver
+  await expect(page.getByText("Təsdiqçinin qərarını gözləyir")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Təsdiqlə" })).toHaveCount(0);
 
   // 4. switch to the approver
   await page.getByRole("button", { name: /Aygün Məmmədova/ }).click();
