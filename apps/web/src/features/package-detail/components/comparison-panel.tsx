@@ -55,12 +55,12 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="bg-surface-2 text-text-3 text-left text-xs font-bold uppercase">
-              <th scope="col" className="px-4 py-2">
+            <tr className="bg-surface-2 text-text-3 text-left text-xs font-medium">
+              <th scope="col" className="px-3 py-1.5">
                 {t.comparisonColumns.field}
               </th>
               {COLUMNS.map((key) => (
-                <th key={key} scope="col" className="px-4 py-2">
+                <th key={key} scope="col" className="px-3 py-1.5">
                   {key === "order" && !pkg.link.confirmed
                     ? t.unconfirmed(t.comparisonColumns[key])
                     : t.comparisonColumns[key]}
@@ -76,14 +76,14 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
                     <th
                       scope="rowgroup"
                       colSpan={4}
-                      className="bg-surface-2 text-text-2 px-4 py-1.5 text-left text-xs font-bold"
+                      className="bg-surface-2 text-text-2 px-3 py-1 text-left text-xs font-semibold"
                     >
                       {row.group}
                     </th>
                   </tr>
                 )}
                 <tr className="border-border border-b last:border-b-0">
-                  <th scope="row" className="px-4 py-2.5 text-left font-normal">
+                  <th scope="row" className="px-3 py-1.5 text-left font-normal">
                     {row.label}
                   </th>
                   {COLUMNS.map((key) => {
@@ -96,7 +96,7 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
                         ? STATE[cell.state]
                         : null;
                     return (
-                      <td key={key} className={cn("px-4 py-2.5 tabular-nums", state?.cls)}>
+                      <td key={key} className={cn("px-3 py-1.5 tabular-nums", state?.cls)}>
                         <span className="inline-flex items-center gap-1.5">
                           {state && <state.Icon aria-hidden className="size-4 shrink-0" />}
                           {display(row, cell)}
