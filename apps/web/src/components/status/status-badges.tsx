@@ -37,12 +37,12 @@ export function StatusBadge({ tone, icon: Icon, label, className }: Meta & { cla
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full border border-transparent px-2.5 py-0.5 text-xs leading-[1.3] font-semibold whitespace-nowrap",
+        "inline-flex min-h-5 items-center gap-1 rounded-sm border border-transparent px-1.5 py-px text-xs leading-[1.3] font-medium whitespace-nowrap",
         badgeClass[tone],
         className,
       )}
     >
-      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.4} />
+      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.2} />
       {label}
     </span>
   );

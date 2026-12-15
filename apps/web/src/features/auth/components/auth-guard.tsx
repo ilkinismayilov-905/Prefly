@@ -2,12 +2,11 @@
 
 import { ui } from "@payproof/api-client/i18n";
 import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { getToken } from "@/lib/auth";
+import { getToken, subscribeToken } from "@/lib/auth";
 import { useMe } from "../queries";
 
-const noSubscribe = () => () => {};
 const unknownOnServer = () => undefined; // the server can't see sessionStorage
 
 /**
@@ -16,14 +15,16 @@ const unknownOnServer = () => undefined; // the server can't see sessionStorage
  */
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const token = useSyncExternalStore(noSubscribe, getToken, unknownOnServer);
+  const token = useSyncExternalStore(subscribeToken, getToken, unknownOnServer);
   const me = useMe({ enabled: Boolean(token) });
 
   useEffect(() => {
     if (token === null) router.replace("/login");
   }, [token, router]);
 
-  if (me.data) return children;
+  // keyed by the user: an account switch remounts the whole app (shell, live stream, every
+  // screen), so no component keeps state or a query observer from the previous account
+  if (me.data && token) return <Fragment key={me.data.id}>{children}</Fragment>;
   if (me.isError && me.error.status !== 401)
     return (
       <main role="alert" className="grid min-h-dvh place-items-center gap-3 p-6 text-center">

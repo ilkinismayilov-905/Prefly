@@ -45,20 +45,20 @@ export function Topbar({
       </button>
       <Link
         href="/overview"
-        className="focus-visible:ring-ring flex shrink-0 items-center gap-2.5 rounded-md pointer-coarse:min-h-11 text-lg font-bold tracking-tight outline-none focus-visible:ring-2"
+        className="focus-visible:ring-ring flex shrink-0 items-center gap-2 rounded-md pointer-coarse:min-h-11 text-base font-semibold tracking-tight outline-none focus-visible:ring-2"
       >
-        <PreflyLogo className="size-8" />
+        <PreflyLogo className="size-6" />
         <span className="max-md:sr-only">{loginText.brand}</span>
       </Link>
       <span
         title={shellText.demoTagTitle}
-        className="bg-warning-bg text-warning shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold max-md:hidden"
+        className="border-border text-text-3 shrink-0 rounded-sm border px-1.5 text-[11px] max-md:hidden"
       >
         {shellText.demoTag}
       </span>
 
       <form role="search" onSubmit={search} className="mx-auto w-full max-w-md min-w-0">
-        <label className="border-border-strong bg-surface focus-within:ring-ring flex h-10 items-center gap-2 rounded-md border px-3 pointer-coarse:h-11 focus-within:ring-2">
+        <label className="border-border-strong bg-surface focus-within:ring-ring flex h-8 items-center gap-2 rounded-md border px-2.5 text-sm pointer-coarse:h-11 focus-within:ring-2">
           <Search aria-hidden className="text-text-3 size-4 shrink-0" />
           <span className="sr-only">{shellText.searchLabel}</span>
           <input

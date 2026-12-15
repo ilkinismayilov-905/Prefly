@@ -43,3 +43,15 @@ test("works in memory when sessionStorage throws", async () => {
   auth.setToken("mock.u3");
   expect(auth.getToken()).toBe("mock.u3");
 });
+
+test("tells subscribers when the session changes", async () => {
+  const auth = await load();
+  const seen: (string | null)[] = [];
+  const stop = auth.subscribeToken(() => seen.push(auth.getToken()));
+  auth.setToken("mock.u1");
+  auth.setToken("mock.u1"); // unchanged: no notification
+  auth.setToken("mock.u5");
+  stop();
+  auth.setToken(null);
+  expect(seen).toEqual(["mock.u1", "mock.u5"]);
+});

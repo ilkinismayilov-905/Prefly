@@ -1,7 +1,15 @@
 import type { Schemas } from "@payproof/api-client";
-import { actionLabel, detailText as t } from "@payproof/api-client/i18n";
-import { Check, Download, FileText, Lock, RefreshCw, Upload, type LucideIcon } from "lucide-react";
-import { toast } from "sonner";
+import { actionLabel, detailText as t, reviewText } from "@payproof/api-client/i18n";
+import {
+  Check,
+  Clock,
+  Download,
+  FileText,
+  Lock,
+  RefreshCw,
+  Upload,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Inert, not `disabled`: it stays focusable, so the reason (title → description) can be read.
@@ -47,19 +55,25 @@ export interface ApprovalActions {
   pending: boolean;
 }
 
-/** Header actions by status (prototype `pgPackage`). */
+/**
+ * Header actions by status and role. What the role can never do is not shown at all; what the
+ * role may do but the state does not allow yet stays visible and explains why (inert).
+ */
 export function PackageActions({
   status,
   recheck,
   onUpload,
   approval,
+  role,
 }: {
   status: Schemas["PackageStatus"];
-  /** Re-run the rules on the current version (live since W-10). */
-  recheck: { onClick: () => void; pending: boolean };
+  /** Re-run the rules on the current version; absent when the role or state may not edit. */
+  recheck?: { onClick: () => void; pending: boolean };
   /** Absent: the role may not upload (the server checks it again). */
   onUpload?: () => void;
   approval: ApprovalActions;
+  /** Role permissions (`/me`), independent of the package state. */
+  role: { approve: boolean; export: boolean };
 }) {
   const primary =
     status === "READY_FOR_APPROVAL" ? (
@@ -68,15 +82,14 @@ export function PackageActions({
           <Check aria-hidden />
           {actionLabel.confirm}
         </Button>
+      ) : role.approve ? (
+        <Inert primary icon={Lock} label={actionLabel.confirm} reason={t.approverOnly} />
       ) : (
-        // visible and explained: the operator learns who approves instead of finding nothing
-        <Inert
-          primary
-          icon={Lock}
-          label={actionLabel.confirm}
-          reason={t.approverOnly}
-          onClick={() => toast.warning(t.approverOnly)}
-        />
+        // not an action for this role: say who decides instead
+        <span className="text-text-2 inline-flex items-center gap-1.5 px-1 text-sm">
+          <Clock aria-hidden className="size-4" />
+          {reviewText.awaitingApprover}
+        </span>
       )
     ) : status === "APPROVED_READY" ? (
       approval.onExport ? (
@@ -85,7 +98,7 @@ export function PackageActions({
           {t.export}
         </Button>
       ) : (
-        <Inert primary icon={Download} label={t.export} reason={t.noExport} />
+        role.export && <Inert primary icon={Download} label={t.export} reason={t.noExport} />
       )
     ) : status === "EXPORTED" ? (
       <Button
@@ -98,34 +111,36 @@ export function PackageActions({
         {t.reExport}
       </Button>
     ) : (
-      <Inert
-        primary
-        icon={Lock}
-        label={actionLabel.confirm}
-        reason={status === "PROCESSING" ? t.stillProcessing : t.blocked}
-      />
+      role.approve && (
+        <Inert
+          primary
+          icon={Lock}
+          label={actionLabel.confirm}
+          reason={status === "PROCESSING" ? t.stillProcessing : t.blocked}
+        />
+      )
     );
   return (
     <>
-      <Button
-        variant="outline"
-        size="lg"
-        aria-disabled={recheck.pending}
-        onClick={() => recheck.pending || recheck.onClick()}
-      >
-        <RefreshCw
-          aria-hidden
-          className={recheck.pending ? "motion-safe:animate-spin" : undefined}
-        />
-        {recheck.pending ? t.rechecking : t.recheck}
-      </Button>
-      {onUpload ? (
+      {recheck && (
+        <Button
+          variant="outline"
+          size="lg"
+          aria-disabled={recheck.pending}
+          onClick={() => recheck.pending || recheck.onClick()}
+        >
+          <RefreshCw
+            aria-hidden
+            className={recheck.pending ? "motion-safe:animate-spin" : undefined}
+          />
+          {recheck.pending ? t.rechecking : t.recheck}
+        </Button>
+      )}
+      {onUpload && (
         <Button variant="outline" size="lg" onClick={onUpload}>
           <Upload aria-hidden />
           {t.upload}
         </Button>
-      ) : (
-        <Inert icon={Upload} label={t.upload} reason={t.noEdit} />
       )}
       <Button
         variant="outline"

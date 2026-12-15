@@ -29,6 +29,17 @@ test("switches to another demo account from the keyboard", async () => {
     /Təsdiqçi/,
   );
   expect(getToken()).toBe(`mock.${mockIds.user("u2")}`);
+  // a new session lands on the overview: the page left open may not suit the new role
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/overview"));
+});
+
+test("a switch drops everything cached for the previous account", async () => {
+  const { client } = renderWithQuery(<UserMenu />);
+  client.setQueryData(["packages", "detail", "x"], { secret: "Aygün's view" });
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitemradio", { name: /Kamran Babayev/ }));
+  await screen.findByRole("button", { name: /Kamran Babayev/ });
+  expect(client.getQueryData(["packages", "detail", "x"])).toBeUndefined();
 });
 
 test("dev: resets the demo after a confirmation, then shows the overview", async () => {

@@ -23,3 +23,52 @@ export const sameRules = (a: Rules, b: Rules) =>
   a.require_delivery === b.require_delivery &&
   a.require_signature === b.require_signature &&
   a.tolerance === b.tolerance;
+
+export const RULE_KEYS = [
+  "require_po",
+  "require_delivery",
+  "require_signature",
+  "tolerance",
+] as const;
+export type RuleKey = (typeof RULE_KEYS)[number];
+export type RuleChange =
+  | { key: Exclude<RuleKey, "tolerance">; from: boolean; to: boolean }
+  | { key: "tolerance"; from: string; to: string };
+
+/** What a new version would change, field by field (also used between history versions). */
+export function diffRules(from: Rules, to: Rules): RuleChange[] {
+  return RULE_KEYS.filter((k) => from[k] !== to[k]).map(
+    (key) => ({ key, from: from[key], to: to[key] }) as RuleChange,
+  );
+}
+
+export type CoverageState = "checked" | "off" | "with_delivery";
+export const COVERED_RULES = [
+  "R-001",
+  "R-002",
+  "R-003",
+  "R-004",
+  "R-005",
+  "R-006",
+  "R-007",
+  "R-008",
+  "R-009",
+] as const;
+
+/**
+ * Which checks a rule set switches on (docs/architecture/rules-engine.md). Only R-001, R-007 and
+ * R-008 read the flags; R-008 is NOT_APPLICABLE when there is no delivery document, so without
+ * `require_delivery` it runs only on packages that have one. R-009 always runs, with the tolerance.
+ */
+export function coverage(
+  r: Rules,
+): { rule: (typeof COVERED_RULES)[number]; state: CoverageState }[] {
+  const of = (rule: string): CoverageState => {
+    if (rule === "R-001") return r.require_po ? "checked" : "off";
+    if (rule === "R-007") return r.require_delivery ? "checked" : "off";
+    if (rule === "R-008")
+      return !r.require_signature ? "off" : r.require_delivery ? "checked" : "with_delivery";
+    return "checked";
+  };
+  return COVERED_RULES.map((rule) => ({ rule, state: of(rule) }));
+}

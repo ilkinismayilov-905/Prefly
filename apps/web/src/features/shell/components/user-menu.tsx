@@ -42,13 +42,22 @@ export function UserMenu() {
   const [confirmReset, setConfirmReset] = useState(false);
   if (!me) return null;
 
+  // the previous session ends and the new one starts on the overview: the current page may be one
+  // the new role cannot use, and the whole app remounts for the new user (AuthGuard)
   const switchTo = (id: string) => {
-    if (id === me.id) return;
-    login.mutate(id, {
-      onSuccess: ({ user }) => toast.success(loginText.signedInAs(user.full_name)),
-    });
+    if (id === me.id || login.isPending) return;
+    // mutateAsync, not a mutate callback: this menu unmounts with the old account's app, and
+    // React Query drops the callbacks of an unmounted observer
+    login.mutateAsync(id).then(
+      ({ user }) => {
+        router.replace("/overview");
+        toast.success(loginText.signedInAs(user.full_name));
+      },
+      () => {}, // the global handler already explains the error
+    );
   };
   const signOut = () => {
+    void queryClient.cancelQueries();
     setToken(null);
     queryClient.clear();
     router.replace("/login");

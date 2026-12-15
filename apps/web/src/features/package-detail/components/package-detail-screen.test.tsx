@@ -19,12 +19,13 @@ test("loading, then breadcrumb and header with the package's key facts", async (
     "/packages",
   );
   expect(crumb).toHaveTextContent("INV-1042");
-  const meta = screen.getByRole("list", { name: "Paket məlumatları" });
-  expect(meta).toHaveTextContent("B Mağazalar Şəbəkəsi");
-  expect(meta).toHaveTextContent("Məbləğ: 12.000,00 AZN");
-  expect(meta).toHaveTextContent(/Tarix: \d{2}\.\d{2}\.\d{4}/);
-  expect(meta).toHaveTextContent(/Qayda dəsti: v\d+/);
-  expect(meta).toHaveTextContent("Məsul: Aygün Məmmədova");
+  const meta = within(screen.getByLabelText("Paket məlumatları"));
+  const fact = (term: string) => meta.getByText(term, { selector: "dt" }).nextElementSibling;
+  expect(fact("Müştəri")).toHaveTextContent("B Mağazalar Şəbəkəsi");
+  expect(fact("Məbləğ")).toHaveTextContent("12.000,00 AZN");
+  expect(fact("Tarix")).toHaveTextContent(/^\d{2}\.\d{2}\.\d{4}$/);
+  expect(fact("Qayda dəsti")).toHaveTextContent(/^v\d+$/);
+  expect(fact("Məsul")).toHaveTextContent("Aygün Məmmədova");
   expect(screen.getByText(/^Paket v\d+$/)).toBeInTheDocument();
 });
 
@@ -37,13 +38,13 @@ test("a missing package says so and leads back to the list", async () => {
   );
 });
 
-test("the three detail areas sit in one container-query grid (prototype .pd-grid)", async () => {
+test("discrepancies come first, then the full comparison and the documents", async () => {
   renderWithQuery(<PackageDetailScreen id={PKG_1042} />);
   const docs = await screen.findByRole("region", { name: "Sənədlər və versiyalar" });
-  const grid = docs.parentElement!;
-  expect(grid).toHaveClass("grid");
-  expect(within(grid).getByRole("region", { name: "Müqayisə" })).toBeInTheDocument(); // W-09
-  expect(within(grid).getByRole("region", { name: "Yoxlamalar" })).toBeInTheDocument(); // W-10
+  const regions = within(docs.parentElement!).getAllByRole("region");
+  expect(
+    regions.map((r) => r.getAttribute("aria-labelledby") && r.querySelector("h2")?.textContent),
+  ).toEqual(["Uyğunsuzluqlar", "Müqayisə", "Sənədlər və versiyalar"]);
 });
 
 test("PROCESSING: only the banner and history, no results yet", async () => {
@@ -54,11 +55,12 @@ test("PROCESSING: only the banner and history, no results yet", async () => {
   expect(screen.queryByRole("region", { name: "Sənədlər və versiyalar" })).toBeNull();
 });
 
-test("INV-1042: the order choice opens from the check card and from the banner", async () => {
+test("INV-1042: the order choice opens from the open issue and from the banner", async () => {
   const { default: userEvent } = await import("@testing-library/user-event");
   renderWithQuery(<PackageDetailScreen id={PKG_1042} />);
-  const checks = await screen.findByRole("region", { name: "Yoxlamalar" });
-  await userEvent.click(within(checks).getAllByRole("button", { name: "Sifarişi seç" })[0]!);
+  const issues = await screen.findByRole("region", { name: "Uyğunsuzluqlar" });
+  await userEvent.click(within(issues).getByRole("button", { name: /R-002/, expanded: false }));
+  await userEvent.click(within(issues).getByRole("button", { name: "Sifarişi seç" }));
   expect(
     await screen.findByRole("dialog", { name: "INV-1042: sifarişi seçin və təsdiqləyin" }),
   ).toBeInTheDocument();
@@ -68,4 +70,15 @@ test("INV-1042: the order choice opens from the check card and from the banner",
   expect(
     await screen.findByRole("dialog", { name: "INV-1042: sifarişi seçin və təsdiqləyin" }),
   ).toBeInTheDocument();
+});
+
+test("readonly (Kamran): the same package, with nothing to act on", async () => {
+  setToken(`mock.${mockIds.user("u5")}`);
+  renderWithQuery(<PackageDetailScreen id={PKG_1042} />);
+  const issues = await screen.findByRole("region", { name: "Uyğunsuzluqlar" });
+  expect(await screen.findByText("Yalnız baxış")).toBeInTheDocument();
+  expect(within(issues).getAllByRole("button", { name: /^Mənbəyə bax/ }).length).toBeGreaterThan(0);
+  for (const name of ["Bax və təsdiqlə", "Sifarişi seç", "Yenidən yoxla", "Tapşırıq yarat"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  expect(screen.queryByRole("button", { name: /yüklə/i })).toBeNull();
 });

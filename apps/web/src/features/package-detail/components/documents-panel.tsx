@@ -1,6 +1,11 @@
 import type { Schemas } from "@payproof/api-client";
 import { formatDateTime } from "@payproof/api-client/format";
-import { detailText as t, documentsText as d, documentTypeLabel } from "@payproof/api-client/i18n";
+import {
+  detailText as t,
+  documentsText as d,
+  documentTypeLabel,
+  reviewText,
+} from "@payproof/api-client/i18n";
 import {
   ChevronRight,
   Info,
@@ -17,22 +22,21 @@ import { DocumentStatusBadge, StatusBadge } from "@/components/status/status-bad
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/layout";
 import { cn } from "@/lib/utils";
-import { Inert } from "./package-actions";
+import type { SourceSelection } from "./evidence-pane";
 
 type Pkg = Schemas["PackageDetail"];
 type DocType = Schemas["DocumentType"];
 /** Absent: the role may not upload (the server checks it again). */
 type OnUpload = ((type: "invoice" | "delivery") => void) | undefined;
 
+// absent for a role that may not upload: nothing to offer, the server checks again anyway
 const UploadButton = ({ label, onClick }: { label: string; onClick?: () => void }) =>
   onClick ? (
     <Button variant="outline" size="sm" onClick={onClick}>
       <Upload aria-hidden />
       {label}
     </Button>
-  ) : (
-    <Inert size="sm" icon={Upload} label={label} reason={t.noEdit} />
-  );
+  ) : null;
 
 const TYPES: DocType[] = ["invoice", "order", "delivery"];
 const ICON: Record<DocType, LucideIcon> = {
@@ -70,7 +74,7 @@ function Missing({ type, pkg, onUpload }: { type: DocType; pkg: Pkg; onUpload: O
           </div>
         </div>
       </div>
-      {required && (
+      {required && onUpload && (
         <div className="mt-2">
           <UploadButton label={d.upload} onClick={onUpload && (() => onUpload("delivery"))} />
         </div>
@@ -83,10 +87,12 @@ function DocumentCard({
   doc,
   pkg,
   onUpload,
+  onView,
 }: {
   doc: Schemas["Document"];
   pkg: Pkg;
   onUpload: OnUpload;
+  onView: (selection: SourceSelection) => void;
 }) {
   const v = doc.current;
   const Icon = ICON[doc.type];
@@ -114,8 +120,22 @@ function DocumentCard({
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <Inert size="sm" icon={Eye} label={d.view} reason={t.soon} />
-        {doc.type !== "order" && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={reviewText.viewDocument(label)}
+          // the file's first page; no quote is invented for it
+          onClick={() =>
+            onView({
+              evidence: { document_version_id: v.id, page: 1, quote: "", bbox: null },
+              label: `${label} · ${v.file_name}`,
+            })
+          }
+        >
+          <Eye aria-hidden />
+          {d.view}
+        </Button>
+        {doc.type !== "order" && onUpload && (
           <UploadButton
             label={d.newVersion}
             onClick={onUpload && (() => onUpload(doc.type as "invoice" | "delivery"))}
@@ -149,13 +169,21 @@ function DocumentCard({
 }
 
 /** Documents and their versions (prototype `docsPanel`). */
-export function DocumentsPanel({ pkg, onUpload }: { pkg: Pkg; onUpload?: OnUpload }) {
+export function DocumentsPanel({
+  pkg,
+  onUpload,
+  onView,
+}: {
+  pkg: Pkg;
+  onUpload?: OnUpload;
+  onView: (selection: SourceSelection) => void;
+}) {
   return (
     <Panel title={t.documents} className="flex flex-col gap-3 [grid-area:docs]">
       {TYPES.map((type) => {
         const doc = pkg.documents.find((x) => x.type === type);
         return doc ? (
-          <DocumentCard key={type} doc={doc} pkg={pkg} onUpload={onUpload} />
+          <DocumentCard key={type} doc={doc} pkg={pkg} onUpload={onUpload} onView={onView} />
         ) : (
           <Missing key={type} type={type} pkg={pkg} onUpload={onUpload} />
         );

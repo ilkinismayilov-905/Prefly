@@ -2,7 +2,7 @@ import { unwrap, type ApiError, type Schemas } from "@payproof/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 // files, not indexes: those features import this one
 import { dashboardKeys } from "@/features/dashboard/queries";
-import { packageKeys } from "@/features/packages/queries";
+import { packageKeys, usePackageList } from "@/features/packages/queries";
 import { taskKeys } from "@/features/tasks/queries";
 import { api } from "@/lib/api";
 
@@ -65,4 +65,24 @@ export function useCreateRequirementSet(customerId: string) {
         ),
       ),
   });
+}
+
+// A new rule set re-checks every package of the customer that is not processing and not exported
+// (ADR-0009); approved ones lose their approval. Counted from the list, never estimated.
+const RECHECKED = ["NEEDS_REVIEW", "NEEDS_FIX", "READY_FOR_APPROVAL", "APPROVED_READY"] as const;
+
+/** How many packages a new version of this customer's rules would touch; null while unknown. */
+export function useRuleImpact(customerId: string) {
+  const recheck = usePackageList({ customer_id: customerId, status: [...RECHECKED], limit: 1 });
+  const approvals = usePackageList({
+    customer_id: customerId,
+    status: ["APPROVED_READY"],
+    limit: 1,
+  });
+  const ready = (q: typeof recheck) => (q.isPlaceholderData ? undefined : q.data?.total_count);
+  return {
+    recheck: ready(recheck),
+    approvals: ready(approvals),
+    isError: recheck.isError || approvals.isError,
+  };
 }

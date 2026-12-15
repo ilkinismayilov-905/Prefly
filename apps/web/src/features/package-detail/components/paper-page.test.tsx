@@ -17,6 +17,12 @@ const pkg = {
     { evidence: ev("Başqa səhifə", 2) },
     { evidence: ev("Başqa versiya", 1, "v0") },
   ],
+  checks: [{ evidence: [ev("Cəmi: 5 500,00 AZN")] }],
+  comparison: {
+    rows: [
+      { invoice: { evidence: ev("") }, order: { evidence: null }, delivery: { evidence: null } },
+    ],
+  },
 } as unknown as Schemas["PackageDetail"];
 const version = {
   id: "v1",
@@ -37,6 +43,7 @@ test("shows the extracted text of this page and version, with the cited quote ma
   expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
     "Sifariş №: PO-388",
     "Kərə yağı — 50 blok × 110,00",
+    "Cəmi: 5 500,00 AZN",
   ]);
   expect(screen.getByRole("mark")).toHaveTextContent("Kərə yağı — 50 blok × 110,00");
   expect(screen.getByText("Səhifə 1")).toBeInTheDocument();

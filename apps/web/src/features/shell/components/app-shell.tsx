@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside
           className={cn(
             "bg-surface border-border shrink-0 border-r transition-[width] duration-base ease-base max-md:hidden",
-            collapsed ? "w-[72px]" : "w-60",
+            collapsed ? "w-[56px]" : "w-52",
           )}
         >
           <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />

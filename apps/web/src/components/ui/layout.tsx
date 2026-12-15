@@ -13,12 +13,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-3xl leading-tight font-bold tracking-tight">{title}</h1>
-        {description && <p className="text-text-2 mt-1">{description}</p>}
+        <h1 className="text-xl leading-tight font-semibold tracking-tight">{title}</h1>
+        {description && <p className="text-text-2 mt-0.5 max-w-3xl text-sm">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-1.5">{actions}</div>}
     </div>
   );
 }
@@ -43,14 +43,19 @@ export function Panel({
     <section
       aria-labelledby={title ? headingId : undefined}
       className={cn(
-        "bg-surface border-border shadow-1 min-w-0 rounded-lg border",
-        !flush && "p-4",
+        "bg-surface border-border min-w-0 rounded-md border",
+        !flush && "p-3",
         className,
       )}
     >
       {title && (
-        <div className={cn("flex items-center justify-between gap-2", flush ? "p-4" : "mb-3")}>
-          <h2 id={headingId} className="text-lg font-bold">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2",
+            flush ? "border-border border-b px-3 py-2" : "mb-2",
+          )}
+        >
+          <h2 id={headingId} className="text-sm font-semibold">
             {title}
           </h2>
           {actions}
@@ -88,13 +93,16 @@ export function Banner({
   const { box, icon: iconColor, Icon } = tones[tone];
   const Glyph = icon ?? Icon;
   return (
-    <div className={cn("flex items-start gap-3 rounded-lg border p-4", box, className)} {...props}>
-      <Glyph aria-hidden className={cn("mt-px size-[22px] shrink-0", iconColor)} />
+    <div
+      className={cn("flex items-start gap-2.5 rounded-md border px-3 py-2.5", box, className)}
+      {...props}
+    >
+      <Glyph aria-hidden className={cn("mt-0.5 size-4 shrink-0", iconColor)} />
       <div className="min-w-0">
-        <p className="text-md font-bold">{title}</p>
-        {children && <div className="text-text-2 mt-0.5 text-sm">{children}</div>}
+        <p className="text-sm font-semibold">{title}</p>
+        {children && <div className="text-text-2 mt-0.5 text-xs">{children}</div>}
       </div>
-      {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex flex-wrap gap-1.5">{actions}</div>}
     </div>
   );
 }
@@ -116,9 +124,9 @@ export function EmptyState({
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
-    <div className="text-text-2 flex flex-col items-center gap-2 px-6 py-10 text-center">
-      <Icon aria-hidden className="text-text-3 size-10" strokeWidth={1.6} />
-      <Heading className="text-text text-lg font-semibold">{title}</Heading>
+    <div className="text-text-2 flex flex-col items-center gap-1.5 px-6 py-8 text-center">
+      <Icon aria-hidden className="text-text-3 size-6" strokeWidth={1.6} />
+      <Heading className="text-text text-sm font-semibold">{title}</Heading>
       {description && <p className="max-w-[360px] text-sm">{description}</p>}
       {action}
     </div>

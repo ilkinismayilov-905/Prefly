@@ -31,20 +31,20 @@ export function LoginScreen() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6">
       <LocaleSwitch />
-      <div className="bg-surface border-border shadow-2 w-full max-w-md overflow-hidden rounded-xl border">
-        <header className="bg-brand text-brand-foreground flex flex-col gap-2 px-6 py-8">
-          <span className="bg-surface grid size-14 place-items-center rounded-xl">
-            <PreflyLogo className="size-11" />
+      <div className="bg-surface border-border w-full max-w-sm rounded-md border">
+        <header className="border-border flex flex-col gap-1 border-b px-5 py-4">
+          <span className="flex items-center gap-2">
+            <PreflyLogo className="size-6" />
+            <h1 className="text-base font-semibold tracking-tight">{loginText.brand}</h1>
+            <span className="border-border text-text-3 ml-auto inline-flex items-center gap-1 rounded-sm border px-1.5 text-[11px]">
+              <Info aria-hidden className="size-3" />
+              {loginText.demoBadge}
+            </span>
           </span>
-          <h1 className="text-3xl font-semibold tracking-tight">{loginText.brand}</h1>
-          <p className="opacity-90">{loginText.tagline}</p>
-          <span className="inline-flex w-fit items-center gap-1 rounded-full bg-brand-foreground/20 px-3 py-1 text-sm">
-            <Info aria-hidden className="size-4" />
-            {loginText.demoBadge}
-          </span>
+          <p className="text-text-2 text-sm">{loginText.tagline}</p>
         </header>
-        <section className="flex flex-col gap-3 p-6">
-          <h2 id="login-pick" className="text-lg font-semibold">
+        <section className="flex flex-col gap-2.5 p-5">
+          <h2 id="login-pick" className="text-sm font-semibold">
             {loginText.pickTitle}
           </h2>
           {users.isPending && (
@@ -62,12 +62,12 @@ export function LoginScreen() {
           )}
           {users.data && (
             // Native radios: one tab stop, arrow keys, "1 of 3" for screen readers.
-            <div role="radiogroup" aria-labelledby="login-pick" className="flex flex-col gap-3">
+            <div role="radiogroup" aria-labelledby="login-pick" className="flex flex-col gap-1.5">
               {users.data.map((u) => (
                 <label
                   key={u.id}
                   className={cn(
-                    "border-border bg-surface relative flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-lg border-[1.5px] px-4 py-3 transition duration-base ease-base",
+                    "border-border bg-surface hover:bg-surface-2 relative flex w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 transition duration-base ease-base pointer-coarse:min-h-11",
                     "has-checked:border-brand has-checked:bg-brand-50 has-focus-visible:ring-ring has-focus-visible:ring-2",
                   )}
                 >
@@ -80,25 +80,24 @@ export function LoginScreen() {
                     className="sr-only"
                   />
                   <span className="grow">
-                    <b className="block">{u.full_name}</b>
-                    <span className="text-text-3 text-sm">
+                    <b className="block text-sm font-medium">{u.full_name}</b>
+                    <span className="text-text-3 text-xs">
                       {u.title} · {roleLabel[u.role]}
                     </span>
                   </span>
-                  {picked === u.id && <CheckCircle2 aria-hidden className="text-brand size-5" />}
+                  {picked === u.id && <CheckCircle2 aria-hidden className="text-brand size-4" />}
                 </label>
               ))}
             </div>
           )}
           <Button
-            size="lg"
-            className="mt-2 h-11"
+            className="mt-1 pointer-coarse:h-11"
             disabled={!picked || login.isPending}
             onClick={submit}
           >
             {loginText.submit}
           </Button>
-          <p className="text-text-3 text-center text-sm">{loginText.noPasswordHint}</p>
+          <p className="text-text-3 text-center text-xs">{loginText.noPasswordHint}</p>
         </section>
       </div>
     </main>

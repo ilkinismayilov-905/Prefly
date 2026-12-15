@@ -1,5 +1,5 @@
 import type { Schemas } from "@payproof/api-client";
-import { detailText as t } from "@payproof/api-client/i18n";
+import { detailText as t, reviewText } from "@payproof/api-client/i18n";
 import { Link2 } from "lucide-react";
 import { Banner } from "@/components/ui/layout";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ export function MatchBanner({
   onReview,
 }: {
   pkg: Schemas["PackageDetail"];
-  onReview: () => void;
+  /** Absent when the role or state may not confirm a link (`can_edit`). */
+  onReview?: () => void;
 }) {
   const { confirmed, candidates } = pkg.link;
   if (confirmed || pkg.status === "PROCESSING") return null;
@@ -29,13 +30,16 @@ export function MatchBanner({
       icon={Link2}
       title={title}
       actions={
-        <Button size="sm" onClick={onReview}>
-          <Link2 aria-hidden />
-          {t.reviewMatch}
-        </Button>
+        onReview && (
+          <Button size="sm" onClick={onReview}>
+            <Link2 aria-hidden />
+            {t.reviewMatch}
+          </Button>
+        )
       }
     >
       {`${candidates.map((c) => `${c.po_number}: ${c.reason}`).join(" · ")} ${t.matchDisclaimer}`.trim()}
+      {!onReview && <span className="mt-1 block">{reviewText.matchReadOnly}</span>}
     </Banner>
   );
 }

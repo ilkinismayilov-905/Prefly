@@ -6,15 +6,15 @@ const INV_1038 = "/packages/INV-1038";
 
 async function open(page: Page, token: User, path: string) {
   await signIn(page, token, path);
-  await expect(page.getByRole("region", { name: "Yoxlamalar", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Uyğunsuzluqlar" })).toBeVisible();
 }
 
-test("an operator cannot approve: the button is closed and says who can", async ({ page }) => {
+test("an operator cannot approve: no approve button, the package waits for the approver", async ({
+  page,
+}) => {
   await open(page, AYGUN, INV_1038);
-  const approve = page.getByRole("button", { name: "Təsdiqlə" });
-  await expect(approve).toHaveAttribute("aria-disabled", "true");
-  await approve.click({ force: true }); // aria-disabled: Playwright would otherwise wait for it
-  await expect(page.getByText("Hazır paketi yalnız təsdiqçi təsdiqləyə bilər.")).toBeVisible();
+  await expect(page.getByText("Təsdiqçinin qərarını gözləyir")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Təsdiqlə" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
