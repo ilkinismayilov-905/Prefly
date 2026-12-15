@@ -1,7 +1,7 @@
 "use client";
 
 import type { Schemas } from "@payproof/api-client";
-import { detailText as t, packageStatusLabel, ui } from "@payproof/api-client/i18n";
+import { detailText as t, packageStatusLabel, reviewText, ui } from "@payproof/api-client/i18n";
 import { PackageX } from "lucide-react";
 import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
@@ -19,14 +19,19 @@ import {
   useValidate,
 } from "../mutations";
 import { usePackage } from "../queries";
+import { groupChecks } from "../review";
+import { useWide } from "../use-wide";
+import { useCan } from "@/features/auth";
 import { CreateTaskDialog } from "@/features/tasks";
 import { ActivityPanel } from "./activity-panel";
 import { useApprovalFlow } from "./approval-flow";
-import { ChecksPanel, type Fixable } from "./checks-panel";
 import { ComparisonPanel } from "./comparison-panel";
 import { CorrectFieldDialog } from "./correct-field-dialog";
 import { DocumentsPanel } from "./documents-panel";
+import { EvidencePane, type SourceSelection } from "./evidence-pane";
 import { EvidenceViewer } from "./evidence-viewer";
+import { IssueList } from "./issue-list";
+import { type Fixable } from "./issue-actions";
 import { MatchBanner } from "./match-banner";
 import { MatchDialog } from "./match-dialog";
 import { PackageActions } from "./package-actions";
@@ -51,6 +56,11 @@ export function PackageDetailScreen({ id }: { id: string }) {
   const remove = useDeletePackage(id);
   const router = useRouter();
   const busy = useIsMutating({ mutationKey: packageMutationKey(id) });
+  const role = { approve: useCan("APPROVE_PACKAGE"), export: useCan("EXPORT_PACKAGE") };
+  // desktop: the evidence sits beside the discrepancies; narrower, a source opens full screen
+  const [root, wide] = useWide(980);
+  const [picked, setPicked] = useState<string | null | undefined>(); // undefined: first issue
+  const [pane, setPane] = useState<SourceSelection | null | undefined>(); // undefined: follow it
   // R-008: show the signature evidence; without one, the delivery note's first page (no invented quote)
   const reviewSignature = (p: Schemas["PackageDetail"]) => {
     const check = p.checks.find((c) => c.fix_hint === "review_signature");
@@ -107,63 +117,106 @@ export function PackageDetailScreen({ id }: { id: string }) {
       </Banner>
     );
 
-  const canEdit = pkg.data.permissions.can_edit;
-  const field = pkg.data.fields.find((f) => f.id === correcting);
+  const p = pkg.data;
+  const canEdit = p.permissions.can_edit;
+  const field = p.fields.find((f) => f.id === correcting);
+  const { issues } = groupChecks(p);
+  const selected = issues.find(
+    (c) => c.rule_id === (picked === undefined ? issues[0]?.rule_id : picked),
+  );
+  const firstSource = (c?: Schemas["CheckResult"]): SourceSelection | null =>
+    c?.evidence[0] ? { evidence: c.evidence[0], label: `${c.rule_id} ${c.title}` } : null;
+  const shown = pane === undefined ? firstSource(selected) : pane;
+  const showSource = (selection: SourceSelection) =>
+    wide ? setPane(selection) : setViewing(selection);
+  const select = (c: Schemas["CheckResult"] | null) => {
+    setPicked(c?.rule_id ?? null);
+    setPane(firstSource(c ?? undefined));
+  };
+  const readOnly = !canEdit && !p.permissions.can_manage_tasks && !role.approve && !role.export;
   return (
-    <div className="@container flex flex-col gap-4">
+    <div ref={root} className="flex flex-col gap-3">
       <PackageHeader
-        pkg={pkg.data}
+        pkg={p}
+        readOnly={readOnly}
         actions={
           <PackageActions
-            status={pkg.data.status}
+            status={p.status}
             approval={approval.actions}
+            role={role}
             onUpload={
               canEdit
                 ? () =>
                     setUploading(
-                      pkg.data.documents.some((d) => d.type === "delivery")
-                        ? "invoice"
-                        : "delivery",
+                      p.documents.some((d) => d.type === "delivery") ? "invoice" : "delivery",
                     )
                 : undefined
             }
-            recheck={{
-              pending: busy > 0,
-              onClick: () =>
-                validate.mutate(
-                  { expected_version: pkg.data.version },
-                  {
-                    onSuccess: (next) =>
-                      toast.success(t.rechecked(next.version, packageStatusLabel[next.status])),
-                  },
-                ),
-            }}
+            recheck={
+              canEdit
+                ? {
+                    pending: busy > 0,
+                    onClick: () =>
+                      validate.mutate(
+                        { expected_version: p.version },
+                        {
+                          onSuccess: (next) =>
+                            toast.success(
+                              t.rechecked(next.version, packageStatusLabel[next.status]),
+                            ),
+                        },
+                      ),
+                  }
+                : undefined
+            }
           />
         }
       />
-      <ReadinessBanner pkg={pkg.data} onRefresh={() => pkg.refetch()} />
-      <MatchBanner pkg={pkg.data} onReview={() => setMatching(true)} />
+      <ReadinessBanner pkg={p} onRefresh={() => pkg.refetch()} />
+      <MatchBanner pkg={p} onReview={canEdit ? () => setMatching(true) : undefined} />
       {/* while processing nothing is shown yet (prototype) */}
-      {pkg.data.status !== "PROCESSING" && (
-        // prototype .pd-grid: 1 column → compare|checks over docs|checks (880 px) → docs|compare|checks (1240 px)
-        <div className="grid items-start gap-4 [grid-template-areas:'checks'_'compare'_'docs'] @min-[880px]:grid-cols-[minmax(0,1fr)_360px] @min-[880px]:[grid-template-areas:'compare_checks'_'docs_checks'] @min-[1240px]:grid-cols-[250px_minmax(0,1fr)_360px] @min-[1240px]:[grid-template-areas:'docs_compare_checks']">
-          <DocumentsPanel pkg={pkg.data} onUpload={canEdit ? setUploading : undefined} />
-          <ComparisonPanel
-            pkg={pkg.data}
-            onEvidence={(evidence, label) => setViewing({ evidence, label })}
-            onCorrect={canEdit ? setCorrecting : undefined}
-          />
-          <ChecksPanel
-            pkg={pkg.data}
-            onEvidence={(evidence, label) => setViewing({ evidence, label })}
-            canEdit={canEdit}
-            onTask={pkg.data.permissions.can_manage_tasks ? setTasking : undefined}
-            onFix={(hint, check) => fix(pkg.data, hint, check)}
-          />
+      {p.status !== "PROCESSING" && (
+        <div
+          className={
+            wide ? "grid grid-cols-[minmax(0,1fr)_minmax(360px,42%)] items-start gap-3" : "contents"
+          }
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <IssueList
+              pkg={p}
+              selected={selected?.rule_id ?? null}
+              onSelect={select}
+              onSource={showSource}
+              onFix={(hint, check) => fix(p, hint, check)}
+              onTask={p.permissions.can_manage_tasks ? setTasking : undefined}
+            />
+            <ComparisonPanel
+              pkg={p}
+              onEvidence={(evidence, label) => showSource({ evidence, label })}
+              onCorrect={canEdit ? setCorrecting : undefined}
+            />
+            <DocumentsPanel
+              pkg={p}
+              onUpload={canEdit ? setUploading : undefined}
+              onView={showSource}
+            />
+          </div>
+          {wide && (
+            <div className="sticky top-0 max-h-[calc(100dvh-var(--topbar-h)-48px)] min-h-0 [&>section]:max-h-full">
+              <EvidencePane
+                pkg={p}
+                selection={shown}
+                onOpenFull={setViewing}
+                emptyMessage={
+                  selected && !selected.evidence.length ? reviewText.noSources : undefined
+                }
+              />
+            </div>
+          )}
         </div>
       )}
       <EvidenceViewer
-        pkg={pkg.data}
+        pkg={p}
         evidence={viewing?.evidence ?? null}
         label={viewing?.label ?? ""}
         onClose={() => setViewing(null)}
@@ -173,7 +226,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
                 pending: sign.isPending,
                 onConfirm: () =>
                   sign.mutate(
-                    { expected_version: pkg.data.version },
+                    { expected_version: p.version },
                     {
                       onSuccess: (next) => {
                         setViewing(null);
@@ -185,11 +238,11 @@ export function PackageDetailScreen({ id }: { id: string }) {
             : undefined
         }
       />
-      {matching && <MatchDialog pkg={pkg.data} open onOpenChange={setMatching} />}
+      {matching && <MatchDialog pkg={p} open onOpenChange={setMatching} />}
       {approval.dialogs}
       {tasking && (
         <CreateTaskDialog
-          pkg={pkg.data}
+          pkg={p}
           check={tasking}
           open
           onOpenChange={(o) => o || setTasking(null)}
@@ -197,7 +250,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
       )}
       {uploading && (
         <UploadDialog
-          pkg={pkg.data}
+          pkg={p}
           open
           initialType={uploading}
           onOpenChange={(o) => o || setUploading(null)}
@@ -205,7 +258,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
       )}
       {field && (
         <CorrectFieldDialog
-          pkg={pkg.data}
+          pkg={p}
           field={field}
           open
           onOpenChange={(o) => o || setCorrecting(null)}
@@ -217,15 +270,15 @@ export function PackageDetailScreen({ id }: { id: string }) {
       )}
       <ActivityPanel
         packageId={id}
-        invoiceNumber={pkg.data.invoice_number ?? t.packageFallback}
+        invoiceNumber={p.invoice_number ?? t.packageFallback}
         report={{ onClick: approval.actions.onReport, pending: approval.actions.pending }}
         // can_delete = role AND state (never approved or exported); the server checks again
         onDelete={
-          pkg.data.permissions.can_delete
+          p.permissions.can_delete
             ? () =>
-                remove.mutateAsync({ expected_version: pkg.data.version }).then(() => {
+                remove.mutateAsync({ expected_version: p.version }).then(() => {
                   router.push("/packages");
-                  toast.success(t.deleted(pkg.data.invoice_number ?? t.packageFallback));
+                  toast.success(t.deleted(p.invoice_number ?? t.packageFallback));
                 })
             : undefined
         }
