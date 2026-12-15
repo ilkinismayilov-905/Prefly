@@ -34,8 +34,12 @@ export function useDevLogin() {
     mutationFn: (userId: string) =>
       unwrap(api.POST("/v1/auth/dev-login", { body: { user_id: userId } })),
     onSuccess: (session) => {
+      // a switch is a sign-out followed by a sign-in: requests still running for the previous
+      // user are dropped and nothing cached for them may leak to the new one
+      void queryClient.cancelQueries();
+      setToken(null);
+      queryClient.clear();
       setToken(session.access_token);
-      queryClient.clear(); // nothing cached for the previous user may leak to this one
       queryClient.setQueryData(authKeys.me(), session.user);
     },
   });
