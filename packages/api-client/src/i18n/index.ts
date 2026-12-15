@@ -46,3 +46,4 @@ export * from "./texts/common";
 
 export * from "./texts/packages";
 export * from "./texts/package-detail";
+export * from "./texts/review";
