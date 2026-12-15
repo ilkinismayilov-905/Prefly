@@ -4,19 +4,21 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { PackageActions, type ApprovalActions } from "./package-actions";
 
-const toastWarning = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: { warning: toastWarning } }));
-
 const can = { onApprove: vi.fn(), onExport: vi.fn() };
+const APPROVER = { approve: true, export: true };
 const ui = (
   status: Schemas["PackageStatus"],
   pending = false,
   allowed: Partial<ApprovalActions> = can,
+  role = APPROVER,
+  edit = true,
 ) =>
   render(
     <PackageActions
       status={status}
-      recheck={{ onClick: () => {}, pending }}
+      role={role}
+      recheck={edit ? { onClick: () => {}, pending } : undefined}
+      onUpload={edit ? () => {} : undefined}
       approval={{ onReExport: vi.fn(), onReport: vi.fn(), pending: false, ...allowed }}
     />,
   );
@@ -47,13 +49,25 @@ test("approver and export roles open their dialogs", async () => {
   expect(can.onApprove).toHaveBeenCalled();
 });
 
-test("an operator sees approval closed, focusable and explained — never performed", async () => {
+test("an operator does not get an approve button, only who decides", () => {
+  ui("READY_FOR_APPROVAL", false, {}, { approve: false, export: true });
+  expect(screen.queryByRole("button", { name: "Təsdiqlə" })).toBeNull();
+  expect(screen.getByText("Təsdiqçinin qərarını gözləyir")).toBeVisible();
+});
+
+test("an approver whose state does not allow it sees approval closed and explained", () => {
   ui("READY_FOR_APPROVAL", false, {});
   const approve = screen.getByRole("button", { name: "Təsdiqlə" });
   expect(approve).toHaveAttribute("aria-disabled", "true");
   expect(approve).not.toBeDisabled(); // stays in the tab order, so the reason can be read
-  await userEvent.click(approve);
-  expect(toastWarning).toHaveBeenCalledWith("Hazır paketi yalnız təsdiqçi təsdiqləyə bilər.");
+});
+
+test("a view-only role gets the report and nothing that changes the package", () => {
+  for (const status of ["NEEDS_REVIEW", "READY_FOR_APPROVAL", "APPROVED_READY"] as const) {
+    const { unmount } = ui(status, false, {}, { approve: false, export: false }, false);
+    expect(names()).toEqual(["Daxili hesabat"]);
+    unmount();
+  }
 });
 
 test("re-check shows its progress", () => {

@@ -12,6 +12,8 @@ test("package detail texts follow the English locale", () => {
     <>
       <PackageActions
         status="EXPORTED"
+        role={{ approve: false, export: true }}
+        onUpload={() => {}}
         recheck={{ onClick: () => {}, pending: false }}
         approval={{ onReExport: vi.fn(), onReport: vi.fn(), pending: false }}
       />
