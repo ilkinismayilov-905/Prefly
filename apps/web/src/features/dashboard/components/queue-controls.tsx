@@ -46,7 +46,7 @@ export function QueueViews({
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "text-text-2 hover:text-text focus-visible:ring-ring -mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-inset",
+              "text-text-2 hover:text-text focus-visible:ring-ring -mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 pointer-coarse:h-11 border-transparent px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-inset",
               current && "border-brand text-text font-medium",
             )}
           >
