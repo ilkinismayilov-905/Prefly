@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { THEME_INIT_SCRIPT } from "@/lib/theme-init";
 import { Providers } from "./providers";
 
 // Geist (OFL) is served from our own origin, never a CDN. The variable font covers Latin and
@@ -22,7 +23,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="az" className={geist.variable}>
+    <html lang="az" className={geist.variable} suppressHydrationWarning>
+      <head>
+        {/* restores a saved light/dark choice before the first paint */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       {/* Tailwind preflight sets its own font stack; the token stack (Geist, then system fonts) goes on body. */}
       <body className="bg-bg text-text font-sans text-md antialiased">
         <Providers>{children}</Providers>
