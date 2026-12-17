@@ -33,6 +33,7 @@ export const errorFallback = pick("errorFallback");
 export const ui = pick("ui");
 export const loginText = pick("loginText");
 export const stateText = pick("stateText");
+export const searchText = pick("searchText");
 export const shellText = pick("shellText");
 export const actionLabel = pick("actionLabel");
 export const localeText = pick("localeText");

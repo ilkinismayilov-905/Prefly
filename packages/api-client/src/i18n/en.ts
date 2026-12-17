@@ -218,6 +218,23 @@ export const stateText: En<"stateText"> = {
   },
 };
 
+export const searchText: En<"searchText"> = {
+  open: "Quick search (Ctrl K)",
+  title: "Quick search",
+  placeholder: "Search an invoice, PO or customer…",
+  hint: "Type at least 2 characters. ↑ ↓ to choose, Enter to open, Esc to close.",
+  invoices: "Invoices and POs",
+  customers: "Customers",
+  none: "Nothing found",
+  loading: "Searching…",
+  processing: "Processing",
+  version: (n) => `version ${n}`,
+  idLabel: (id) => `ID …${id.slice(-6)}`,
+  poLabel: (po) => `PO ${po}`,
+  customerHint: "Open the customer's packages",
+  results: (n) => `${n} results`,
+};
+
 export const shellText: En<"shellText"> = {
   skipToContent: "Skip to content",
   menu: "Menu",
