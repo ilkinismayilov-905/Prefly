@@ -1,10 +1,10 @@
 # @payproof/design-tokens
 
-Prototipin dizayn sistemi (`docs/product/prototype/payproof-prototype.html`, bölmə 1) paylaşılan tokenlər kimi. Web və mobile **eyni** paketi istifadə edir; kodda hex rəng yoxdur.
+Prefly prototipinin dizayn sistemi (`docs/product/prototype/prefly/design.css`) paylaşılan tokenlər kimi. Web və mobile **eyni** paketi istifadə edir; kodda hex rəng yoxdur.
 
 | Export | Nə |
 |---|---|
-| `@payproof/design-tokens/tokens.css` | CSS dəyişənləri: brand petrol `#0D5D6B`, neytrallar, semantik rənglər, avatar, sənəd görüntüləyici (`paper`), spacing 4/8, tipoqrafiya, radius, shadow, motion; light + dark |
+| `@payproof/design-tokens/tokens.css` | CSS dəyişənləri: brand yaşıl `#086653` (menyu `#122E2B`, əsas düymə `#096752`), neytrallar, semantik rənglər, avatar, sənəd görüntüləyici (`paper`), spacing 4/8, tipoqrafiya, radius, shadow, motion; light + dark |
 | `@payproof/design-tokens/tailwind-preset` | Tailwind preset — bütün dəyərlər `var(--…)` |
 | `@payproof/design-tokens` | Status → badge tonu xəritələri və `badgeClass` |
 

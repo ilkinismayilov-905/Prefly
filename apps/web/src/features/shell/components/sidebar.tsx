@@ -12,10 +12,11 @@ import {
   FileText,
   type LucideIcon,
 } from "lucide-react";
-import { navText, shellText } from "@payproof/api-client/i18n";
+import { loginText, navText, shellText } from "@payproof/api-client/i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
+import { PreflyLogo } from "@/components/prefly-logo";
 import { useMe } from "@/features/auth";
 import { useOpenTaskCount } from "@/features/tasks";
 import { cn } from "@/lib/utils";
@@ -35,9 +36,9 @@ const soon = (): { label: string; icon: LucideIcon }[] => [
 
 const item = (collapsed: boolean) =>
   cn(
-    "text-text-2 hover:bg-surface-2 hover:text-text flex min-h-8 w-full pointer-coarse:min-h-11 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition duration-base ease-base",
-    "focus-visible:ring-ring outline-none focus-visible:ring-2",
-    "aria-[current=page]:bg-surface-2 aria-[current=page]:text-text aria-[current=page]:shadow-[inset_2px_0_0_var(--brand-600)]",
+    "text-nav-text hover:bg-nav-text/10 flex min-h-10 w-full pointer-coarse:min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition duration-base ease-base",
+    "focus-visible:ring-nav-text outline-none focus-visible:ring-2",
+    "aria-[current=page]:bg-nav-text/15 aria-[current=page]:shadow-[inset_3px_0_0_var(--nav-text)]",
     collapsed && "justify-center px-0",
   );
 const label = (collapsed: boolean) => (collapsed ? "sr-only" : "truncate");
@@ -58,8 +59,19 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
   return (
     <nav
       aria-label={shellText.navLabel}
-      className="flex h-full flex-col gap-px overflow-x-hidden overflow-y-auto p-2"
+      className="nav-rail bg-nav text-nav-text flex h-full flex-col gap-px overflow-x-hidden overflow-y-auto p-3"
     >
+      {onToggleCollapse && (
+        // the rail carries the brand on desktop; below md the top bar does
+        <Link
+          href="/overview"
+          title={loginText.brand}
+          className={cn(item(collapsed), "mb-3 min-h-12 text-base font-semibold tracking-tight")}
+        >
+          <PreflyLogo className="size-7 shrink-0" />
+          <span className={label(collapsed)}>{loginText.brand}</span>
+        </Link>
+      )}
       {nav().map(({ href, label: text, icon: Icon }) => {
         const current = pathname === href || pathname.startsWith(`${href}/`);
         const count = href === "/tasks" ? openTasks : undefined;
@@ -82,7 +94,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
                   className={
                     collapsed
                       ? "sr-only"
-                      : "text-text-2 bg-surface-3 ml-auto rounded-sm px-1.5 text-[11px] font-semibold tabular-nums"
+                      : "bg-nav-text/15 ml-auto rounded-sm px-1.5 text-[11px] font-semibold tabular-nums"
                   }
                 >
                   {count}
@@ -96,7 +108,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
 
       <div
         className={cn(
-          "text-text-3 px-2.5 pt-4 pb-1 text-[11px] font-medium",
+          "text-nav-text/70 px-3 pt-4 pb-1 text-[11px] font-medium",
           collapsed && "sr-only",
         )}
       >
@@ -108,17 +120,19 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
           type="button"
           title={shellText.soonTitle(text)}
           onClick={() => toast.info(shellText.soonToast(text))}
-          className={cn(item(collapsed), "text-text-3 font-normal")}
+          className={cn(item(collapsed), "text-nav-text/80 font-normal")}
         >
           <Icon aria-hidden className="size-4 shrink-0" />
           <span className={label(collapsed)}>{text}</span>
-          <span className={cn("text-text-3 ml-auto text-[10px]", collapsed && "sr-only")}>P1</span>
+          <span className={cn("text-nav-text/70 ml-auto text-[10px]", collapsed && "sr-only")}>
+            P1
+          </span>
         </button>
       ))}
 
       {!collapsed && (
-        <p className="text-text-3 border-border mt-auto border-t px-2.5 pt-2 text-[11px] leading-snug">
-          <b className="text-text-2 font-medium">{company}</b>
+        <p className="border-nav-text/20 text-nav-text/80 mt-auto border-t px-3 pt-2 text-[11px] leading-snug">
+          <b className="text-nav-text font-medium">{company}</b>
           <br />
           {shellText.demoNote}
         </p>

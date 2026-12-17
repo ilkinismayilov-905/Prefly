@@ -17,6 +17,13 @@
   --radius-xl: var(--r-xl);
 }
 
+/* The top bar is 68px on desktop, 56px once the menu is a drawer. */
+@media (max-width: 767px) {
+  :root {
+    --topbar-h: 56px;
+  }
+}
+
 /* Prefly logo — brand asset colors, not theme tokens. On dark surfaces the P turns light. */
 .prefly-logo {
   --logo-ink: #0f3328;
@@ -38,4 +45,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+}
+
+/* On the dark green rail the mark always uses its light variant, in either theme. */
+.nav-rail .prefly-logo {
+  --logo-ink: #d4f4a0;
+  --logo-line: #0f3328;
 }

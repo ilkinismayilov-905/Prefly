@@ -47,3 +47,11 @@ test("collapsed: labels stay as accessible names, the toggle says what it does",
   await userEvent.click(screen.getByRole("button", { name: "Menyunu genişləndir" }));
   expect(onToggle).toHaveBeenCalledOnce();
 });
+
+test("the desktop rail carries the brand; the mobile drawer (no collapse) does not repeat it", () => {
+  const rail = renderWithQuery(<Sidebar collapsed onToggleCollapse={vi.fn()} />);
+  expect(screen.getByRole("link", { name: "Prefly" })).toHaveAttribute("href", "/overview");
+  rail.unmount();
+  renderWithQuery(<Sidebar collapsed={false} />);
+  expect(screen.queryByRole("link", { name: "Prefly" })).not.toBeInTheDocument();
+});
