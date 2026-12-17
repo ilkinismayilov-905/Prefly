@@ -198,6 +198,37 @@ export const loginText = {
   signedInAs: (name: string) => `${name} kimi daxil oldunuz.`,
 } as const;
 
+/** Full-page and in-panel states: 403, 404, 409, 429, offline, unexpected error. */
+export const stateText = {
+  home: "İcmala qayıt",
+  retry: "Yenidən cəhd edin",
+  refresh: "Səhifəni yenilə",
+  forbidden: {
+    title: "Giriş icazəsi yoxdur",
+    body: "Bu səhifə üçün rolunuzun səlahiyyəti çatmır. Rolunuzu dəyişmək lazımdırsa, administratora müraciət edin.",
+  },
+  notFound: {
+    title: "Səhifə tapılmadı",
+    body: "Keçid köhnəlib və ya obyekt başqa şirkətə aiddir. İcmala qayıdıb yenidən axtarın.",
+  },
+  conflict: {
+    title: "Paket yenilənib",
+    body: "Başqa istifadəçi paketi dəyişib. Ən son versiyanı yükləyib yenidən cəhd edin.",
+  },
+  rateLimited: {
+    title: "Çox sayda sorğu",
+    body: "Qısa fasilədən sonra yenidən cəhd edin. Məlumatlarınız itmir.",
+  },
+  offline: {
+    title: "İnternet bağlantısı yoxdur",
+    body: "Bağlantı bərpa olunanda səhifə yenilənəcək. Yazdığınız məlumat saxlanılmayıb.",
+  },
+  error: {
+    title: "Gözlənilməz xəta",
+    body: "Səhifə açılmadı. Yenidən cəhd edin; xəta davam edərsə, dəstəyə xəta kodunu bildirin.",
+  },
+} as const;
+
 /** App shell: skip link, sidebar, top bar and the user menu. */
 export const shellText = {
   skipToContent: "Məzmuna keç",

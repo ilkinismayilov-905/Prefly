@@ -188,6 +188,36 @@ export const loginText: En<"loginText"> = {
   signedInAs: (name) => `Signed in as ${name}.`,
 };
 
+export const stateText: En<"stateText"> = {
+  home: "Back to overview",
+  retry: "Try again",
+  refresh: "Refresh the page",
+  forbidden: {
+    title: "No access",
+    body: "Your role does not allow this page. Ask an administrator if you need a different role.",
+  },
+  notFound: {
+    title: "Page not found",
+    body: "The link is outdated or the object belongs to another company. Go back to the overview and search again.",
+  },
+  conflict: {
+    title: "Package was updated",
+    body: "Someone else changed the package. Load the latest version and try again.",
+  },
+  rateLimited: {
+    title: "Too many requests",
+    body: "Try again after a short pause. Nothing you entered is lost.",
+  },
+  offline: {
+    title: "No internet connection",
+    body: "The page will refresh when the connection returns. What you typed has not been saved.",
+  },
+  error: {
+    title: "Unexpected error",
+    body: "The page did not open. Try again; if it keeps failing, give the error code to support.",
+  },
+};
+
 export const shellText: En<"shellText"> = {
   skipToContent: "Skip to content",
   menu: "Menu",
