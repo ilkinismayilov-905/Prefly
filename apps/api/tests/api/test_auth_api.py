@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.settings import get_settings
@@ -55,7 +56,7 @@ async def test_malformed_login_body_is_400(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.parametrize("env", ["prod", "test"])
-async def test_no_dev_login_outside_dev(env: str) -> None:
+async def test_no_dev_login_outside_dev(env: str, auth: Auth) -> None:
     app = create_app(get_settings().model_copy(update={"env": env}))
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
@@ -63,6 +64,18 @@ async def test_no_dev_login_outside_dev(env: str) -> None:
         assert (
             await c.post("/v1/auth/dev-login", json={"user_id": str(uid("u1"))})
         ).status_code == 404
+        # B-31a: the demo reset is dev-only too — 404 before any token check, even with one
+        assert (await c.post("/v1/demo/reset")).status_code == 404
+        assert (await c.post("/v1/demo/reset", headers=auth("u1"))).status_code == 404
+    assert not DEV_PATHS & set(app.openapi()["paths"])
+
+
+DEV_PATHS = {"/v1/auth/dev-users", "/v1/auth/dev-login", "/v1/demo/reset"}
+
+
+async def test_dev_mode_serves_the_dev_routes(client: httpx.AsyncClient, app: FastAPI) -> None:
+    assert set(app.openapi()["paths"]) >= DEV_PATHS
+    assert (await client.post("/v1/demo/reset")).status_code == 401  # mounted, needs a member
 
 
 async def test_prod_never_accepts_dev_tokens(seeded: AsyncSession, auth: Auth) -> None:
