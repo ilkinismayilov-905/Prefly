@@ -1,7 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { CSSProperties } from "react";
+import { ui } from "@payproof/api-client/i18n";
+import { useState, type CSSProperties } from "react";
+import { Button } from "@/components/ui/button";
 import { SkeletonBar, Loading } from "@/components/ui/skeleton";
 import { useDocumentFile } from "../queries";
 
@@ -29,19 +31,42 @@ const Highlight = ({ bbox }: { bbox: BBox }) =>
     />
   ) : null;
 
+const Failed = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <div role="alert" className="flex items-center justify-between gap-3 text-sm">
+    <span className="text-danger">{message}</span>
+    <Button variant="outline" onClick={onRetry}>
+      {ui.retry}
+    </Button>
+  </div>
+);
+
 export function ImageSource({
   url,
   fileName,
   bbox,
+  onRetry,
 }: {
   url: string;
   fileName: string;
   bbox: BBox;
+  /** Fetch a fresh signed link (the old one may have expired). */
+  onRetry?: () => void;
 }) {
+  const [failed, setFailed] = useState(false);
+  if (failed && onRetry)
+    return (
+      <Failed
+        message={ui.errorTitle}
+        onRetry={() => {
+          setFailed(false);
+          onRetry();
+        }}
+      />
+    );
   return (
     <div className="relative w-full">
       {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, not a static asset */}
-      <img src={url} alt={fileName} className="block w-full" />
+      <img src={url} alt={fileName} className="block w-full" onError={() => setFailed(true)} />
       <Highlight bbox={bbox} />
     </div>
   );
@@ -69,15 +94,17 @@ export function SourceFile({
         <SkeletonBar className="h-96 w-full" />
       </Loading>
     );
-  if (link.isError)
-    return (
-      <p role="alert" className="text-danger text-sm">
-        {link.error.message}
-      </p>
-    );
+  if (link.isError) return <Failed message={link.error.message} onRetry={() => link.refetch()} />;
   // pdf.js only reads PDFs; scans arrive as images (png, jpg, webp …)
   if (!/\.pdf$/i.test(fileName))
-    return <ImageSource url={link.data.url} fileName={fileName} bbox={bbox} />;
+    return (
+      <ImageSource
+        url={link.data.url}
+        fileName={fileName}
+        bbox={bbox}
+        onRetry={() => link.refetch()}
+      />
+    );
   return (
     <div className="border-border w-fit max-w-full overflow-auto rounded-sm border">
       {/* the page's own box: the highlight's percentages must follow the page, not the scroll box */}
