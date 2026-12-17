@@ -46,10 +46,15 @@ class Storage:
         )
 
     async def put(self, key: str, data: bytes, mime: str) -> None:
-        # boto3 is blocking: keep it off the event loop
+        # boto3 is blocking: keep it off the event loop. No ACL: objects keep the private
+        # bucket default and are read only through `signed_url`
         await asyncio.to_thread(
             self._s3.put_object, Bucket=self.bucket, Key=key, Body=data, ContentType=mime
         )
+
+    async def delete(self, key: str) -> None:
+        """Idempotent: S3 answers success for a key that is already gone."""
+        await asyncio.to_thread(self._s3.delete_object, Bucket=self.bucket, Key=key)
 
     async def get(self, key: str) -> bytes:
         obj = await asyncio.to_thread(self._s3.get_object, Bucket=self.bucket, Key=key)
