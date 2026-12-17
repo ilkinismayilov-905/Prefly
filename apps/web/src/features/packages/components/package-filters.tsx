@@ -5,6 +5,7 @@ import { packagesText, packageStatusLabel, ruleShort } from "@payproof/api-clien
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { SearchBox } from "@/components/ui/search-box";
 import { useCustomers } from "@/features/customers";
 import { useAssignableUsers } from "@/features/users";
@@ -60,7 +61,7 @@ export function PackageFilters({
   };
 
   return (
-    <div className="border-border flex flex-wrap items-center gap-2 border-b p-4">
+    <FilterPanel label={t.panel}>
       <SearchBox
         label={t.search}
         placeholder={t.searchPlaceholder}
@@ -149,6 +150,6 @@ export function PackageFilters({
           {t.clear}
         </Button>
       )}
-    </div>
+    </FilterPanel>
   );
 }
