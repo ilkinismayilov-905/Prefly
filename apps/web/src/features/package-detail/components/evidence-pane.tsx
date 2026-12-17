@@ -5,11 +5,13 @@ import {
   evidenceText,
   reviewText as t,
 } from "@payproof/api-client/i18n";
-import { FileSearch, Maximize2 } from "lucide-react";
-import { useId } from "react";
+import { ArrowLeft, FileSearch, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { sourceOf } from "../review";
 import { SourcePreview } from "./source-preview";
+
+const ZOOM_STEPS = [75, 100, 125, 150, 200] as const;
 
 export interface SourceSelection {
   evidence: Schemas["Evidence"];
@@ -25,6 +27,7 @@ export function EvidencePane({
   pkg,
   selection,
   onOpenFull,
+  onReturn,
   emptyMessage = t.evidenceEmpty,
 }: {
   pkg: Schemas["PackageDetail"];
@@ -32,8 +35,17 @@ export function EvidencePane({
   /** Without a selection: why nothing is shown (e.g. the selected result cites no source). */
   emptyMessage?: string;
   onOpenFull: (selection: SourceSelection) => void;
+  /** Returns to the field the source was opened from. */
+  onReturn?: () => void;
 }) {
   const headingId = useId();
+  // The zoom belongs to one selection: another source starts at 100% again.
+  const zoomKey = selection
+    ? `${selection.evidence.document_version_id}:${selection.evidence.page}`
+    : "";
+  const [zoom, setZoom] = useState({ key: zoomKey, pct: 100 });
+  const pct = zoom.key === zoomKey ? zoom.pct : 100;
+  const idx = ZOOM_STEPS.indexOf(pct as (typeof ZOOM_STEPS)[number]);
   const source = selection && sourceOf(pkg, selection.evidence.document_version_id);
   return (
     <section
@@ -53,10 +65,44 @@ export function EvidencePane({
           )}
         </div>
         {selection && source && (
-          <Button variant="ghost" size="sm" onClick={() => onOpenFull(selection)}>
-            <Maximize2 aria-hidden />
-            {t.openFull}
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={evidenceText.zoomOut}
+              disabled={idx === 0}
+              onClick={() => setZoom({ key: zoomKey, pct: ZOOM_STEPS[idx - 1]! })}
+            >
+              <ZoomOut aria-hidden className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={evidenceText.zoomLevel(pct)}
+              onClick={() => setZoom({ key: zoomKey, pct: 100 })}
+            >
+              {`${pct}%`}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={evidenceText.zoomIn}
+              disabled={idx === ZOOM_STEPS.length - 1}
+              onClick={() => setZoom({ key: zoomKey, pct: ZOOM_STEPS[idx + 1]! })}
+            >
+              <ZoomIn aria-hidden className="size-4" />
+            </Button>
+            {onReturn && (
+              <Button variant="ghost" size="sm" onClick={onReturn}>
+                <ArrowLeft aria-hidden />
+                {evidenceText.returnToSource}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => onOpenFull(selection)}>
+              <Maximize2 aria-hidden />
+              {t.openFull}
+            </Button>
+          </div>
         )}
       </div>
       <div className="min-h-0 overflow-auto p-3">
@@ -79,7 +125,9 @@ export function EvidencePane({
         {selection && source && (
           <>
             <p className="text-text-3 mb-2 text-xs">{selection.label}</p>
-            <SourcePreview pkg={pkg} evidence={selection.evidence} source={source} />
+            <div style={{ zoom: pct / 100 }}>
+              <SourcePreview pkg={pkg} evidence={selection.evidence} source={source} />
+            </div>
           </>
         )}
       </div>
