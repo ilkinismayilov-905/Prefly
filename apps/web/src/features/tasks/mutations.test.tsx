@@ -1,10 +1,13 @@
 import { mockIds } from "@payproof/mocks";
 import { act, waitFor } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { setToken } from "@/lib/auth";
 import { renderHookWithQuery, testQueryClient } from "@/test/render";
 import { useAdvanceTask, useCancelTask, useCreateTask } from "./mutations";
 import { useTasks } from "./queries";
+
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), warning: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 beforeEach(() => setToken(`mock.${mockIds.user("u1")}`));
 
@@ -58,4 +61,21 @@ test("cancel removes the task from the active list; 'all' merges active and reso
   expect(all.result.current.data!.items).toHaveLength(
     c.OPEN + c.IN_PROGRESS + c.SUBMITTED_FOR_RECHECK + c.RESOLVED,
   );
+});
+
+test("the toast comes from the hook: it still shows when the component unmounts mid-request", async () => {
+  const client = testQueryClient();
+  const create = renderHookWithQuery(() => useCreateTask(mockIds.pkg("pkg_1042")), client).result;
+  const task = await act(() =>
+    create.current.mutateAsync({
+      rule_id: "R-007",
+      assignee_id: mockIds.user("u3"),
+      step: "İmzalı təhvil aktını yükləyin.",
+      due_date: "2026-11-10",
+    }),
+  );
+  const view = renderHookWithQuery(() => useAdvanceTask(), client);
+  act(() => view.result.current.mutate({ task, status: "IN_PROGRESS" }));
+  view.unmount(); // the row remounts (or leaves the tab) before the response arrives
+  await waitFor(() => expect(toast.info).toHaveBeenCalledWith(`${task.number} icraya götürüldü.`));
 });

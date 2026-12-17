@@ -8,18 +8,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { keepFocusOnPage } from "@/components/ui/restore-focus";
 import { useAdvanceTask, useCancelTask } from "../mutations";
 
 type Task = Schemas["Task"];
-
-/** What a submitted task came back as: the system resolves it only when its rule passes. */
-function submittedToast(before: Task, after: Task) {
-  if (after.status === "RESOLVED") return toast.success(tasksText.resolvedToast(after.number));
-  if (after.status === "IN_PROGRESS")
-    return toast.warning(tasksText.stillFailing(after.number, before.rule_id));
-  toast.info(tasksText.sentForRecheck(after.number));
-}
 
 /**
  * Moves a task forward and cancels it. There is deliberately no "resolve" action: only the
@@ -51,19 +42,7 @@ export function TaskActions({ task, canManage }: { task: Task; canManage: boolea
             variant="outline"
             size="sm"
             aria-disabled={busy}
-            onClick={() =>
-              busy ||
-              advance.mutate(
-                { task, status: next.status },
-                {
-                  onSuccess: (after) => {
-                    keepFocusOnPage(); // the row may have left the current tab
-                    if (next.status === "IN_PROGRESS") toast.info(tasksText.taken(after.number));
-                    else submittedToast(task, after);
-                  },
-                },
-              )
-            }
+            onClick={() => busy || advance.mutate({ task, status: next.status })}
           >
             {next.label}
           </Button>

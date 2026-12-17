@@ -1,11 +1,22 @@
 import { unwrap, type ApiError, type Schemas } from "@payproof/api-client";
+import { tasksText } from "@payproof/api-client/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { keepFocusOnPage } from "@/components/ui/restore-focus";
 import { dashboardKeys } from "@/features/dashboard";
 import { packageKeys } from "@/features/packages";
 import { api } from "@/lib/api";
 import { taskKeys } from "./queries";
 
 type Task = Schemas["Task"];
+
+/** What a submitted task came back as: the system resolves it only when its rule passes. */
+function submittedToast(before: Task, after: Task) {
+  if (after.status === "RESOLVED") return toast.success(tasksText.resolvedToast(after.number));
+  if (after.status === "IN_PROGRESS")
+    return toast.warning(tasksText.stillFailing(after.number, before.rule_id));
+  toast.info(tasksText.sentForRecheck(after.number));
+}
 
 /** Tasks show in the list, the sidebar badge, the package detail and the dashboard. */
 function useRefresh() {
@@ -55,6 +66,13 @@ export function useAdvanceTask() {
           body: { status },
         }),
       ),
+    // Hook-level, not a per-call callback: React Query skips per-call callbacks once the
+    // calling component has unmounted (its row remounts on re-render or leaves the tab).
+    onSuccess: (after, { task, status }) => {
+      keepFocusOnPage();
+      if (status === "IN_PROGRESS") toast.info(tasksText.taken(after.number));
+      else submittedToast(task, after);
+    },
     onSettled: refresh,
   });
 }
