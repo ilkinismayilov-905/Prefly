@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None  # llm: Claude; empty/unset → fields UNKNOWN (fallback)
     ai_model: str = "claude-opus-5-5"
     ai_timeout_s: float = 60.0  # per attempt; the SDK retries twice (429/5xx/connection)
+    # one worker job run; must stay below queue.STALE so only a dead worker's job is reclaimed
+    job_timeout_s: float = 300.0
     # signed links must use an address the browser reaches; in compose the API itself talks to
     # http://minio:9000, the browser to http://localhost:9000. Unset: same as s3_endpoint_url
     s3_public_endpoint_url: str | None = None
