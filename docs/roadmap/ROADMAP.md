@@ -19,6 +19,8 @@
 | **M4 · Keyfiyyət** | E2E, a11y, PWA, real API-yə keçid | W-17, W-18 · M-11, M-12 · B-26 |
 | **M5 · Demo hazırlığı** | Real stack-də tam axın, demo sıfırlama, v0.1.0 | B-25 (stretch) · I-01 … I-03 |
 
+| **M6 · Prefly genişlənmə** | Stage 00–16: izolyasiya, dizayn sistemi, növbələr, dublikat, çoxsənədli uyğunlaşdırma, qərarlar, upload/ZIP/e-poçt, hesabatlar, müqavilə, debitor uçotu | `steps/prefly.md` (S-30 … I-46c) |
+
 ## Asılılıq qrafı (qısa)
 ```mermaid
 flowchart LR
