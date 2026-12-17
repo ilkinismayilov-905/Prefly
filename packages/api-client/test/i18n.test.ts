@@ -124,6 +124,11 @@ describe("login, shell and action texts", () => {
     "Sil",
     "Yadda saxla",
     "Yenilə",
+    "Daxil olunur…",
+    "Prefly haqqında",
+    "Faktura, sifariş və təhvil sənədlərini tutuşdurur; gecikməyə səbəb ola bilən sənəd problemlərini mənbə sübutu ilə göstərir.",
+    "Davam etmək üçün hesab seçin.",
+    "Giriş alınmadı. Yenidən cəhd edin.",
   ]);
   const flat = (s: string) => s.replace(/…$/, "");
 
