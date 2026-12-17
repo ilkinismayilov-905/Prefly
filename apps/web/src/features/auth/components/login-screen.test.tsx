@@ -27,3 +27,13 @@ test("signs in as the picked demo user and goes to the app", async () => {
   expect(getToken()).toMatch(/^mock\./);
   expect(client.getQueryData(authKeys.me())).toMatchObject({ id: mockIds.user("u2") });
 });
+
+test("shows the choose-first hint until an account is picked", async () => {
+  renderWithQuery(<LoginScreen />);
+  const submit = screen.getByRole("button", { name: "Daxil ol" });
+  const hint = await screen.findByText("Davam etmək üçün hesab seçin.");
+  expect(submit).toHaveAccessibleDescription(hint.textContent!);
+  await userEvent.click(await screen.findByRole("radio", { name: /Aygün/ }));
+  expect(screen.queryByText("Davam etmək üçün hesab seçin.")).not.toBeInTheDocument();
+  expect(submit).toBeEnabled();
+});

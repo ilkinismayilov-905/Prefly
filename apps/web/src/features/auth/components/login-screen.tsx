@@ -28,77 +28,107 @@ export function LoginScreen() {
     });
   };
 
+  const hintId = "login-hint";
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6">
-      <LocaleSwitch />
-      <div className="bg-surface border-border w-full max-w-sm rounded-md border">
-        <header className="border-border flex flex-col gap-1 border-b px-5 py-4">
-          <span className="flex items-center gap-2">
-            <PreflyLogo className="size-6" />
-            <h1 className="text-base font-semibold tracking-tight">{loginText.brand}</h1>
-            <span className="border-border text-text-3 ml-auto inline-flex items-center gap-1 rounded-sm border px-1.5 text-[11px]">
+    <main className="min-h-dvh min-[850px]:grid min-[850px]:grid-cols-[40%_60%]">
+      <aside
+        aria-label={loginText.introLabel}
+        className="bg-nav text-nav-text nav-rail hidden flex-col justify-between p-12 min-[850px]:flex"
+      >
+        <span className="flex items-center gap-2">
+          <PreflyLogo className="size-8" />
+          <span className="text-lg font-semibold text-white">{loginText.brand}</span>
+        </span>
+        <div className="flex flex-col gap-3">
+          <p className="max-w-[16ch] text-4xl leading-tight font-medium text-white">
+            {loginText.tagline}
+          </p>
+          <p className="max-w-[36ch] text-sm">{loginText.intro}</p>
+        </div>
+        <span className="text-xs">{loginText.demoBadge}</span>
+      </aside>
+      <div className="flex flex-col items-center justify-center gap-4 p-4 min-[850px]:p-6">
+        <LocaleSwitch />
+        <div className="w-full max-w-[430px]">
+          <header className="flex flex-col gap-2 pb-4">
+            <span className="flex items-center gap-2 min-[850px]:hidden">
+              <PreflyLogo className="size-6" />
+              <span className="font-semibold">{loginText.brand}</span>
+            </span>
+            <span className="border-border text-text-3 inline-flex w-fit items-center gap-1 rounded-sm border px-1.5 text-[11px]">
               <Info aria-hidden className="size-3" />
               {loginText.demoBadge}
             </span>
-          </span>
-          <p className="text-text-2 text-sm">{loginText.tagline}</p>
-        </header>
-        <section className="flex flex-col gap-2.5 p-5">
-          <h2 id="login-pick" className="text-sm font-semibold">
-            {loginText.pickTitle}
-          </h2>
-          {users.isPending && (
-            <p role="status" className="text-text-3">
-              {ui.loading}
-            </p>
-          )}
-          {users.isError && (
-            <div role="alert" className="flex items-center justify-between gap-3">
-              <span className="text-danger">{ui.errorTitle}</span>
-              <Button variant="outline" onClick={() => users.refetch()}>
-                {ui.retry}
-              </Button>
-            </div>
-          )}
-          {users.data && (
-            // Native radios: one tab stop, arrow keys, "1 of 3" for screen readers.
-            <div role="radiogroup" aria-labelledby="login-pick" className="flex flex-col gap-1.5">
-              {users.data.map((u) => (
-                <label
-                  key={u.id}
-                  className={cn(
-                    "border-border bg-surface hover:bg-surface-2 relative flex w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 transition duration-base ease-base pointer-coarse:min-h-11",
-                    "has-checked:border-brand has-checked:bg-brand-50 has-focus-visible:ring-ring has-focus-visible:ring-2",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="demo-user"
-                    value={u.id}
-                    checked={picked === u.id}
-                    onChange={() => setPicked(u.id)}
-                    className="sr-only"
-                  />
-                  <span className="grow">
-                    <b className="block text-sm font-medium">{u.full_name}</b>
-                    <span className="text-text-3 text-xs">
-                      {u.title} · {roleLabel[u.role]}
+            <h1 id="login-pick" className="text-xl font-semibold tracking-tight">
+              {loginText.pickTitle}
+            </h1>
+          </header>
+          <section className="flex flex-col gap-2.5">
+            {users.isPending && (
+              <p role="status" className="text-text-3">
+                {ui.loading}
+              </p>
+            )}
+            {users.isError && (
+              <div role="alert" className="flex items-center justify-between gap-3">
+                <span className="text-danger">{ui.errorTitle}</span>
+                <Button variant="outline" onClick={() => users.refetch()}>
+                  {ui.retry}
+                </Button>
+              </div>
+            )}
+            {users.data && (
+              // Native radios: one tab stop, arrow keys, "1 of 3" for screen readers.
+              <div role="radiogroup" aria-labelledby="login-pick" className="flex flex-col gap-1.5">
+                {users.data.map((u) => (
+                  <label
+                    key={u.id}
+                    className={cn(
+                      "border-border bg-surface hover:bg-hover relative flex w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 transition duration-base ease-base pointer-coarse:min-h-11",
+                      "has-checked:border-brand has-checked:bg-brand-50 has-focus-visible:ring-ring has-focus-visible:ring-2",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="demo-user"
+                      value={u.id}
+                      checked={picked === u.id}
+                      onChange={() => setPicked(u.id)}
+                      className="sr-only"
+                    />
+                    <span className="grow">
+                      <b className="block text-sm font-medium">{u.full_name}</b>
+                      <span className="text-text-3 text-xs">
+                        {u.title} · {roleLabel[u.role]}
+                      </span>
                     </span>
-                  </span>
-                  {picked === u.id && <CheckCircle2 aria-hidden className="text-brand size-4" />}
-                </label>
-              ))}
-            </div>
-          )}
-          <Button
-            className="mt-1 pointer-coarse:h-11"
-            disabled={!picked || login.isPending}
-            onClick={submit}
-          >
-            {loginText.submit}
-          </Button>
-          <p className="text-text-3 text-center text-xs">{loginText.noPasswordHint}</p>
-        </section>
+                    {picked === u.id && <CheckCircle2 aria-hidden className="text-brand size-4" />}
+                  </label>
+                ))}
+              </div>
+            )}
+            {login.isError && (
+              <p role="alert" className="text-danger text-sm">
+                {loginText.failed}
+              </p>
+            )}
+            {users.data && !picked && (
+              <p id={hintId} className="text-text-3 text-xs">
+                {loginText.chooseFirst}
+              </p>
+            )}
+            <Button
+              className="mt-1 pointer-coarse:h-11"
+              disabled={!picked || login.isPending}
+              aria-describedby={!picked ? hintId : undefined}
+              onClick={submit}
+            >
+              {login.isPending ? loginText.submitting : login.isError ? ui.retry : loginText.submit}
+            </Button>
+            <p className="text-text-3 text-center text-xs">{loginText.noPasswordHint}</p>
+          </section>
+        </div>
       </div>
     </main>
   );
