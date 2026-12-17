@@ -92,6 +92,7 @@ const PAIRS: [string, string][] = [
   ["--text-3", "--surface-3"],
   ["--brand-600", "--surface"],
   ["--brand-600", "--brand-50"],
+  ["--brand-700", "--brand-50"], // the "brand" status tone
   ["--on-brand", "--brand-600"],
   ["--on-primary", "--primary"],
   ["--nav-text", "--nav-bg"],
