@@ -2,7 +2,10 @@
 file, new document version, package version bump, audit, extraction job."""
 
 import hashlib
+import logging
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
@@ -20,6 +23,7 @@ from payproof.services.versioning import bump
 from payproof.storage.s3 import Storage
 from payproof.worker.queue import PostgresQueue
 
+log = logging.getLogger(__name__)
 LABEL = {"invoice": "Faktura", "order": "Sifariş", "delivery": "Təhvil sənədi"}
 LABEL_EN = {"invoice": "Invoice", "order": "Order", "delivery": "Delivery note"}
 REASON = {  # why the package version went up (approval invalidation text)
@@ -140,20 +144,47 @@ async def upload(
             stale_package(pkg.version),
             {"current_version": pkg.version, "expected_version": up.expected_version},
         )
-    if dup := await _duplicate(session, pkg, info.sha256):
-        outcome = await _reject_duplicate(session, actor_id, pkg, name, *dup)
-    else:
-        outcome = await _store(session, storage, actor_id, pkg, doc_type, name, up.data, info)
-    await idempotency.complete(
-        session, endpoint=endpoint, key=key, status_code=outcome.status_code, body=outcome.body
-    )
-    await session.commit()
+    async with _undo_puts(storage) as stored:
+        if dup := await _duplicate(session, pkg, info.sha256):
+            outcome = await _reject_duplicate(session, actor_id, pkg, name, *dup)
+        else:
+            outcome = await _store(session, stored, actor_id, pkg, doc_type, name, up.data, info)
+        await idempotency.complete(
+            session, endpoint=endpoint, key=key, status_code=outcome.status_code, body=outcome.body
+        )
+        await session.commit()
     return outcome
+
+
+class _Puts:
+    def __init__(self, storage: Storage) -> None:
+        self.storage = storage
+        self.keys: list[str] = []
+
+    async def put(self, key: str, data: bytes, mime: str) -> None:
+        self.keys.append(key)  # before the call: a put that half-succeeded is deleted too
+        await self.storage.put(key, data, mime)
+
+
+@asynccontextmanager
+async def _undo_puts(storage: Storage) -> AsyncIterator[_Puts]:
+    """The block failed (or was cancelled) before COMMIT: the rows that would reference its
+    objects are rolled back, so the objects go too — no orphan, no row without its file."""
+    puts = _Puts(storage)
+    try:
+        yield puts
+    except BaseException:
+        for k in puts.keys:
+            try:
+                await storage.delete(k)
+            except Exception as exc:  # never mask the original error
+                log.warning("orphan object %s not deleted: %s", k, type(exc).__name__)
+        raise
 
 
 async def _store(
     session: AsyncSession,
-    storage: Storage,
+    storage: _Puts,
     actor_id: uuid.UUID,
     pkg: InvoicePackage,
     doc_type: str,
@@ -173,8 +204,8 @@ async def _store(
     )
     version_id = uuid7()
     storage_key = f"{pkg.company_id}/{pkg.id}/{version_id}"  # never the client's file name
-    # shortcut: the object is written before COMMIT; a failed commit leaves an orphan object,
-    # never a version without its file — sweep orphans when storage cleanup is needed
+    # the object is written before COMMIT (never a version without its file); a failed
+    # transaction deletes it again (`_undo_puts`)
     await storage.put(storage_key, data, info.mime)
     await bump(session, pkg, REASON[doc_type])
     if doc_type == "delivery":

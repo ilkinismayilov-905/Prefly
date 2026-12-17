@@ -1,9 +1,12 @@
+import datetime as dt
 import uuid
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
 from payproof.core.settings import get_settings
-from payproof.storage.s3 import Storage, get_storage
+from payproof.storage.s3 import LINK_TTL, Storage, get_storage
 
 
 async def test_put_get_and_signed_link() -> None:
@@ -30,3 +33,47 @@ def test_links_are_signed_for_the_public_address() -> None:
     )  # fmt: skip
     url, _ = storage.signed_url("k/a.pdf", "a.pdf")
     assert url.startswith("http://localhost:9000/")  # never the in-network name
+
+
+class _RecordingS3:
+    """Stands in for the boto3 client: records the parameters of every call."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def put_object(self, **kw: Any) -> None:
+        self.calls.append(("put_object", kw))
+
+    def delete_object(self, **kw: Any) -> None:
+        self.calls.append(("delete_object", kw))
+
+
+def _storage() -> tuple[Storage, _RecordingS3]:
+    s = get_settings()
+    storage = Storage(
+        "http://localhost:9000", s.s3_access_key, s.s3_secret_key.get_secret_value(), "bucket"
+    )
+    fake = _RecordingS3()
+    storage._s3 = fake  # type: ignore[assignment]
+    return storage, fake
+
+
+async def test_objects_are_written_private_and_can_be_deleted() -> None:
+    storage, s3 = _storage()
+    await storage.put("c/p/v", b"%PDF", "application/pdf")
+    await storage.delete("c/p/v")
+    [(put, params), (delete, gone)] = s3.calls
+    assert put == "put_object" and params["ContentType"] == "application/pdf"
+    assert not {"ACL", "GrantRead", "GrantFullControl"} & params.keys()  # bucket default: private
+    assert (delete, gone) == ("delete_object", {"Bucket": "bucket", "Key": "c/p/v"})
+
+
+def test_signed_link_is_short_lived_and_read_only() -> None:
+    storage, _ = _storage()
+    before = dt.datetime.now(dt.UTC)
+    url, expires = storage.signed_url("c/p/v", "a.pdf")
+    query = parse_qs(urlsplit(url).query)
+    assert LINK_TTL.total_seconds() <= 300
+    assert query["X-Amz-Expires"] == [str(int(LINK_TTL.total_seconds()))]
+    assert before + LINK_TTL <= expires <= dt.datetime.now(dt.UTC) + LINK_TTL
+    assert "X-Amz-Signature" in query and "x-amz-acl" not in url.lower()
