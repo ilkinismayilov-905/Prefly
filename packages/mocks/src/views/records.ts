@@ -60,6 +60,11 @@ export const customer = (db: MockDb, c: T.Customer): Schemas["Customer"] => ({
   name: c.name,
   external_id: c.external_id,
   voen: c.voen,
+  contact_name: c.contact_name ?? null,
+  contact_phone: c.contact_phone ?? null,
+  finance_email: c.finance_email ?? null,
+  payment_term_days: c.payment_term_days ?? null,
+  archived_at: c.archived_at ?? null,
   current_requirements: requirementSet(db, c, c.requirement_sets[c.requirement_sets.length - 1]!),
 });
 

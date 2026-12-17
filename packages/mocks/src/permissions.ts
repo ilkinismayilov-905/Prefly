@@ -10,6 +10,7 @@ const OPERATOR: Permission[] = [
   "MANAGE_TASKS",
   "EXPORT_PACKAGE",
   "DELETE_PACKAGE",
+  "MANAGE_CUSTOMERS",
 ];
 
 export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
@@ -19,6 +20,7 @@ export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
     "EDIT_PACKAGE",
     "MANAGE_TASKS",
     "MANAGE_REQUIREMENTS",
+    "MANAGE_CUSTOMERS",
     "APPROVE_PACKAGE",
     "EXPORT_PACKAGE",
   ],

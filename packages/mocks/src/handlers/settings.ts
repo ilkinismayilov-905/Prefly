@@ -70,6 +70,12 @@ export const settingsHandlers = (ctx: Ctx) => [
         },
         user.id,
       );
+      (c.history ??= []).push({
+        at: db.nowIso(),
+        actor: user.id,
+        action: "requirements_approved",
+        changes: [{ field: "version", before: String(current), after: String(set.version) }],
+      });
       return json(requirementSet(db, c, set), 201);
     }),
   ),

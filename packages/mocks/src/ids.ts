@@ -29,6 +29,7 @@ export const id = {
   field: (p: string, type: DocType, n: number) =>
     make("0c", `0000${num(p).padStart(4, "0")}${DOC_TYPE[type]}${String(n).padStart(3, "0")}`),
   ruleSet: (c: string, v: number) => make("0d", `${num(c)}${String(v).padStart(2, "0")}`),
+  customerEvent: (c: string, n: number) => make("0e", `${num(c)}${String(n).padStart(4, "0")}`),
 };
 
 const reverse = (tt: string, toSlug: (digits: string) => string) => (uuid: string) => {

@@ -7,13 +7,18 @@ import { currentUser, json, notFound, page, route, type Ctx } from "./http";
 export const listHandlers = (ctx: Ctx) => [
   http.get(
     "*/v1/customers",
-    route(
-      ctx,
-      ({ request }, db) => (
-        currentUser(db, request),
-        json({ items: db.customers.map((c) => customer(db, c)) })
-      ),
-    ),
+    route(ctx, ({ request }, db) => {
+      currentUser(db, request);
+      const q = new URL(request.url).searchParams;
+      const term = (q.get("q") ?? "").trim().toLowerCase();
+      const all = q.get("include_archived") === "true";
+      const shown = db.customers.filter(
+        (c) =>
+          (all || !c.archived_at) &&
+          (!term || [c.name, c.voen, c.external_id].some((v) => v.toLowerCase().includes(term))),
+      );
+      return json({ items: shown.map((c) => customer(db, c)) });
+    }),
   ),
   http.get(
     "*/v1/customers/:customer_id/requirements",

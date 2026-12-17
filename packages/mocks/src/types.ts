@@ -29,6 +29,18 @@ export interface Customer {
   external_id: string;
   voen: string;
   requirement_sets: RequirementSet[];
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  finance_email?: string | null;
+  payment_term_days?: number | null;
+  archived_at?: string | null;
+  history?: CustomerEvent[];
+}
+export interface CustomerEvent {
+  at: string;
+  actor: string | null;
+  action: "created" | "updated" | "archived" | "restored" | "requirements_approved";
+  changes: { field: string; before: string | null; after: string | null }[];
 }
 export interface User {
   id: string;
