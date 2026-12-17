@@ -4057,7 +4057,7 @@ export interface operations {
                  * @example en
                  */
                 "Accept-Language"?: components["parameters"]["AcceptLanguage"];
-                /** @description Last event id the client saw. Accepted, not replayed in P0 — on (re)connect the client refetches everything. */
+                /** @description Last event id the client saw. The server replays, within the caller's company, up to 100 events committed after it (none for an unknown or foreign id or a longer gap) — on (re)connect the client still refetches what it shows. */
                 "Last-Event-ID"?: string;
             };
             path?: never;
