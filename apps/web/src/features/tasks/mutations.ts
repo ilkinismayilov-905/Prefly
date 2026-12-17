@@ -1,5 +1,7 @@
 import { unwrap, type ApiError, type Schemas } from "@payproof/api-client";
+import { tasksText } from "@payproof/api-client/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { dashboardKeys } from "@/features/dashboard";
 import { packageKeys } from "@/features/packages";
 import { api } from "@/lib/api";
@@ -40,7 +42,19 @@ export function useCreateTask(packageId: string) {
   });
 }
 
-/** Moves a task one step forward; RESOLVED is never sent — only the system sets it. */
+/** What a submitted task came back as: the system resolves it only when its rule passes. */
+function submittedToast(before: Task, after: Task) {
+  if (after.status === "RESOLVED") return toast.success(tasksText.resolvedToast(after.number));
+  if (after.status === "IN_PROGRESS")
+    return toast.warning(tasksText.stillFailing(after.number, before.rule_id));
+  toast.info(tasksText.sentForRecheck(after.number));
+}
+
+/**
+ * Moves a task one step forward; RESOLVED is never sent — only the system sets it.
+ * The toast is raised here, not in a per-call callback: those run only after `onSettled` has
+ * refetched every list, and by then the row (and its button) may be gone.
+ */
 export function useAdvanceTask() {
   const refresh = useRefresh();
   return useMutation<
@@ -55,6 +69,10 @@ export function useAdvanceTask() {
           body: { status },
         }),
       ),
+    onSuccess: (after, { task, status }) => {
+      if (status === "IN_PROGRESS") toast.info(tasksText.taken(after.number));
+      else submittedToast(task, after);
+    },
     onSettled: refresh,
   });
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DateTime, Money } from "@/components/format";
 import { PackageStatusBadge } from "@/components/status/status-badges";
-import { detailText as t, reviewText, shellText } from "@payproof/api-client/i18n";
+import { detailText as t, reviewText, ruleShort, shellText } from "@payproof/api-client/i18n";
 
 type Pkg = Schemas["PackageDetail"];
 
@@ -74,6 +74,17 @@ export function PackageHeader({
             <Fact label={t.ruleSet}>{`v${pkg.requirement_set.version}`}</Fact>
             <Fact label={t.owner}>{pkg.owner.full_name}</Fact>
           </dl>
+          {pkg.summary.blocking.length > 0 && (
+            <p className="text-danger mt-1 text-sm">
+              <b className="font-medium">{t.blockedBy}</b>{" "}
+              {pkg.summary.blocking
+                .map(
+                  (b) =>
+                    `${b.rule_id} ${ruleShort[b.rule_id as keyof typeof ruleShort] ?? ""} (${t.blockedOutcome[b.outcome]})`,
+                )
+                .join(" · ")}
+            </p>
+          )}
         </div>
         {actions && <div className="flex flex-wrap gap-1.5">{actions}</div>}
       </div>
