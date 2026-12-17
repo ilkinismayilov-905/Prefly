@@ -1,5 +1,8 @@
 import { mockIds } from "@payproof/mocks";
-import { render, screen } from "@testing-library/react";
+import { server } from "@payproof/mocks/node";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeEach, expect, test, vi } from "vitest";
 import { setToken } from "@/lib/auth";
 import { renderWithQuery } from "@/test/render";
@@ -72,4 +75,35 @@ test("anything but a PDF is shown as an image (scans: png, jpg, webp …)", asyn
     />,
   );
   expect(await screen.findByRole("img", { name: "INV-1047_scan.webp" })).toBeInTheDocument();
+});
+
+test("a signed link that fails to load says so and offers a retry that fetches it again", async () => {
+  server.use(
+    http.get("*/v1/documents/versions/:id/file", () => HttpResponse.json({}, { status: 500 }), {
+      once: true,
+    }),
+  );
+  renderWithQuery(
+    <SourceFile
+      versionId={mockIds.version("pkg_1044", "invoice", 1)}
+      fileName="INV-1044.pdf"
+      page={1}
+      bbox={null}
+    />,
+  );
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Yenidən cəhd edin" }));
+  expect(await screen.findByTestId("pdf")).toBeInTheDocument();
+});
+
+test("an image that cannot be displayed offers a retry", async () => {
+  const onRetry = vi.fn();
+  render(
+    <ImageSource url="https://x/gone.png" fileName="gone.png" bbox={null} onRetry={onRetry} />,
+  );
+  fireEvent.error(screen.getByRole("img", { name: "gone.png" }));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Yenidən cəhd edin" }));
+  expect(onRetry).toHaveBeenCalledOnce();
+  expect(screen.getByRole("img", { name: "gone.png" })).toBeInTheDocument(); // tried again
 });
