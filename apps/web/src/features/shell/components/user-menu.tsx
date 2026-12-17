@@ -7,6 +7,7 @@ import {
   loginText,
   roleLabel,
   shellText,
+  themeText,
 } from "@payproof/api-client/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, LogOut, RotateCcw } from "lucide-react";
@@ -18,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useDevLogin, useDevUsers, useMe } from "@/features/auth";
 import { setToken } from "@/lib/auth";
 import { changeLocale, useLocale } from "@/lib/locale";
+import { changeTheme, isTheme, THEMES, useTheme } from "@/lib/theme";
 import { demoText, useResetDemo } from "../demo";
 
 const initials = (name: string) =>
@@ -38,6 +40,7 @@ export function UserMenu() {
   const users = useDevUsers();
   const login = useDevLogin();
   const locale = useLocale();
+  const theme = useTheme();
   const reset = useResetDemo();
   const [confirmReset, setConfirmReset] = useState(false);
   if (!me) return null;
@@ -115,6 +118,23 @@ export function UserMenu() {
             {LOCALES.map((l) => (
               <DropdownMenu.RadioItem key={l} value={l} lang={l} className={menuItem}>
                 <span className="grow">{localeText[l]}</span>
+                <DropdownMenu.ItemIndicator>
+                  <Check aria-hidden className="text-brand size-4" />
+                </DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator className="bg-border my-1 h-px" />
+          <DropdownMenu.Label className="text-text-3 px-3 py-2 text-xs font-bold uppercase">
+            {themeText.label}
+          </DropdownMenu.Label>
+          <DropdownMenu.RadioGroup
+            value={theme}
+            onValueChange={(t) => isTheme(t) && changeTheme(t)}
+          >
+            {THEMES.map((t) => (
+              <DropdownMenu.RadioItem key={t} value={t} className={menuItem}>
+                <span className="grow">{themeText[t]}</span>
                 <DropdownMenu.ItemIndicator>
                   <Check aria-hidden className="text-brand size-4" />
                 </DropdownMenu.ItemIndicator>
