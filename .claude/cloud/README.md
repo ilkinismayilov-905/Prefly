@@ -14,6 +14,16 @@ Slash əmri görünmürsə eyni tapşırığı adi mesajla ver.
 .claude/commands/prefly-start.md faylını oxu və oradakı göstərişləri indi icra et. Mövcud PR-ları və son bitmiş addımı yoxla, ilk yarımçıq taskdan davam et.
 ```
 
+## Paralel iş
+
+Eyni planı paralel agentlərlə davam etdirmək üçün Sonnet sessiyasında `/prefly-swarm` göndər. Yalnız bir başlanğıc əmri seç. Əvvəlki sessiya hələ işləyirsə, ikinci sessiyada eyni işi başlatma. Aktiv sessiyada cari taskı commit etdikdən sonra yeni qaydaları oxumasını istə. Əmr görünmürsə, aşağıdakı mətni göndər.
+
+```text
+.claude/commands/prefly-swarm.md faylını oxu və indi icra et. GitHub-da son merge edilmiş addımı təsdiqlə, qaldığın yerdən davam et.
+```
+
+Sonnet işi bölür, bir dəfəyə ən çox iki köməkçi agent işlədir. Kritik məntiq Opus 5.5-ə verilir. Müstəqil iş yoxdursa addım ardıcıl icra olunur. Yalnız əsas sessiya commit, PR və merge edir.
+
 ## Nə baş verir
 
 - [Başlanğıc əmri](../commands/prefly-start.md) [tam planı](../../docs/prompts/Prefly-Claude-Master-Plan.md) açır. 1C və digər ERP bağlantıları əhatədən kənardır. Dizayn istinadı [Prefly.html](../../docs/product/prototype/Prefly.html) və eyni qovluqdakı `prefly/` fayllarıdır. GitHub HTML-in mənbəyini göstərir. Prototipi checkout daxilində brauzerlə aç.
