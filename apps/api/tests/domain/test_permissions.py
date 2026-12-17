@@ -11,6 +11,7 @@ MATRIX = {
     P.EDIT_PACKAGE: "✓✓✕✓✕",
     P.MANAGE_TASKS: "✓✓✕✓✕",
     P.MANAGE_REQUIREMENTS: "✕✓✕✓✕",
+    P.MANAGE_CUSTOMERS: "✓✓✕✓✕",
     P.APPROVE_PACKAGE: "✕✓✕✕✕",  # admin cannot approve in P0
     P.EXPORT_PACKAGE: "✓✓✕✓✕",
     P.DELETE_PACKAGE: "✓✕✕✓✕",

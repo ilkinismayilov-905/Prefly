@@ -10,6 +10,7 @@ class Permission(StrEnum):
     EDIT_PACKAGE = "EDIT_PACKAGE"  # upload, correct extraction, confirm link, record signature
     MANAGE_TASKS = "MANAGE_TASKS"
     MANAGE_REQUIREMENTS = "MANAGE_REQUIREMENTS"  # approve a customer's rule set
+    MANAGE_CUSTOMERS = "MANAGE_CUSTOMERS"  # customer profile: create, edit, archive
     APPROVE_PACKAGE = "APPROVE_PACKAGE"  # approve a ready package
     EXPORT_PACKAGE = "EXPORT_PACKAGE"
     DELETE_PACKAGE = "DELETE_PACKAGE"  # never-approved packages only
@@ -20,6 +21,7 @@ _OPERATOR = frozenset(
         Permission.VIEW,
         Permission.EDIT_PACKAGE,
         Permission.MANAGE_TASKS,
+        Permission.MANAGE_CUSTOMERS,
         Permission.EXPORT_PACKAGE,
         Permission.DELETE_PACKAGE,
     }
@@ -33,6 +35,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.EDIT_PACKAGE,
             Permission.MANAGE_TASKS,
             Permission.MANAGE_REQUIREMENTS,
+            Permission.MANAGE_CUSTOMERS,
             Permission.APPROVE_PACKAGE,
             Permission.EXPORT_PACKAGE,
         }
