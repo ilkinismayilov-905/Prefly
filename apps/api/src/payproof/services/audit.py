@@ -40,7 +40,8 @@ async def record(
         package_id=package.id if package else None,
         package_version=package.version if package else None,
         detail=dict(detail or {}),
-        correlation_id=correlation_id.get(),
+        # request or worker job id; a script outside both still gets a traceable id of its own
+        correlation_id=correlation_id.get() or f"sys-{uuid.uuid4().hex}",
         created_at=at,
     )
     session.add(event)

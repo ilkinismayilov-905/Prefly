@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from payproof.core.errors import DomainError, ErrorCode
+from payproof.core.logging import correlation_id
 from payproof.core.settings import get_settings
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models import Job
@@ -45,14 +46,18 @@ async def run_once(
         job_id, company_id, claim = job.id, job.company_id, job.locked_at
         exhausted = job.status == "FAILED"  # its worker died on the last attempt
         await s.commit()  # the claim is visible to other workers before the work starts
-    async with sessions() as s:
-        bind_tenant(s, company_id)
-        if exhausted:
-            await _failed(s, handlers.get((await s.get_one(Job, job_id)).kind), job_id)
-            await s.commit()
-        else:
-            limit = get_settings().job_timeout_s if limit_s is None else limit_s
-            await _run(s, queue, handlers, job_id, claim, limit)
+    token = correlation_id.set(f"job-{job_id.hex}")  # its audit rows and log lines share it
+    try:
+        async with sessions() as s:
+            bind_tenant(s, company_id)
+            if exhausted:
+                await _failed(s, handlers.get((await s.get_one(Job, job_id)).kind), job_id)
+                await s.commit()
+            else:
+                limit = get_settings().job_timeout_s if limit_s is None else limit_s
+                await _run(s, queue, handlers, job_id, claim, limit)
+    finally:
+        correlation_id.reset(token)
     return True
 
 

@@ -30,8 +30,11 @@ def _pdf() -> bytes:
     return bytes(doc.tobytes())  # type: ignore[no-untyped-call]
 
 
+SECRETS = ("ops@supplier.example", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln")
+
+
 async def _boom(*_: object) -> DocumentStatus:
-    raise ValueError(f"parser choked on: {MARKER}")
+    raise ValueError(f"parser choked on: {MARKER} for {SECRETS[0]}, Bearer {SECRETS[1]}")
 
 
 @pytest.mark.parametrize("crash", [False, True])
@@ -54,3 +57,16 @@ async def test_document_text_is_never_logged(
     assert await run_once(sessions, PostgresQueue(), {"extract_document": extract_handler(extract)})
     assert MARKER not in caplog.text
     assert all(MARKER not in str(r.args) for r in caplog.records)
+    assert not any(s in caplog.text for s in SECRETS)
+
+
+def test_a_record_carrying_secrets_is_masked_before_any_handler(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A future careless log call: the record factory redacts it for every handler."""
+    caplog.set_level(logging.INFO)
+    logging.getLogger("payproof.worker.runner").warning(
+        "job failed for %s with %s", SECRETS[0], {"Idempotency-Key": "k-123-secret"}
+    )
+    assert "job failed for" in caplog.text
+    assert not any(s in caplog.text for s in (*SECRETS, "k-123-secret"))

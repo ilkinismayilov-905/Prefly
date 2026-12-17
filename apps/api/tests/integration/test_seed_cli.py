@@ -30,7 +30,11 @@ async def test_reset_truncates_despite_immutable_and_append_only_triggers(
     await seed(db)
     db.add(
         AuditEvent(
-            company_id=COMPANY_ID, action="package.created", object_type="package", message="x"
+            company_id=COMPANY_ID,
+            action="package.created",
+            object_type="package",
+            message="x",
+            correlation_id="cid-test",
         )
     )
     await db.flush()

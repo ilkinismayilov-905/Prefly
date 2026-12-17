@@ -2,10 +2,11 @@
 IDs only — clients refetch over REST with their own permissions."""
 
 import json
+import uuid
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.repositories.models import AuditEvent
@@ -67,3 +68,37 @@ async def notify(session: AsyncSession, payload: dict[str, Any]) -> None:
 
 async def publish(session: AsyncSession, event: AuditEvent) -> None:
     await notify(session, live_event(event))
+
+
+REPLAY_LIMIT = 100  # a longer gap is not replayed: the client's refetch on reconnect covers it
+
+
+async def replay(
+    session: AsyncSession, company_id: uuid.UUID, last_event_id: str | None
+) -> list[str]:
+    """Missed events after `Last-Event-ID` (the audit table is the source, ADR-0010), oldest
+    first. Unknown, foreign or malformed ids and gaps over REPLAY_LIMIT replay nothing."""
+    try:
+        last = uuid.UUID(last_event_id or "")
+    except ValueError:
+        return []
+    mine = AuditEvent.company_id == company_id  # explicit, on top of the session's tenant filter
+    at = await session.scalar(select(AuditEvent.created_at).where(AuditEvent.id == last, mine))
+    if at is None:
+        return []
+    # one transaction shares one created_at and uuid7 is not ordered within a millisecond:
+    # same-time siblings are sent again rather than risk missing one
+    after = or_(
+        AuditEvent.created_at > at, and_(AuditEvent.created_at == at, AuditEvent.id != last)
+    )
+    rows = (
+        await session.scalars(
+            select(AuditEvent)
+            .where(mine, after)
+            .order_by(AuditEvent.created_at, AuditEvent.id)
+            .limit(REPLAY_LIMIT + 1)
+        )
+    ).all()
+    if len(rows) > REPLAY_LIMIT:
+        return []
+    return [json.dumps(live_event(e)) for e in rows]
