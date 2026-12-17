@@ -44,12 +44,21 @@ const MAPPED: Record<string, string> = {
 const full = (v: string) => (v === "#fff" ? "#ffffff" : v);
 
 const light = block(tokens, ":root {");
+const dark = Object.fromEntries(block(tokens, ':root[data-theme="dark"] {'));
 
 describe("tokens.css matches the Prefly prototype", () => {
   it("light values equal the prototype's :root", () => {
     const expected = block(prototype, ":root{");
     for (const [from, to] of Object.entries(MAPPED))
       expect(light.get(to), `${to} ← ${from}`).toBe(full(expected.get(from)!));
+  });
+
+  it("dark values equal the prototype's :root.dark, for data-theme and the OS preference", () => {
+    const expected = block(prototype, ":root.dark{");
+    for (const [from, to] of Object.entries(MAPPED))
+      if (expected.has(from)) expect(dark[to], `${to} ← ${from}`).toBe(full(expected.get(from)!));
+    const media = Object.fromEntries(block(tokens, "@media (prefers-color-scheme: dark)"));
+    expect(media).toEqual(dark);
   });
 
   it("the navigation rail and primary button use the Prefly values", () => {
@@ -93,7 +102,10 @@ const PAIRS: [string, string][] = [
   ["--neutral", "--neutral-bg"],
 ];
 
-describe.each([["light", (n: string) => light.get(n)!]])("%s theme text contrast", (_name, get) => {
+describe.each([
+  ["light", (n: string) => light.get(n)!],
+  ["dark", (n: string) => (dark[n] ?? light.get(n))!],
+])("%s theme text contrast", (_name, get) => {
   it.each(PAIRS)("%s on %s is at least 4.5:1", (fg, bg) => {
     expect(contrast(get(fg), get(bg))).toBeGreaterThanOrEqual(4.5);
   });
