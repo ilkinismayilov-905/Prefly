@@ -189,7 +189,8 @@ export const loginText = {
   submit: "Daxil ol",
   submitting: "Daxil olunur…",
   introLabel: "Prefly haqqında",
-  intro: "Faktura, sifariş və təhvil sənədlərini tutuşdurur; ödənişi ləngidə bilən problemləri mənbə sübutu ilə göstərir.",
+  intro:
+    "Faktura, sifariş və təhvil sənədlərini tutuşdurur; ödənişi ləngidə bilən problemləri mənbə sübutu ilə göstərir.",
   chooseFirst: "Davam etmək üçün hesab seçin.",
   failed: "Giriş alınmadı. Yenidən cəhd edin.",
   noPasswordHint:
