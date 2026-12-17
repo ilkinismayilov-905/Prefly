@@ -19,6 +19,11 @@ class AuditEvent(IdMixin, TenantMixin, Base):
         CheckConstraint("action ~ '^[a-z_]+\\.[a-z_]+$'", name="action_format"),
         CheckConstraint("jsonb_typeof(detail) = 'object'", name="detail_is_object"),
         CheckConstraint("length(message) > 0", name="message_present"),
+        # both 0018, NOT VALID: new rows only; old rows are never rewritten
+        CheckConstraint("length(coalesce(correlation_id, '')) > 0", name="correlation_present"),
+        CheckConstraint(
+            "(package_id IS NULL) = (package_version IS NULL)", name="package_version_paired"
+        ),
         Index("ix_audit_events_package_id", "package_id"),  # package audit tab
     )
 

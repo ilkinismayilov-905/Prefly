@@ -168,6 +168,7 @@ def audit_rows() -> list[AuditEvent]:
             object_type=e.object_type,
             package_id=uid(e.package) if e.package else None,
             package_version=version.get(e.package) if e.package else None,
+            correlation_id="seed",  # demo history: written by the seed, not by a request
         )
         for i, e in enumerate(_events())
     ]
