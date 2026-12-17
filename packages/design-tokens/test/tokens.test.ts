@@ -110,3 +110,24 @@ describe.each([
     expect(contrast(get(fg), get(bg))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe("typography and focus", () => {
+  it("Geist leads the font stack, with system fonts behind it", () => {
+    const stack = light.get("--font")!;
+    expect(stack.startsWith("var(--font-geist), geist,")).toBe(true);
+    expect(stack).toContain("sans-serif");
+  });
+
+  it("the Geist variable font ships with its licence", () => {
+    const woff2 = readFileSync(new URL("../fonts/Geist-Variable.woff2", import.meta.url));
+    expect(woff2.subarray(0, 4).toString("latin1")).toBe("wOF2");
+    expect(read("../fonts/Geist-LICENSE.txt")).toContain("SIL OPEN FONT LICENSE");
+  });
+
+  it("focus ring is 2px, offset 2px, and visible (3:1) in both themes", () => {
+    expect([light.get("--focus-width"), light.get("--focus-offset")]).toEqual(["2px", "2px"]);
+    for (const get of [(n: string) => light.get(n)!, (n: string) => (dark[n] ?? light.get(n))!])
+      for (const bg of ["--bg", "--surface", "--surface-3"])
+        expect(contrast(get("--brand-500"), get(bg))).toBeGreaterThanOrEqual(3);
+  });
+});
