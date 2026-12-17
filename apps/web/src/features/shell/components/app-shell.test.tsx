@@ -1,9 +1,10 @@
 import { mockIds } from "@payproof/mocks";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { authKeys } from "@/features/auth";
 import { setToken } from "@/lib/auth";
-import { renderWithQuery } from "@/test/render";
+import { renderWithQuery, testQueryClient } from "@/test/render";
 import { AppShell } from "./app-shell";
 
 vi.mock("next/navigation", () => ({
@@ -54,4 +55,19 @@ test("mobile drawer: opens from the menu button, closes on Esc and after navigat
   const links = await screen.findAllByRole("link", { name: /^Tapşırıqlar/ });
   await userEvent.click(links.at(-1)!);
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("switching accounts remounts the page, so a dialog or form of the previous user is gone", async () => {
+  const client = testQueryClient();
+  renderWithQuery(
+    <AppShell>
+      <input aria-label="qeyd" />
+    </AppShell>,
+    client,
+  );
+  const note = await screen.findByLabelText("qeyd");
+  await userEvent.type(note, "yarımçıq");
+  setToken(`mock.${mockIds.user("u2")}`);
+  await act(() => client.resetQueries({ queryKey: authKeys.me() }));
+  await waitFor(() => expect(screen.getByLabelText("qeyd")).toHaveValue(""));
 });

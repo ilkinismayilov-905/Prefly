@@ -30,3 +30,19 @@ export const demoText = defineTexts({
     done: "Demo data has been restored to its original state.",
   },
 });
+
+/** Live connection state (W-31): shown while the event stream is down. */
+export const connectionText = defineTexts({
+  az: {
+    lostTitle: "Canlı bağlantı kəsildi",
+    lostBody: "Yenidən qoşulmağa çalışırıq. Bu müddətdə məlumatlar 30 saniyədən bir yenilənir.",
+    refreshNow: "İndi yenilə",
+    restored: "Canlı bağlantı bərpa olundu.",
+  },
+  en: {
+    lostTitle: "Live connection lost",
+    lostBody: "We are trying to reconnect. Meanwhile the data refreshes every 30 seconds.",
+    refreshNow: "Refresh now",
+    restored: "Live connection restored.",
+  },
+});
