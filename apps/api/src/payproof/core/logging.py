@@ -20,6 +20,33 @@ correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=No
 log = logging.getLogger(__name__)
 access = logging.getLogger("payproof.access")
 
+# Last line of defence (security.md): our own calls never log these, but a library or a future
+# careless call might. Applied to every record before any handler (ours, caplog, uvicorn's).
+_MASK = "[REDACTED]"
+_KEYS = (
+    r"authorization|proxy-authorization|cookie|set-cookie|idempotency[-_]key|password|passwd"
+    r"|secret|api[-_]?key|access[-_]?token|refresh[-_]?token|token|x-amz-security-token"
+)
+_REDACTIONS = (
+    (re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+", re.I), rf"\1 {_MASK}"),
+    (re.compile(r"\beyJ[\w-]*\.[\w-]+\.[\w-]*"), _MASK),  # any JWT
+    (  # key: value / key=value / 'key': 'value' — the value goes, the key stays
+        re.compile(
+            rf"""(?i)(["']?\b(?:{_KEYS})\b["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&}})\]]+)"""
+        ),
+        rf"\1{_MASK}",
+    ),
+    (re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"), "[email]"),
+)
+# these log request/response bodies or SQL parameters (document text) at INFO/DEBUG
+_PAYLOAD_LOGGERS = ("sqlalchemy.engine", "botocore", "boto3", "s3transfer", "urllib3", "httpcore")
+
+
+def redact(text: str) -> str:
+    for pattern, repl in _REDACTIONS:
+        text = pattern.sub(repl, text)
+    return text
+
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
@@ -46,14 +73,26 @@ def _install_record_factory() -> None:
     def factory(*args: object, **kwargs: object) -> logging.LogRecord:
         record = base(*args, **kwargs)
         record.correlation_id = correlation_id.get()
+        try:
+            message = record.getMessage()
+        except Exception:  # a bad format string: the handler reports it as usual
+            return record
+        masked = redact(message)
+        if masked != message:  # untouched records keep their args (formatters may read them)
+            record.msg, record.args = masked, None  # formatted in: no raw arg is left
         return record
 
     factory._payproof = True  # type: ignore[attr-defined]
     logging.setLogRecordFactory(factory)
 
 
+_install_record_factory()  # at import: records are masked even before configure_logging
+
+
 def configure_logging(level: str = "INFO") -> None:
     _install_record_factory()
+    for name in _PAYLOAD_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
