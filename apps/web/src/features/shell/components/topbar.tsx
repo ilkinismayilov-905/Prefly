@@ -1,13 +1,14 @@
 "use client";
 
-import { loginText, shellText } from "@payproof/api-client/i18n";
+import { loginText, searchText, shellText } from "@payproof/api-client/i18n";
 import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FormEvent, Ref } from "react";
+import { useCallback, useState, type FormEvent, type Ref } from "react";
 import { PreflyLogo } from "@/components/prefly-logo";
 import { useMe } from "@/features/auth";
 import { NotificationBell } from "@/features/notifications";
+import { CommandPalette, useQuickSearchShortcut } from "@/features/search";
 import { UserMenu } from "./user-menu";
 
 const iconButton =
@@ -25,6 +26,8 @@ export function Topbar({
 }) {
   const router = useRouter();
   const company = useMe().data?.company.name;
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useQuickSearchShortcut(useCallback(() => setPaletteOpen((v) => !v), []));
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -79,6 +82,16 @@ export function Topbar({
         </label>
       </form>
 
+      <button
+        type="button"
+        aria-label={searchText.open}
+        aria-haspopup="dialog"
+        onClick={() => setPaletteOpen(true)}
+        className={`${iconButton} max-md:hidden`}
+      >
+        <Search aria-hidden className="size-5" />
+      </button>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <NotificationBell className={iconButton} />
       <UserMenu />
     </header>
