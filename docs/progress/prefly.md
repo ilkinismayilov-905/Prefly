@@ -7,8 +7,8 @@ Status: ⬜ başlanmayıb · 🟡 icrada · ✅ bitib (**GitHub-da MERGED**) · 
 
 | Stage | Step | Status | PR | Qeyd |
 |---|---|---|---|---|
-| 00 | S-30 | 🟡 | | `feat/S-30-roadmap` |
-| 00 | I-30 | ⬜ | | |
+| 00 | S-30 | ✅ | [#81](https://github.com/ilkinismayilov-905/Prefly/pull/81) | merge `9f90dbd` |
+| 00 | I-30 | 🟡 | | `feat/I-30-baseline`. Əsas xətt (Postgres 16 lokal + moto S3, Docker yoxdur): `uv run pytest` 660 keçdi / 1 uğursuz (`test_storage::test_put_get_and_signed_link` — moto imzalı linki tətbiq etmir, MinIO ilə yoxlanmayıb). Yeni: `test_role_smoke`, `test_inv_1043_regression`, `test_baseline_isolation` |
 | 01 | B-31a … B-31d, W-31 | ⬜ | | |
 | 02 | S-32, W-32a … W-32c | ⬜ | | |
 | 03 | W-33a … W-33d | ⬜ | | |
