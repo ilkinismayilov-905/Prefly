@@ -19,7 +19,7 @@ from payproof.schemas.auth import UserRef
 from payproof.schemas.documents import SignedUrl
 from payproof.schemas.packages import PackageRef
 from payproof.services import idempotency
-from payproof.services.export import export, zip_key
+from payproof.services.export import export, stored_export, zip_key
 from payproof.services.package_detail import package_detail
 from payproof.storage.s3 import Storage, get_storage
 
@@ -65,16 +65,21 @@ async def export_package(
 ) -> ExportResult:
     digest = hashlib.sha256(f"{package_id}|{body.model_dump_json()}".encode()).hexdigest()
     # a replay is answered from the stored export, but with a freshly signed link
-    replay = await idempotency.claim(session, endpoint=ENDPOINT, key=key, request_hash=digest)
-    done = await export(
-        session,
-        storage,
-        actor_id=member.user_id,
-        package_id=package_id,
-        expected_version=body.expected_version,
-        expected_rule_set_version=body.expected_requirement_set_version,
-        version_ids=body.document_version_ids,
+    replay = await idempotency.claim(
+        session, endpoint=ENDPOINT, key=key, request_hash=digest, actor_id=member.user_id
     )
+    if replay is not None:  # even if the package has moved on since: the first answer
+        done = await stored_export(session, uuid.UUID(replay.body["export_id"]))
+    else:
+        done = await export(
+            session,
+            storage,
+            actor_id=member.user_id,
+            package_id=package_id,
+            expected_version=body.expected_version,
+            expected_rule_set_version=body.expected_requirement_set_version,
+            version_ids=body.document_version_ids,
+        )
     users = await reads.owners(session, {done.export.created_by})
     user, role = users[done.export.created_by]
     record = d.ExportRecord(

@@ -71,6 +71,15 @@ async def _current_versions(
     return {v.id: (v, t) for v, t in latest.values()}
 
 
+async def stored_export(session: AsyncSession, export_id: uuid.UUID) -> Exported:
+    """An earlier export as it was made — for an idempotent replay, whatever the package's
+    version is now."""
+    rec = await session.get_one(ExportRecord, export_id)
+    approval = await session.get_one(ApprovalRecord, rec.approval_id)
+    rs = await session.get_one(RequirementSet, approval.requirement_set_id)
+    return Exported(rec, rs.version, zip_key(rec.manifest_key), created=False)
+
+
 async def export(
     session: AsyncSession,
     storage: Storage,

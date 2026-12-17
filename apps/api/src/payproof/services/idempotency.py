@@ -1,5 +1,6 @@
 """`Idempotency-Key` (openapi IdempotencyKey): a retry gets the first response, no new event."""
 
+import hashlib
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -26,11 +27,19 @@ class Replay:
 
 
 async def claim(
-    session: AsyncSession, *, endpoint: str, key: uuid.UUID, request_hash: str
+    session: AsyncSession,
+    *,
+    endpoint: str,
+    key: uuid.UUID,
+    request_hash: str,
+    actor_id: uuid.UUID,
 ) -> Replay | None:
     """None = first time: go on, then `complete()` in the same transaction. The row is inserted
     in that transaction, so a concurrent request with the same key waits on the unique index
-    until this one commits (then replays) or rolls back (then runs itself)."""
+    until this one commits (then replays) or rolls back (then runs itself).
+    The key is scoped to company + endpoint (unique index) + user (folded into the hash):
+    another user's request with the same key is rejected, never answered with their response."""
+    request_hash = hashlib.sha256(f"{actor_id}|{request_hash}".encode()).hexdigest()
     try:
         async with session.begin_nested():  # a lost race undoes only this insert
             session.add(
