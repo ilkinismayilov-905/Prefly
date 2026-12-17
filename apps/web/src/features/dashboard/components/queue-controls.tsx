@@ -27,10 +27,7 @@ export function QueueViews({
   state: QueueState;
   counts?: Parameters<typeof viewCount>[1];
 }) {
-  const views = VIEW_ORDER.filter(
-    // processing is not reviewable yet: only shown while something is being read
-    (v) => v !== "processing" || (counts && viewCount(v, counts) > 0) || state.view === v,
-  );
+  const views = VIEW_ORDER; // all six always: a zero is information too
   return (
     <nav
       aria-label={t.viewsLabel}

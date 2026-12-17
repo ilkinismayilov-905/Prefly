@@ -105,3 +105,18 @@ test("a failed load offers a retry", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Yenidən cəhd edin" }));
   expect(await rows()).toHaveLength(8);
 });
+
+test("all six queues are always listed, in order, each with its integer count", async () => {
+  renderWithQuery(<OverviewScreen />);
+  const views = await screen.findByRole("navigation", { name: "Növbə görünüşü" });
+  const links = within(views).getAllByRole("link");
+  expect(links.map((l) => l.textContent!.replace(/\d+$/, ""))).toEqual([
+    "Açıq problemlər",
+    "Düzəliş tələb edir",
+    "Yoxlama tələb edir",
+    "Təsdiq gözləyir",
+    "Göndərilməyə hazır",
+    "Emal olunur",
+  ]);
+  links.forEach((l) => expect(l.textContent).toMatch(/\d+$/));
+});
