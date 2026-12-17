@@ -15,6 +15,7 @@ export const packagesText = defineTexts({
     emptyDescription: "Axtarış sözünü dəyişin və ya filtrləri təmizləyin.",
     newPackage: "Yeni paket",
     filters: {
+      panel: "Paket filtrləri",
       search: "Axtarış",
       searchPlaceholder: "Faktura, müştəri, PO və ya təhvil aktı",
       status: "Status",
@@ -79,6 +80,7 @@ export const packagesText = defineTexts({
     emptyDescription: "Change the search term or clear the filters.",
     newPackage: "New package",
     filters: {
+      panel: "Package filters",
       search: "Search",
       searchPlaceholder: "Invoice, customer, PO or delivery note",
       status: "Status",
