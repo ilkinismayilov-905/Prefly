@@ -51,10 +51,11 @@ async def create_package(
     key: uuid.UUID,
 ) -> tuple[int, dict[str, str]]:
     checked = [(f, files.inspect(f.data), clean_name(f.name)) for f in uploads]
-    digest = hashlib.sha256(
-        f"{customer_id}|{owner_id}|{'|'.join(i.sha256 for _, i, _ in checked)}".encode()
-    ).hexdigest()
-    if replay := await idempotency.claim(session, endpoint=ENDPOINT, key=key, request_hash=digest):
+    files_part = "|".join(f"{f.doc_type}:{name}:{i.sha256}" for f, i, name in checked)
+    digest = hashlib.sha256(f"{customer_id}|{owner_id}|{files_part}".encode()).hexdigest()
+    if replay := await idempotency.claim(
+        session, endpoint=ENDPOINT, key=key, request_hash=digest, actor_id=actor_id
+    ):
         return replay.status_code, replay.body
     customer = await session.scalar(select(Customer).where(Customer.id == customer_id))
     if customer is None:

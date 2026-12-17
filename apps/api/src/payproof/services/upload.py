@@ -128,6 +128,7 @@ async def upload(
         endpoint=endpoint,
         key=key,
         request_hash=hashlib.sha256(fingerprint.encode()).hexdigest(),
+        actor_id=actor_id,
     )
     if replay:  # before the version check: a retry after success carries the old version
         return Outcome(replay.status_code, replay.body)

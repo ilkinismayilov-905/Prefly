@@ -38,7 +38,9 @@ async def approve_package(
     key: Annotated[uuid.UUID, Header(alias="Idempotency-Key")],
 ) -> JSONResponse:
     digest = hashlib.sha256(f"{package_id}|{body.model_dump_json()}".encode()).hexdigest()
-    replay = await idempotency.claim(session, endpoint=ENDPOINT, key=key, request_hash=digest)
+    replay = await idempotency.claim(
+        session, endpoint=ENDPOINT, key=key, request_hash=digest, actor_id=member.user_id
+    )
     if replay:
         return JSONResponse(replay.body, status_code=replay.status_code)
     done = await approve(
