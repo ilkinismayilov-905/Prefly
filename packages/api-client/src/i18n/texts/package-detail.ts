@@ -354,6 +354,11 @@ export const correctionText = defineTexts({
 /** Evidence viewer and the R-008 signature review. */
 export const evidenceText = defineTexts({
   az: {
+    zoomIn: "Böyüt",
+    zoomOut: "Kiçilt",
+    zoomReset: "100%",
+    zoomLevel: (pct: number) => `Miqyas ${pct}%`,
+    returnToSource: "Sahəyə qayıt",
     oldVersion: (v: number, current: number) =>
       `Köhnə versiya: bu sübut v${v}-dəndir, cari versiya v${current}-dir.`,
     scan: "Skan sənəd: mətn OCR ilə oxunub — dəyəri mənbə ilə müqayisə edin.",
@@ -367,6 +372,11 @@ export const evidenceText = defineTexts({
     notFound: "Mənbə sənəd tapılmadı",
   },
   en: {
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "100%",
+    zoomLevel: (pct: number) => `Zoom ${pct}%`,
+    returnToSource: "Back to the field",
     oldVersion: (v, current) =>
       `Old version: this evidence is from v${v}; the current version is v${current}.`,
     scan: "Scanned document: the text was read with OCR — compare the value with the source.",
