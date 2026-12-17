@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMe } from "@/features/auth";
 import { useLiveUpdates } from "@/lib/live";
+import { LiveStatusBanner } from "@/lib/live-status-banner";
 import { useLiveToasts } from "@/lib/live-toasts";
 import { cn } from "@/lib/utils";
 import { Sidebar } from "./sidebar";
@@ -71,6 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="min-w-0 flex-1 overflow-y-auto p-4 outline-none md:p-6"
         >
+          <LiveStatusBanner />
           {children}
         </main>
       </div>

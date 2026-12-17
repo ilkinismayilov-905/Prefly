@@ -2,7 +2,7 @@
 
 import { subscribeEvents, type Schemas } from "@payproof/api-client";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { authKeys, useMe } from "@/features/auth";
 import { customerKeys } from "@/features/customers";
 import { dashboardKeys } from "@/features/dashboard";
@@ -47,6 +47,27 @@ const POLL_MS = 30_000;
 
 const listeners = new Set<(event: LiveEvent) => void>();
 
+export type LiveStatus = "connecting" | "live" | "reconnecting";
+let status: LiveStatus = "connecting";
+const statusListeners = new Set<() => void>();
+const setStatus = (next: LiveStatus) => {
+  if (next === status) return;
+  status = next;
+  statusListeners.forEach((listener) => listener());
+};
+
+/** State of the event stream: "reconnecting" while it is down (and the 30 s polling runs). */
+export function useLiveStatus(): LiveStatus {
+  return useSyncExternalStore(
+    (listener) => {
+      statusListeners.add(listener);
+      return () => void statusListeners.delete(listener);
+    },
+    () => status,
+    () => "connecting",
+  );
+}
+
 /** Listen to live events (toasts, stale banners). Returns the unsubscribe function. */
 export function onLiveEvent(listener: (event: LiveEvent) => void) {
   listeners.add(listener);
@@ -76,6 +97,7 @@ export function useLiveUpdates() {
       baseUrl: API_BASE,
       getToken,
       onOpen: () => {
+        setStatus("live");
         stopPolling();
         if (mayHaveMissed) void queryClient.invalidateQueries();
         mayHaveMissed = true;
@@ -94,6 +116,7 @@ export function useLiveUpdates() {
           void queryClient.invalidateQueries({ queryKey: authKeys.me() });
           return;
         }
+        setStatus("reconnecting");
         if (polling) return;
         polling = setInterval(() => void queryClient.refetchQueries({ type: "active" }), POLL_MS);
       },
@@ -101,6 +124,7 @@ export function useLiveUpdates() {
     return () => {
       stop();
       stopPolling();
+      setStatus("connecting");
     };
   }, [queryClient, userId]);
 }
