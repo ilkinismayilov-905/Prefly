@@ -86,3 +86,17 @@ test("below 768px the sidebar is a drawer", async ({ page }) => {
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(drawer).toBeHidden();
 });
+
+test("the theme chosen in the account menu survives a reload, with no flash of the other one", async ({
+  page,
+}) => {
+  await enter(page);
+  await page.getByRole("button", { name: /Aygün Məmmədova/ }).click();
+  await page.getByRole("menuitemradio", { name: "Tünd" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: /Aygün Məmmədova/ }).click();
+  await page.getByRole("menuitemradio", { name: "Sistem" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+});

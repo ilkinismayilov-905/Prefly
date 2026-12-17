@@ -79,3 +79,17 @@ test("signs out to the login screen", async () => {
   expect(client.getQueryCache().getAll()).toHaveLength(0);
   await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
 });
+
+test("the theme is chosen in the menu, kept for next time, and 'system' hands back to the OS", async () => {
+  localStorage.clear();
+  renderWithQuery(<UserMenu />);
+  await openMenu();
+  expect(screen.getByRole("menuitemradio", { name: "Sistem" })).toBeChecked();
+  await userEvent.click(screen.getByRole("menuitemradio", { name: "Tünd" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(localStorage.getItem("prefly.theme")).toBe("dark");
+  await openMenu();
+  expect(screen.getByRole("menuitemradio", { name: "Tünd" })).toBeChecked();
+  await userEvent.click(screen.getByRole("menuitemradio", { name: "Sistem" }));
+  expect(document.documentElement.dataset.theme).toBeUndefined();
+});

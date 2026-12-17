@@ -1,6 +1,8 @@
+import { mockIds } from "@payproof/mocks";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { setToken } from "@/lib/auth";
 import { renderWithQuery } from "@/test/render";
 import { Topbar } from "./topbar";
 
@@ -34,4 +36,10 @@ test("brand, demo tag, menu button and the notifications slot", async () => {
   expect(await screen.findByRole("button", { name: /^Bildirişlər, \d+ oxunmamış$/ })).toBeEnabled();
   await userEvent.click(screen.getByRole("button", { name: "Menyunu aç" }));
   expect(onOpenNav).toHaveBeenCalledOnce();
+});
+
+test("the top bar names the company of the signed-in account", async () => {
+  setToken(`mock.${mockIds.user("u1")}`);
+  renderWithQuery(<Topbar onOpenNav={vi.fn()} />);
+  expect(await screen.findByText("A Distribusiya MMC")).toBeInTheDocument();
 });

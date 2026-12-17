@@ -9,6 +9,7 @@ import { toast, Toaster } from "sonner";
 import { setToken } from "@/lib/auth";
 import { useLocale } from "@/lib/locale";
 import { makeQueryClient } from "@/lib/query-client";
+import { useTheme } from "@/lib/theme";
 
 // msw/browser has no Node build: keep it out of the server bundle entirely.
 const MockGate =
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: ReactNode }) {
   });
 
   // Texts read the module-level locale, so set it before the children render this pass.
+  const theme = useTheme();
   const locale = useLocale();
   setLocale(locale);
   const fetchedIn = useRef(DEFAULT_LOCALE);
@@ -49,8 +51,8 @@ export function Providers({ children }: { children: ReactNode }) {
         {/* remount on a language change: every text re-reads the new locale */}
         <Fragment key={locale}>{children}</Fragment>
       </MockGate>
-      {/* prototype #toasts: bottom right; follows the OS light/dark like the tokens */}
-      <Toaster position="bottom-right" theme="system" richColors closeButton />
+      {/* prototype #toasts: bottom right; follows the chosen theme (system = OS) like the tokens */}
+      <Toaster position="bottom-right" theme={theme} richColors closeButton />
     </QueryClientProvider>
   );
 }

@@ -46,3 +46,9 @@ export const connectionText = defineTexts({
     restored: "Live connection restored.",
   },
 });
+
+/** Colour-scheme choice in the user menu (W-32a). */
+export const themeText = defineTexts({
+  az: { label: "Görünüş", system: "Sistem", light: "İşıq", dark: "Tünd" },
+  en: { label: "Appearance", system: "System", light: "Light", dark: "Dark" },
+});

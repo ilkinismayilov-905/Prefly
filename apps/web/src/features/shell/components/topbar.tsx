@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent, Ref } from "react";
 import { PreflyLogo } from "@/components/prefly-logo";
+import { useMe } from "@/features/auth";
 import { NotificationBell } from "@/features/notifications";
 import { UserMenu } from "./user-menu";
 
@@ -23,6 +24,7 @@ export function Topbar({
   menuButtonRef?: Ref<HTMLButtonElement>;
 }) {
   const router = useRouter();
+  const company = useMe().data?.company.name;
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -45,11 +47,16 @@ export function Topbar({
       </button>
       <Link
         href="/overview"
-        className="focus-visible:ring-ring flex shrink-0 items-center gap-2 rounded-md pointer-coarse:min-h-11 text-base font-semibold tracking-tight outline-none focus-visible:ring-2"
+        className="focus-visible:ring-ring flex shrink-0 items-center gap-2 rounded-md pointer-coarse:min-h-11 text-base font-semibold tracking-tight outline-none focus-visible:ring-2 md:hidden"
       >
         <PreflyLogo className="size-6" />
         <span className="max-md:sr-only">{loginText.brand}</span>
       </Link>
+      {company && (
+        <span className="text-text-2 max-w-48 shrink-0 truncate text-sm font-semibold max-lg:hidden">
+          {company}
+        </span>
+      )}
       <span
         title={shellText.demoTagTitle}
         className="border-border text-text-3 shrink-0 rounded-sm border px-1.5 text-[11px] max-md:hidden"

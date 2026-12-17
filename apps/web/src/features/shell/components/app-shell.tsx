@@ -59,8 +59,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-0 flex-1">
         <aside
           className={cn(
-            "bg-surface border-border shrink-0 border-r transition-[width] duration-base ease-base max-md:hidden",
-            collapsed ? "w-[56px]" : "w-52",
+            "bg-nav shrink-0 transition-[width] duration-base ease-base max-md:hidden",
+            collapsed ? "w-[72px]" : "w-[226px]",
           )}
         >
           <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               event.preventDefault();
               menuButton.current?.focus();
             }}
-            className="bg-surface shadow-3 fixed inset-y-0 left-0 z-50 w-[272px] max-w-[85vw]"
+            className="bg-nav shadow-3 fixed inset-y-0 left-0 z-50 w-[272px] max-w-[85vw]"
           >
             <Dialog.Title className="sr-only">{shellText.menu}</Dialog.Title>
             <Sidebar collapsed={false} onNavigate={() => setNavOpen(false)} />
