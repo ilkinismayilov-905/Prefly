@@ -27,6 +27,8 @@ test("loading, then breadcrumb and header with the package's key facts", async (
   expect(fact("Qayda dəsti")).toHaveTextContent(/^v\d+$/);
   expect(fact("Məsul")).toHaveTextContent("Aygün Məmmədova");
   expect(screen.getByText(/^Paket v\d+$/)).toBeInTheDocument();
+  // why it cannot go forward, named in the header itself
+  expect(screen.getByText("Bloklayır:").parentElement).toHaveTextContent(/R-001 .+\(uyğunsuz\)/);
 });
 
 test("a missing package says so and leads back to the list", async () => {
