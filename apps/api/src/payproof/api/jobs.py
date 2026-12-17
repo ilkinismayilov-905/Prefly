@@ -9,18 +9,21 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from payproof.api.deps import Member, Session, require
-from payproof.core.errors import ErrorCode, NotFound
+from payproof.core.errors import ErrorCode, FileTooLarge, NotFound, UnsupportedFileType
 from payproof.core.i18n import Msg, tr
 from payproof.domain.permissions import Permission
 from payproof.repositories.models import Job
 
 router = APIRouter(tags=["documents"])
 Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
-_MESSAGES = {
+_MESSAGES: dict[ErrorCode, str | Msg] = {
     ErrorCode.INTERNAL_ERROR: Msg(
         "Sənəd emal oluna bilmədi — faylı yenidən yükləyin.",
         "The document could not be processed — upload the file again.",
-    )
+    ),
+    # permanent failures (worker.runner.PERMANENT): the same text as the upload's refusal
+    ErrorCode.UNSUPPORTED_FILE_TYPE: UnsupportedFileType.message,
+    ErrorCode.FILE_TOO_LARGE: FileTooLarge.message,
 }
 _FAILED = Msg("Emal alınmadı.", "Processing failed.")
 

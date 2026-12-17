@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from payproof.core.errors import ErrorCode
 from payproof.repositories.models import Company, Job
-from payproof.worker.queue import BACKOFF, PostgresQueue
+from payproof.worker.queue import BACKOFF, STALE, PostgresQueue
 from tests.integration.factories import Tenant
 
 queue = PostgresQueue()
@@ -38,6 +38,35 @@ async def test_job_of_a_dead_worker_is_claimed_again(db: AsyncSession, a: Tenant
     assert await queue.claim(db) is job
     job.locked_at = dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)
     assert await queue.claim(db) is job and job.attempts == 2
+
+
+async def test_backoff_doubles_with_each_attempt(db: AsyncSession, a: Tenant) -> None:
+    job = await queue.enqueue(db, company_id=a.company.id, kind="extract_document", payload={})
+    for attempt in (1, 2):
+        job.run_after = dt.datetime.now(dt.UTC)
+        assert await queue.claim(db) is job and job.attempts == attempt
+        before = dt.datetime.now(dt.UTC)
+        assert await queue.fail(db, job, ErrorCode.INTERNAL_ERROR) is False
+        wait = BACKOFF * 2 ** (attempt - 1)  # 5 s, then 10 s
+        assert before + wait <= job.run_after <= dt.datetime.now(dt.UTC) + wait
+
+
+async def test_permanent_error_fails_at_once(db: AsyncSession, a: Tenant) -> None:
+    job = await queue.enqueue(db, company_id=a.company.id, kind="extract_document", payload={})
+    assert await queue.claim(db) is job
+    assert await queue.fail(db, job, ErrorCode.UNSUPPORTED_FILE_TYPE, retry=False) is True
+    assert (job.status, job.attempts, job.error_code) == ("FAILED", 1, "UNSUPPORTED_FILE_TYPE")
+    assert job.locked_at is None and await queue.claim(db) is None
+
+
+async def test_dead_worker_on_the_last_attempt_ends_failed(db: AsyncSession, a: Tenant) -> None:
+    """The attempt cap holds for stale reclaims too: no 4th run, no CHECK violation."""
+    job = await queue.enqueue(db, company_id=a.company.id, kind="extract_document", payload={})
+    job.status, job.attempts = "RUNNING", job.max_attempts
+    job.locked_at = dt.datetime.now(dt.UTC) - STALE * 2
+    assert await queue.claim(db) is job
+    assert (job.status, job.attempts, job.error_code) == ("FAILED", 3, "INTERNAL_ERROR")
+    assert job.locked_at is None and await queue.claim(db) is None
 
 
 @pytest.fixture

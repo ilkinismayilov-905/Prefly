@@ -30,6 +30,20 @@ async def test_own_job_matches_the_contract(
     assert failed["status"] == "FAILED" and failed["error"]["code"] == "INTERNAL_ERROR"
 
 
+async def test_permanent_failure_shows_its_own_reason(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    job = await queue.enqueue(seeded, company_id=COMPANY_ID, kind="extract_document", payload={})
+    assert await queue.claim(seeded) is job
+    await queue.fail(seeded, job, ErrorCode.UNSUPPORTED_FILE_TYPE, retry=False)
+    r = await client.get(f"/v1/jobs/{job.id}", headers=auth("u5"))
+    assert_matches("Job", r.json())
+    assert r.json()["error"] == {
+        "code": "UNSUPPORTED_FILE_TYPE",
+        "message": "Yalnız PDF, PNG, JPEG, CSV və XLSX qəbul olunur.",
+    }
+
+
 async def test_other_company_job_is_not_found(
     client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
 ) -> None:

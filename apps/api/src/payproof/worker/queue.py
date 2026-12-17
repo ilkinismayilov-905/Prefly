@@ -24,7 +24,9 @@ class JobQueue(Protocol):
 
     async def succeed(self, session: AsyncSession, job: Job, result: dict[str, Any]) -> None: ...
 
-    async def fail(self, session: AsyncSession, job: Job, code: ErrorCode) -> bool: ...
+    async def fail(
+        self, session: AsyncSession, job: Job, code: ErrorCode, *, retry: bool = True
+    ) -> bool: ...
 
 
 class PostgresQueue:
@@ -54,7 +56,13 @@ class PostgresQueue:
         )
         if job is None:
             return None
-        job.status, job.locked_at, job.attempts = "RUNNING", now, job.attempts + 1
+        if job.status == "RUNNING" and job.attempts >= job.max_attempts:
+            # its worker died on the last attempt: no extra run (the attempt cap holds); the
+            # runner sees FAILED and only calls the handler's `failed`
+            job.status, job.error_code = "FAILED", ErrorCode.INTERNAL_ERROR.value
+            job.locked_at = None
+        else:
+            job.status, job.locked_at, job.attempts = "RUNNING", now, job.attempts + 1
         await session.flush()
         return job
 
@@ -62,10 +70,13 @@ class PostgresQueue:
         job.status, job.result, job.locked_at = "SUCCEEDED", result, None
         await session.flush()
 
-    async def fail(self, session: AsyncSession, job: Job, code: ErrorCode) -> bool:
-        """True = final (FAILED); False = queued again with exponential backoff."""
+    async def fail(
+        self, session: AsyncSession, job: Job, code: ErrorCode, *, retry: bool = True
+    ) -> bool:
+        """True = final (FAILED); False = queued again with exponential backoff.
+        `retry=False`: the error is permanent (e.g. unsupported file) — FAILED now."""
         job.locked_at = None
-        if job.attempts >= job.max_attempts:
+        if not retry or job.attempts >= job.max_attempts:
             job.status, job.error_code = "FAILED", code.value
             await session.flush()
             return True
