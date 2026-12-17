@@ -9,8 +9,9 @@ Status: ⬜ başlanmayıb · 🟡 icrada · ✅ bitib (**GitHub-da MERGED**) · 
 |---|---|---|---|---|
 | 00 | S-30 | ✅ | [#81](https://github.com/ilkinismayilov-905/Prefly/pull/81) | merge `9f90dbd` |
 | 00 | I-30 | 🟡 | | `feat/I-30-baseline`. Əsas xətt (Postgres 16 lokal + moto S3, Docker yoxdur): `uv run pytest` 660 keçdi / 1 uğursuz (`test_storage::test_put_get_and_signed_link` — moto imzalı linki tətbiq etmir, MinIO ilə yoxlanmayıb). Yeni: `test_role_smoke`, `test_inv_1043_regression`, `test_baseline_isolation` |
-| 01 | B-31a | 🟡 | | `feat/B-31a-tenant-rbac`. Tələb olunan model: prefly-critical (Opus 5.5); faktiki model metadata-da görünmür → məlum deyil. Tam suite 690 keçdi / 1 məlum moto uğursuzluğu. Düzəliş: başqa şirkətin sətirlərini göstərən job həmişə FAILED olur (əvvəl RUNNING qalırdı). Açıq risk: dev rejimində readonly də demo sıfırlaya bilir; xam `text()` SQL tenant mühafizəsindən kənardır |
-| 01 | B-31b … B-31d, W-31 | ⬜ | | |
+| 01 | B-31a | ✅ | [#83](https://github.com/ilkinismayilov-905/Prefly/pull/83) merge `c54be8c`; `feat/B-31a-tenant-rbac`. Tələb olunan model: prefly-critical (Opus 5.5); faktiki model metadata-da görünmür → məlum deyil. Tam suite 690 keçdi / 1 məlum moto uğursuzluğu. Düzəliş: başqa şirkətin sətirlərini göstərən job həmişə FAILED olur (əvvəl RUNNING qalırdı). Açıq risk: dev rejimində readonly də demo sıfırlaya bilir; xam `text()` SQL tenant mühafizəsindən kənardır |
+| 01 | B-31b | 🟡 | | `feat/B-31b-concurrency`. Tələb olunan model: prefly-critical (Opus 5.5); faktiki model məlum deyil. Suite 710 keçdi / 1 məlum moto uğursuzluğu. Düzəlişlər: idempotency açarı istifadəçiyə bağlandı (başqa istifadəçi 422 `IDEMPOTENCY_KEY_REUSED`), ixrac təkrarı sonrakı versiyada da ilk cavabı qaytarır, paket yaratmada fayl adı/növü fingerprint-ə daxil. Açıq risk: açar şirkət+endpoint üzrə unikal qalır (istifadəçi üzrə unikallıq migrasiya tələb edir), açarların müddəti bitmir, deploy-dan əvvəlki sorğuların təkrarı 422 alır |
+| 01 | B-31c, B-31d, W-31 | ⬜ | | |
 | 02 | S-32, W-32a … W-32c | ⬜ | | |
 | 03 | W-33a … W-33d | ⬜ | | |
 | 04 | S-34, B-34a, B-34b, W-34 | ⬜ | | |
