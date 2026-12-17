@@ -13,14 +13,6 @@ import { useAdvanceTask, useCancelTask } from "../mutations";
 
 type Task = Schemas["Task"];
 
-/** What a submitted task came back as: the system resolves it only when its rule passes. */
-function submittedToast(before: Task, after: Task) {
-  if (after.status === "RESOLVED") return toast.success(tasksText.resolvedToast(after.number));
-  if (after.status === "IN_PROGRESS")
-    return toast.warning(tasksText.stillFailing(after.number, before.rule_id));
-  toast.info(tasksText.sentForRecheck(after.number));
-}
-
 /**
  * Moves a task forward and cancels it. There is deliberately no "resolve" action: only the
  * system sets RESOLVED, when the task's rule passes.
@@ -56,10 +48,8 @@ export function TaskActions({ task, canManage }: { task: Task; canManage: boolea
               advance.mutate(
                 { task, status: next.status },
                 {
-                  onSuccess: (after) => {
+                  onSuccess: () => {
                     keepFocusOnPage(); // the row may have left the current tab
-                    if (next.status === "IN_PROGRESS") toast.info(tasksText.taken(after.number));
-                    else submittedToast(task, after);
                   },
                 },
               )
