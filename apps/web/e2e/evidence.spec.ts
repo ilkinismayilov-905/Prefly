@@ -53,3 +53,23 @@ test.describe("phone", () => {
     await expect(open).toBeFocused();
   });
 });
+
+test("the evidence pane zooms, and sends the reviewer back to the field they came from", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, AYGUN, `/packages/${INV_1044}`);
+  const source = page
+    .getByRole("region", { name: "Müqayisə" })
+    .getByRole("button", { name: SOURCE });
+  await source.click();
+  const pane = page.getByRole("region", { name: "Mənbə sübutu" });
+
+  await pane.getByRole("button", { name: "Böyüt" }).click();
+  await expect(pane.getByRole("button", { name: "Miqyas 125%" })).toBeVisible();
+  await pane.getByRole("button", { name: "Miqyas 125%" }).click(); // reset
+  await expect(pane.getByRole("button", { name: "Miqyas 100%" })).toBeVisible();
+
+  await pane.getByRole("button", { name: "Sahəyə qayıt" }).click();
+  await expect(source).toBeFocused();
+});

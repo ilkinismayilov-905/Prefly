@@ -6,7 +6,7 @@ import { PackageX } from "lucide-react";
 import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Banner, EmptyState } from "@/components/ui/layout";
@@ -59,6 +59,8 @@ export function PackageDetailScreen({ id }: { id: string }) {
   const role = { approve: useCan("APPROVE_PACKAGE"), export: useCan("EXPORT_PACKAGE") };
   // desktop: the evidence sits beside the discrepancies; narrower, a source opens full screen
   const [root, wide] = useWide(980);
+  // where the user came from, so "back to the field" puts them exactly there
+  const origin = useRef<HTMLElement | null>(null);
   const [picked, setPicked] = useState<string | null | undefined>(); // undefined: first issue
   const [pane, setPane] = useState<SourceSelection | null | undefined>(); // undefined: follow it
   // R-008: show the signature evidence; without one, the delivery note's first page (no invented quote)
@@ -127,8 +129,17 @@ export function PackageDetailScreen({ id }: { id: string }) {
   const firstSource = (c?: Schemas["CheckResult"]): SourceSelection | null =>
     c?.evidence[0] ? { evidence: c.evidence[0], label: `${c.rule_id} ${c.title}` } : null;
   const shown = pane === undefined ? firstSource(selected) : pane;
-  const showSource = (selection: SourceSelection) =>
-    wide ? setPane(selection) : setViewing(selection);
+  const showSource = (selection: SourceSelection) => {
+    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (wide) setPane(selection);
+    else setViewing(selection);
+  };
+  const returnToField = () => {
+    const el = origin.current;
+    if (!el?.isConnected) return;
+    el.scrollIntoView({ block: "center" });
+    el.focus();
+  };
   const select = (c: Schemas["CheckResult"] | null) => {
     setPicked(c?.rule_id ?? null);
     setPane(firstSource(c ?? undefined));
@@ -178,7 +189,9 @@ export function PackageDetailScreen({ id }: { id: string }) {
       {p.status !== "PROCESSING" && (
         <div
           className={
-            wide ? "grid grid-cols-[minmax(0,1fr)_minmax(360px,42%)] items-start gap-3" : "contents"
+            wide
+              ? "grid grid-cols-[minmax(0,55fr)_minmax(360px,45fr)] items-start gap-3"
+              : "contents"
           }
         >
           <div className="flex min-w-0 flex-col gap-3">
@@ -207,6 +220,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
                 pkg={p}
                 selection={shown}
                 onOpenFull={setViewing}
+                onReturn={returnToField}
                 emptyMessage={
                   selected && !selected.evidence.length ? reviewText.noSources : undefined
                 }
