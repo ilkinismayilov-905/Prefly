@@ -41,21 +41,18 @@ test("Back returns to the previous queue view and its current marker", async ({ 
 });
 
 test("a package filter survives Back, Forward and reload", async ({ page }) => {
-  await page.goto("/packages");
+  await signIn(page, USERS.aygun, "/packages");
   const status = page.getByRole("combobox", { name: "Status" });
-  const value = await status
-    .locator("option")
-    .evaluateAll((os) => (os as HTMLOptionElement[]).map((o) => o.value).find((v) => v !== ""));
-  expect(value).toBeTruthy();
-  await status.selectOption(value as string);
+  const value = "NEEDS_FIX";
+  await status.selectOption(value);
   await expect(page).toHaveURL(/status=/);
 
   await page.goBack();
   await expect(status).toHaveValue("");
   await page.goForward();
   await expect(page).toHaveURL(/status=/);
-  await expect(status).toHaveValue(value as string);
+  await expect(status).toHaveValue(value);
 
   await page.reload();
-  await expect(status).toHaveValue(value as string);
+  await expect(status).toHaveValue(value);
 });
