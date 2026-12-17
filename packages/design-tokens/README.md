@@ -81,3 +81,8 @@ Dark OS seçiminə görə avtomatik açılır. App-də əl ilə dəyişmək üç
 
 ## Dəyişiklik
 `tokens.css` prototiplə dəyişən-dəyişən eyni saxlanılır — `pnpm --filter @payproof/design-tokens test` bunu yoxlayır. Token dəyişirsə, əvvəl prototip, sonra bu paket.
+
+## Şrift, rəqəmlər və fokus (S-32)
+- **Geist Variable** (`fonts/Geist-Variable.woff2`, SIL OFL 1.1 — `fonts/Geist-LICENSE.txt`) lokal verilir; web `next/font/local` ilə `--font-geist` dəyişəninə qoşur, `--font` yığını Geist-i birinci qoyur. `fontTools` ilə yoxlanıb: `ə Ə ı İ ö Ö ü Ü ç Ç ş Ş ğ Ğ` və `tnum` (tabular rəqəmlər) var — məbləğ sütunlarında Tailwind `tabular-nums` işlət.
+- **Fokus:** `--focus-width: 2px`, `--focus-offset: 2px`; halqa rəngi `ring` (= `--brand-500`) hər iki temada fon üzərində ≥ 3:1 (testlə).
+- **Kontrast:** mətn tokenləri öz səthində ≥ 4.5:1 (işıq və tünd, `test/tokens.test.ts`).

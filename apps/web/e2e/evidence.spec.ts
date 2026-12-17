@@ -13,7 +13,7 @@ test("INV-1044: the price cell is highlighted; its evidence shows beside the dis
   const table = page.getByRole("table", { name: "Müqayisə: faktura · sifariş · təhvil" });
   const price = table.getByRole("cell", { name: /^110,00 AZN.*uyğunsuz/ });
   await expect(price).toBeVisible();
-  await expect(price).toHaveCSS("background-color", "rgb(251, 232, 230)"); // --danger-bg
+  await expect(price).toHaveCSS("background-color", "rgb(255, 240, 237)"); // --danger-bg #fff0ed
 
   // desktop: the source opens in the pane next to the list, not in a dialog
   await page
