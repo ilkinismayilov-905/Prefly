@@ -3,7 +3,7 @@
 import { subscribeEvents, type Schemas } from "@payproof/api-client";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { authKeys } from "@/features/auth";
+import { authKeys, useMe } from "@/features/auth";
 import { customerKeys } from "@/features/customers";
 import { dashboardKeys } from "@/features/dashboard";
 import { notificationKeys } from "@/features/notifications";
@@ -56,10 +56,13 @@ export function onLiveEvent(listener: (event: LiveEvent) => void) {
 /**
  * One SSE connection for the signed-in app (mounted once in the shell). Events invalidate what
  * they change; a reconnect invalidates everything, since events may have been missed meanwhile.
- * Sign-out or a 401 unmounts the shell, which stops the stream.
+ * Sign-out or a 401 unmounts the shell, which stops the stream; switching to another account
+ * (same shell, new user) closes the old stream and opens one with the new token, so nothing
+ * of the previous account's session keeps flowing in.
  */
 export function useLiveUpdates() {
   const queryClient = useQueryClient();
+  const userId = useMe().data?.id;
   useEffect(() => {
     // true after any open or error: from then on, an open may follow missed events
     let mayHaveMissed = false;
@@ -99,5 +102,5 @@ export function useLiveUpdates() {
       stop();
       stopPolling();
     };
-  }, [queryClient]);
+  }, [queryClient, userId]);
 }

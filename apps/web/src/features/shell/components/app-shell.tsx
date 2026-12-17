@@ -3,6 +3,7 @@
 import { shellText } from "@payproof/api-client/i18n";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMe } from "@/features/auth";
 import { useLiveUpdates } from "@/lib/live";
 import { useLiveToasts } from "@/lib/live-toasts";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ const readCollapsed = () => {
 export function AppShell({ children }: { children: ReactNode }) {
   useLiveUpdates(); // one live event stream per signed-in app (ADR-0010)
   useLiveToasts();
+  const userId = useMe().data?.id;
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [navOpen, setNavOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -63,6 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
         </aside>
         <main
+          // another account (switch) starts from a clean page: no dialog or form of the previous user
+          key={userId}
           id="content"
           tabIndex={-1}
           className="min-w-0 flex-1 overflow-y-auto p-4 outline-none md:p-6"

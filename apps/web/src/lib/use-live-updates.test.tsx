@@ -1,5 +1,5 @@
 import { ApiError, type Schemas, type SubscribeEventsOptions } from "@payproof/api-client";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { authKeys } from "@/features/auth";
 import { packageKeys } from "@/features/packages";
@@ -64,6 +64,15 @@ test("an unknown event type invalidates everything", () => {
   const { invalidate } = setup();
   act(() => sub.options!.onEvent(event("package.renamed")));
   expect(invalidate).toHaveBeenCalledWith();
+});
+
+test("switching to another account closes the old stream and opens one for the new user", async () => {
+  const client = testQueryClient();
+  client.setQueryData(authKeys.me(), { id: "u1" });
+  renderHookWithQuery(() => useLiveUpdates(), client);
+  expect(sub.stop).not.toHaveBeenCalled();
+  act(() => client.setQueryData(authKeys.me(), { id: "u2" }));
+  await waitFor(() => expect(sub.stop).toHaveBeenCalledOnce());
 });
 
 test("unmount (sign-out, 401 → login) stops the stream", () => {
