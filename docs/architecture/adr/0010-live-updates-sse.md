@@ -30,7 +30,7 @@ GET /v1/events (text/event-stream) → tenant filtri → klient → TanStack Que
 - **Tenant filtri serverdə:** `company_id` yalnız JWT-dəki üzvlükdən; query parametri qəbul edilmir. Başqa tenant-ın hadisəsi abunəçinin növbəsinə heç düşmür.
 - Başlıqlar: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. Hər hadisə `id: <event_id>`, `event: <type>`, `data: <JSON>`.
 - **15 s heartbeat** (`: ping` şərhi) — proksi/yük balanslaşdırıcı boş bağlantını kəsməsin, klient ölü bağlantını tanısın.
-- **`Last-Event-ID`** qəbul edilir, P0-da təkrar oxutma (replay) **yoxdur**: klient yenidən qoşulanda hər şeyi refetch edir — bu, buraxılmış hadisələri sadə və etibarlı şəkildə əvəz edir. `event_id` audit ID olduğu üçün replay sonra audit cədvəlindən əlavə oluna bilər.
+- **`Last-Event-ID`** qəbul edilir, B-31d-dən etibarən server şirkət daxilində audit cədvəlindən ən çox 100 buraxılmış hadisəni təkrar oxudur (naməlum/başqa şirkətin ID-si və ya daha uzun boşluq üçün heç nə). Klient yenə də yenidən qoşulanda göstərdiyi məlumatı refetch edir — bu, replay-in qaçıra biləcəyi hadisələri əvəz edir.
 - Token vaxtı bitəndə server axını bağlayır; klientin növbəti qoşulması `401` alır → giriş ekranı.
 
 ### Klient
