@@ -114,7 +114,7 @@ Aşağıdakı nömrələr bu planın öz sırasıdır. Repo ID-ləri ayrıca sü
 | W-32b · login | ① Desktopda brend sahəsi və radio hesab seçimi, telefonda yığcam giriş qur. ② Yüklənmə, seçim edilməmiş, xəta və təkrar cəhd hallarını əlavə et. ③ Demo nişanı, çıxış və dev reset təsdiqini qoru. |
 | W-32c · primitives | ① Əlçatan button, form, dialog və toast komponentlərini standartlaşdır. ② Cədvəl, filtr paneli və yığcam siyahı komponentlərini birləşdir. ③ Skeleton, empty, error, 403, 404, 409, 429 və offline hallarını lokallaşdır. |
 
-Dizayn istinadı varsa `Prefly-Design/Prefly.html` və ya `Prefly.html` faylını lokal aç. Giriş, detail, viewer, approver və states hash-lərinə bax. Fayl yoxdursa aşağıdakı ölçülərlə davam et. İllüstrativ rəqəmləri və JS mock-larını məhsula daşıma.
+Yeni dizayn üçün `docs/product/prototype/Prefly.html` faylını `prefly/` resursları ilə lokal aç. Köhnə PayProof prototipindən yalnız mövcud davranışı araşdırmaq üçün istifadə et. Giriş, detail, viewer, approver və states hash-lərinə bax. Fayl yoxdursa aşağıdakı ölçülərlə davam et. İllüstrativ rəqəmləri və JS mock-larını məhsula daşıma.
 
 - Açıq rejimdə fon #F6F8F7, panel #FFFFFF, mətn #182625, köməkçi #596967, sərhəd #DFE5E2, aktiv #086653, seçim #E3F3EB. Tünd rejimdə müvafiq #111916, #19231F, #ECF3EE, #AABCB4, #34443E, #9CDEBF, #223D34. Menyu #122E2B. Ağ yazılı əsas düymə #096752.
 - Geist Sans latin + latin-ext və ya uyğun mövcud yerli şrift. Başlıq 30/37, bölmə 18/24, mətn 14/21, cədvəl 13/20, qeyd 12/18 px. 4/8/12/16/20/24/32 boşluqlar, 12/8/6 panel, düymə və status radiusu. İkon 16–18 px. 120–160 ms və reduced motion. Gradient, şüşə, neon, iri salamlaşma, saxta trend, lazımsız qrafik və dekorativ KPI kartları yoxdur.
