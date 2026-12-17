@@ -1,0 +1,30 @@
+# Progress — Prefly genişlənmə (Stage 00–16)
+
+Step təfərrüatları: `docs/roadmap/steps/prefly.md` · Plan: `docs/prompts/Prefly-Claude-Master-Plan.md`
+Status: ⬜ başlanmayıb · 🟡 icrada · ✅ bitib (**GitHub-da MERGED**) · 🚧 bloklanıb
+
+"Lokal hazır" ilə "GitHub-da MERGED" fərqlidir; ✅ yalnız merge təsdiqlənəndən sonra qoyulur.
+
+| Stage | Step | Status | PR | Qeyd |
+|---|---|---|---|---|
+| 00 | S-30 | 🟡 | | `feat/S-30-roadmap` |
+| 00 | I-30 | ⬜ | | |
+| 01 | B-31a … B-31d, W-31 | ⬜ | | |
+| 02 | S-32, W-32a … W-32c | ⬜ | | |
+| 03 | W-33a … W-33d | ⬜ | | |
+| 04 | S-34, B-34a, B-34b, W-34 | ⬜ | | |
+| 05 | B-35a, B-35b, W-35 | ⬜ | | |
+| 06 | S-36, B-36, W-36 | ⬜ | | |
+| 07 | B-37a … B-37c, W-37 | ⬜ | | |
+| 08 | B-38a, B-38b, W-38 | ⬜ | | |
+| 09 | B-39a, B-39b, W-39 | ⬜ | | |
+| 10 | B-40a, B-40b, W-40 | ⬜ | | |
+| 11 | B-41, W-41a, W-41b | ⬜ | | |
+| 12 | B-42, W-42 | ⬜ | | |
+| 13 | B-43a, B-43b, W-43 | ⬜ | | |
+| 14 | B-44a, B-44b, W-44 | ⬜ | | |
+| 15 | B-45a, B-45b, W-45 | ⬜ | | |
+| 16 | I-46a … I-46c, W-46 | ⬜ | | |
+
+## Model qeydi
+İstənilən: ana sessiya Sonnet, kritik hissə `prefly-critical` (Opus 5.5). Faktiki icra olunan model yalnız task metadata-da görünəndə yazılır; görünmürsə "məlum deyil".
