@@ -1987,6 +1987,7 @@ components:
           EDIT_PACKAGE,
           MANAGE_TASKS,
           MANAGE_REQUIREMENTS,
+          MANAGE_CUSTOMERS,
           APPROVE_PACKAGE,
           EXPORT_PACKAGE,
           DELETE_PACKAGE,
@@ -2059,6 +2060,8 @@ components:
         - TASK_ALREADY_OPEN
         - DUPLICATE_FILE
         - DUPLICATE_INVOICE
+        - DUPLICATE_VOEN
+        - CUSTOMER_ARCHIVED
         - IDEMPOTENCY_IN_PROGRESS
         - FILE_TOO_LARGE
         - UNSUPPORTED_FILE_TYPE
@@ -2320,6 +2323,11 @@ components:
         require_delivery: { type: boolean }
         require_signature: { type: boolean }
         tolerance: { $ref: "#/components/schemas/Tolerance" }
+        price_tolerance:
+          {
+            $ref: "#/components/schemas/Tolerance",
+            description: Unit-price tolerance (R-005); absent means exact match,
+          }
         effective_from: { type: string, format: date }
         approved_by: { $ref: "#/components/schemas/UserRef" }
         reason: { type: string }
@@ -2784,6 +2792,59 @@ components:
         external_id: { type: string }
         voen: { type: string, pattern: "^[0-9]{10}$" }
         current_requirements: { $ref: "#/components/schemas/RequirementSet" }
+        contact_name: { type: ["string", "null"] }
+        contact_phone: { type: ["string", "null"] }
+        finance_email: { type: ["string", "null"], format: email }
+        payment_term_days:
+          { type: ["integer", "null"], minimum: 0, maximum: 365, description: Agreed payment term }
+        archived_at:
+          {
+            type: ["string", "null"],
+            format: date-time,
+            description: null while active; archived customers keep their packages and history,
+          }
+    CustomerInput:
+      type: object
+      additionalProperties: false
+      description: Customer profile fields; `external_id` is a passive reference to another system (never synced).
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        voen: { type: string, pattern: "^[0-9]{10}$" }
+        external_id: { type: string, maxLength: 64 }
+        contact_name: { type: ["string", "null"], maxLength: 200 }
+        contact_phone: { type: ["string", "null"], maxLength: 40 }
+        finance_email: { type: ["string", "null"], format: email }
+        payment_term_days: { type: ["integer", "null"], minimum: 0, maximum: 365 }
+    CustomerChange:
+      type: object
+      additionalProperties: false
+      required: [field, before, after]
+      properties:
+        field: { type: string, description: Profile or requirement field name }
+        before: { type: ["string", "null"] }
+        after: { type: ["string", "null"] }
+    CustomerHistoryEvent:
+      type: object
+      additionalProperties: false
+      required: [id, at, actor, action, changes]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        at: { type: string, format: date-time }
+        actor: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UserRef" }] }
+        action:
+          { type: string, enum: [created, updated, archived, restored, requirements_approved] }
+        changes: { type: array, items: { $ref: "#/components/schemas/CustomerChange" } }
+    RequirementPreview:
+      type: object
+      additionalProperties: false
+      required: [changes, affected_packages, approvals_invalidated]
+      description: What approving the proposed requirement set would do; nothing is saved.
+      properties:
+        changes: { type: array, items: { $ref: "#/components/schemas/CustomerChange" } }
+        affected_packages:
+          { type: integer, minimum: 0, description: Never-exported packages re-validated once }
+        approvals_invalidated:
+          { type: integer, minimum: 0, description: Current approvals that become invalid }
     Notification:
       type: object
       additionalProperties: false
