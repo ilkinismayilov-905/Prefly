@@ -46,5 +46,24 @@
       "Read(./apps/*/.env)",
       "Read(./apps/*/.env.local)"
     ]
+  },
+  "attribution": {
+    "commit": "Co-Authored-By: Claude <noreply@anthropic.com>",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"${CLAUDE_CODE_REMOTE:-}\" = \"true\" ]; then bash \"$CLAUDE_PROJECT_DIR/.claude/cloud/bootstrap.sh\" --install >/dev/null; fi",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }
