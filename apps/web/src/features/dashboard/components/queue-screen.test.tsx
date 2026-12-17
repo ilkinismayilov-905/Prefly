@@ -43,7 +43,8 @@ test("loading first, then the queue of open problems, longest waiting first", as
 
 test("status counters are the queue views and say how much waits", async () => {
   renderWithQuery(<OverviewScreen />);
-  const views = await screen.findByRole("navigation", { name: "Növbə görünüşü" });
+  await screen.findByText("A Distribusiya MMC · 8 noyabr 2026 vəziyyəti"); // counts loaded
+  const views = screen.getByRole("navigation", { name: "Növbə görünüşü" });
   const link = (name: RegExp) => within(views).getByRole("link", { name });
   expect(await within(views).findByRole("link", { name: /Açıq problemlər\s*8/ })).toHaveAttribute(
     "aria-current",
@@ -76,7 +77,8 @@ test("a view from the URL filters the queue; filters keep the view", async () =>
 test("the approver starts on what awaits their decision", async () => {
   setToken(`mock.${mockIds.user("u2")}`);
   renderWithQuery(<OverviewScreen />);
-  const views = await screen.findByRole("navigation", { name: "Növbə görünüşü" });
+  await screen.findByText("A Distribusiya MMC · 8 noyabr 2026 vəziyyəti"); // counts loaded
+  const views = screen.getByRole("navigation", { name: "Növbə görünüşü" });
   expect(await within(views).findByRole("link", { name: /Təsdiq gözləyir/ })).toHaveAttribute(
     "aria-current",
     "page",
@@ -104,4 +106,20 @@ test("a failed load offers a retry", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Məlumat yüklənmədi");
   await userEvent.click(screen.getByRole("button", { name: "Yenidən cəhd edin" }));
   expect(await rows()).toHaveLength(8);
+});
+
+test("all six queues are always listed, in order, each with its integer count", async () => {
+  renderWithQuery(<OverviewScreen />);
+  await screen.findByText("A Distribusiya MMC · 8 noyabr 2026 vəziyyəti"); // counts loaded
+  const views = screen.getByRole("navigation", { name: "Növbə görünüşü" });
+  const links = within(views).getAllByRole("link");
+  expect(links.map((l) => l.textContent!.replace(/\d+$/, ""))).toEqual([
+    "Açıq problemlər",
+    "Düzəliş tələb edir",
+    "Yoxlama tələb edir",
+    "Təsdiq gözləyir",
+    "Göndərilməyə hazır",
+    "Emal olunur",
+  ]);
+  links.forEach((l) => expect(l.textContent).toMatch(/\d+$/));
 });
