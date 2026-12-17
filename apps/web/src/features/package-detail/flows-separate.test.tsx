@@ -87,6 +87,6 @@ test("one change reads the same everywhere: the new version, its audit event and
   const events = audit.result.current.data!;
   expect(next.version).toBe(before.version + 1);
   // the newest audit event belongs to the version the detail now shows, never an older one
-  expect(Math.max(...events.map((e) => e.package_version))).toBe(next.version);
+  expect(Math.max(...events.map((e) => e.package_version ?? 0))).toBe(next.version);
   expect(client.getQueryData(["packages", "detail", PKG])).toMatchObject({ version: next.version });
 });
