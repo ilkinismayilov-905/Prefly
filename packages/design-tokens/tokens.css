@@ -1,44 +1,52 @@
-/* PayProof design tokens — source: docs/product/prototype/payproof-prototype.html (section 1).
-   Values must stay identical to the prototype (enforced by test/tokens.test.ts). */
+/* Prefly design tokens — source: docs/product/prototype/prefly/design.css (`:root`, `:root.dark`).
+   The mapped values must stay identical to it (enforced by test/tokens.test.ts); tokens the
+   prototype has no counterpart for are derived and checked for contrast there too. */
 
 :root {
   /* Brand (petrol) */
-  --brand-700: #0a4a55;
-  --brand-600: #0d5d6b;
-  --brand-500: #167487;
-  --brand-100: #cfe6ea;
-  --brand-50: #eaf4f6;
+  --brand-700: #064c3e;
+  --brand-600: #086653;
+  --brand-500: #0b7a63;
+  --brand-100: #cdeadc;
+  --brand-50: #e3f3eb;
   --on-brand: #ffffff;
 
   /* Surfaces & borders */
-  --bg: #f4f5f2;
+  --bg: #f6f8f7;
   --surface: #ffffff;
-  --surface-2: #f1f3ef;
-  --surface-3: #e6e9e4;
-  --border: #dce0da;
-  --border-strong: #c3c9c1;
+  --surface-2: #f6f8f7;
+  --surface-3: #ecf2ef;
+  --border: #dfe5e2;
+  --hover: #f0f6f3;
+  --border-strong: #c5d0cb;
+
+  /* Navigation rail and primary button (Prefly) */
+  --nav-bg: #122e2b;
+  --nav-text: #d8e6e1;
+  --primary: #096752;
+  --on-primary: #ffffff;
 
   /* Text */
-  --text: #17201d;
-  --text-2: #46524e;
-  --text-3: #5f6b66;
+  --text: #182625;
+  --text-2: #596967;
+  --text-3: #5f6c69;
 
   /* Semantic */
   --success: #17784a;
   --success-bg: #e5f3eb;
-  --warning: #8f5600;
-  --warning-bg: #fcf0d9;
-  --danger: #b42318;
-  --danger-bg: #fbe8e6;
+  --warning: #89500b;
+  --warning-bg: #fff5df;
+  --danger: #a3352c;
+  --danger-bg: #fff0ed;
   --on-danger: #ffffff;
-  --info: #3a57a0;
-  --info-bg: #e9eef9;
-  --neutral: #4d5754;
-  --neutral-bg: #eceeea;
+  --info: #315d9f;
+  --info-bg: #eaf2ff;
+  --neutral: #4a5654;
+  --neutral-bg: #edf1ef;
 
   /* Avatars */
-  --av-1: #d7ecef;
-  --av-1t: #0a4a55;
+  --av-1: #d9eee3;
+  --av-1t: #0b4d3d;
   --av-2: #f6e3cf;
   --av-2t: #7a3e05;
   --av-3: #e2e7f6;
@@ -59,7 +67,7 @@
 
   /* Overlay */
   --overlay: rgba(12, 18, 16, 0.48);
-  --stage-glow: #dcedef;
+  --stage-glow: #e1f0ea;
 
   /* Spacing (4/8 grid) */
   --sp-1: 4px;
