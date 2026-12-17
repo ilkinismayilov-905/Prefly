@@ -177,6 +177,12 @@ export const loginText: En<"loginText"> = {
   demoBadge: "Demo with synthetic data",
   pickTitle: "Choose a demo account",
   submit: "Sign in",
+  submitting: "Signing in…",
+  introLabel: "About Prefly",
+  intro:
+    "Matches invoices against orders and delivery documents and shows payment-delaying problems with source evidence.",
+  chooseFirst: "Choose an account to continue.",
+  failed: "Sign-in failed. Try again.",
   noPasswordHint:
     "No password is needed in demo mode. The real version will use company accounts with server-side role checks.",
   signedInAs: (name) => `Signed in as ${name}.`,

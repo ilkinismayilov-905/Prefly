@@ -187,6 +187,11 @@ export const loginText = {
   demoBadge: "Sintetik məlumatlarla demo",
   pickTitle: "Demo hesabını seçin",
   submit: "Daxil ol",
+  submitting: "Daxil olunur…",
+  introLabel: "Prefly haqqında",
+  intro: "Faktura, sifariş və təhvil sənədlərini tutuşdurur; ödənişi ləngidə bilən problemləri mənbə sübutu ilə göstərir.",
+  chooseFirst: "Davam etmək üçün hesab seçin.",
+  failed: "Giriş alınmadı. Yenidən cəhd edin.",
   noPasswordHint:
     "Demo rejimində parol tələb olunmur. Real versiyada şirkət hesabı ilə giriş və server tərəfində rol yoxlaması olacaq.",
   signedInAs: (name: string) => `${name} kimi daxil oldunuz.`,
