@@ -57,5 +57,9 @@ async def _run(
         await s.rollback()
     job = await s.get_one(Job, job_id)
     if await queue.fail(s, job, ErrorCode.INTERNAL_ERROR) and handler is not None:
-        await handler.failed(s, job)
-    await s.commit()
+        try:
+            async with s.begin_nested():  # e.g. the payload names no row of this company
+                await handler.failed(s, job)
+        except Exception as exc:
+            log.warning("job %s failure hook failed: %s", job_id, type(exc).__name__)
+    await s.commit()  # the job ends FAILED either way, never stuck RUNNING
