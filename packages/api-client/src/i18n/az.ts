@@ -229,6 +229,24 @@ export const stateText = {
   },
 } as const;
 
+/** Command palette (Ctrl/Cmd+K). */
+export const searchText = {
+  open: "Sürətli axtarış (Ctrl K)",
+  title: "Sürətli axtarış",
+  placeholder: "Faktura, PO və ya müştəri axtarın…",
+  hint: "Ən azı 2 simvol yazın. ↑ ↓ ilə seçin, Enter ilə açın, Esc ilə bağlayın.",
+  invoices: "Fakturalar və PO",
+  customers: "Müştərilər",
+  none: "Heç nə tapılmadı",
+  loading: "Axtarılır…",
+  processing: "Emal olunur",
+  version: (n: number) => `versiya ${n}`,
+  idLabel: (id: string) => `ID …${id.slice(-6)}`,
+  poLabel: (po: string) => `PO ${po}`,
+  customerHint: "Müştərinin paketlərini aç",
+  results: (n: number) => `${n} nəticə`,
+} as const;
+
 /** App shell: skip link, sidebar, top bar and the user menu. */
 export const shellText = {
   skipToContent: "Məzmuna keç",
