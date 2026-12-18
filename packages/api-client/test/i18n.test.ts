@@ -112,6 +112,7 @@ describe("login, shell and action texts", () => {
     "Prefly", // product renamed after the prototype (PayProof)
     "Demo rejimində parol tələb olunmur. Real versiyada şirkət hesabı ilə giriş və server tərəfində rol yoxlaması olacaq.",
     "Məzmuna keç",
+    "Müştərilər", // registry nav item (W-34)
     "Menyu",
     "Əsas naviqasiya",
     "Menyunu genişləndir",
