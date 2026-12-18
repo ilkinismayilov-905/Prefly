@@ -80,6 +80,7 @@ def _key() -> dict[str, str]:
 READS = [
     "/v1/packages/{pkg}/audit",
     "/v1/packages/{pkg}/match-candidates",
+    "/v1/packages/{pkg}/duplicates",
     "/v1/customers/{customer}/requirements",
     "/v1/documents/versions/{ver}/file",
     "/v1/exports/{export}/download",
@@ -95,6 +96,8 @@ CASES: list[tuple[str, str, str, dict[str, Any]]] = [
      {"json": {"order_id": str(uid("PO-381")), "expected_version": 1}}),
     ("POST", "/v1/packages/{pkg}/validate", "u1", {"json": {"expected_version": 1}}),
     ("POST", "/v1/packages/{pkg}/signature-review", "u1", {"json": {"expected_version": 1}}),
+    ("POST", "/v1/packages/{pkg}/duplicates/dismiss", "u1",
+     {"json": {"reason": "Başqa şirkətin paketidir"}}),
     ("POST", "/v1/packages/{pkg}/tasks", "u1",
      {"json": {"rule_id": "R-001", "assignee_id": str(uid("u1")), "step": "Düzəliş",
                "due_date": "2030-01-01"}}),

@@ -1,24 +1,28 @@
-"""Package list and dashboard (read-only)."""
+"""Package list and dashboard (read-only); duplicate review and its dismissal (B-35b)."""
 
 import datetime as dt
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict
 
 from payproof.api.deps import Member, Session, require
 from payproof.core.errors import DomainError
+from payproof.domain.duplicates import Reason
 from payproof.domain.enums import PackageStatus
 from payproof.domain.permissions import Permission
 from payproof.schemas import packages as s
+from payproof.schemas.auth import UserRef
 from payproof.schemas.detail import PackageDetail
-from payproof.services import package_list
+from payproof.services import duplicates, package_list
 from payproof.services.dashboard import build_dashboard
 from payproof.services.package_detail import package_detail
 from payproof.services.package_query import load_states
 
 router = APIRouter(tags=["packages"])
 Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
+Editor = Annotated[Member, Depends(require(Permission.EDIT_PACKAGE))]
 SORT_PATTERN = f"^-?({'|'.join(package_list.SORT_KEYS)})$"
 
 
@@ -68,3 +72,45 @@ async def list_packages(
         cursor=cursor,
     )
     return package_list.page(await load_states(session), query)
+
+
+# B-35b duplicate review (openapi DuplicateMatch / DuplicateReview)
+class DuplicateMatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    package_id: uuid.UUID
+    invoice_number: str | None
+    status: PackageStatus
+    version_no: int
+    hard: bool
+    reasons: list[Reason]
+
+
+class Dismissal(BaseModel):
+    reason: str
+    by: UserRef
+    at: dt.datetime
+
+
+class DuplicateReview(BaseModel):
+    matches: list[DuplicateMatch]
+    dismissal: Dismissal | None
+
+
+class DismissRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str  # 10..500 after trimming: checked by the service (422, as in the contract)
+
+
+@router.get("/packages/{package_id}/duplicates", response_model=DuplicateReview)
+async def get_duplicates(package_id: uuid.UUID, session: Session, _: Viewer) -> DuplicateReview:
+    return DuplicateReview.model_validate(await duplicates.review(session, package_id))
+
+
+@router.post("/packages/{package_id}/duplicates/dismiss", response_model=DuplicateReview)
+async def dismiss_duplicates(
+    package_id: uuid.UUID, body: DismissRequest, session: Session, member: Editor
+) -> DuplicateReview:
+    out = await duplicates.dismiss(
+        session, actor_id=member.user_id, package_id=package_id, reason=body.reason
+    )
+    return DuplicateReview.model_validate(out)
