@@ -39,6 +39,7 @@ export const actionLabel = pick("actionLabel");
 export const localeText = pick("localeText");
 export * from "./texts/tasks";
 export * from "./texts/customers";
+export * from "./texts/profile";
 export * from "./texts/registry";
 export * from "./texts/audit";
 export * from "./texts/dashboard";
