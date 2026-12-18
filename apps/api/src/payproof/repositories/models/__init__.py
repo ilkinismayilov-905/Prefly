@@ -2,6 +2,7 @@
 
 # the tenant guard is a Session event: anyone who can query models must also get the guard
 from payproof.repositories import base as _tenant_guard  # noqa: F401
+from payproof.repositories.models.allocations import Allocation
 from payproof.repositories.models.approvals import ApprovalRecord, ExportRecord
 from payproof.repositories.models.audit import AuditEvent
 from payproof.repositories.models.customers import Customer, RequirementSet
@@ -22,6 +23,7 @@ from payproof.repositories.models.tasks import ResolutionTask
 from payproof.repositories.models.validation import CheckResult, ValidationRun
 
 __all__ = [
+    "Allocation",
     "ApprovalRecord",
     "AuditEvent",
     "CheckResult",

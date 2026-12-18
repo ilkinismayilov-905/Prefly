@@ -38,6 +38,7 @@ class OrderLine(TenantEntity, Base):
     __tablename__ = "order_lines"
     __table_args__ = (
         UniqueConstraint("order_id", "product_code"),  # rules address lines by product code
+        tenant_key(),  # allocations reference lines of the same company
         same_tenant_fk("order_id", "orders"),
         CheckConstraint("qty > 0", name="qty_positive"),
         CheckConstraint("unit_price >= 0", name="unit_price_not_negative"),

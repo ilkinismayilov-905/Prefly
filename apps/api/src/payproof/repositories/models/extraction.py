@@ -39,6 +39,7 @@ class ExtractedInvoiceLine(TenantEntity, Base):
     __tablename__ = "extracted_invoice_lines"
     __table_args__ = (
         UniqueConstraint("extracted_invoice_id", "product_code"),
+        tenant_key(),  # allocations reference lines of the same company
         same_tenant_fk("extracted_invoice_id", "extracted_invoices"),
         CheckConstraint("qty > 0", name="qty_positive"),
         CheckConstraint("unit_price >= 0", name="unit_price_not_negative"),
@@ -74,6 +75,7 @@ class DeliveryNoteLine(TenantEntity, Base):
     __tablename__ = "delivery_note_lines"
     __table_args__ = (
         UniqueConstraint("delivery_note_id", "product_code"),
+        tenant_key(),
         same_tenant_fk("delivery_note_id", "delivery_notes"),
         CheckConstraint("qty > 0", name="qty_positive"),
     )
