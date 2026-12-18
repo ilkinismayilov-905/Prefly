@@ -59,6 +59,7 @@ export const adminHandlers = (ctx: Ctx) => [
             const job = startJob(db, "create_package", null, undefined, {
               code: e.code,
               message: { az: e.message, en: "Processing failed." },
+              details: e.details,
             });
             return json({ job_id: job.id }, 202);
           }

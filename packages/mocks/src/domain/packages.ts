@@ -1,5 +1,6 @@
 // Create (from a demo document set), finish processing (exact-ID link), soft delete.
 import { info } from "../engine/status";
+import { id } from "../ids";
 import { label } from "../i18n";
 import { decimal, sumLines } from "../money";
 import type { MockDb } from "../store";
@@ -42,12 +43,11 @@ export async function createPackage(db: MockDb, input: CreateInput, actor: strin
   }));
   // hash first: from here to unshift() nothing awaits, so the duplicate check cannot race
   const hashes = await Promise.all(uploaded.map((u) => sha256(u.file_name)));
-  if (
-    db.packages.some(
-      (p) =>
-        !p.deleted && p.customer_id === set.customer_id && p.invoice_number === set.invoice_number,
-    )
-  )
+  const twins = db.packages.filter(
+    (p) =>
+      !p.deleted && p.customer_id === set.customer_id && p.invoice_number === set.invoice_number,
+  );
+  if (twins.length)
     throw new MockError(
       "DUPLICATE_INVOICE",
       {
@@ -55,6 +55,16 @@ export async function createPackage(db: MockDb, input: CreateInput, actor: strin
         en: `${set.invoice_number} already exists for this customer.`,
       },
       409,
+      {
+        matches: twins.map((t) => ({
+          package_id: id.pkg(t.id),
+          invoice_number: t.invoice_number,
+          status: info(db, t).status,
+          version_no: t.version,
+          hard: true,
+          reasons: ["SAME_NUMBER_AND_CUSTOMER"],
+        })),
+      },
     );
   const at = db.tick();
   const p: Pkg = {

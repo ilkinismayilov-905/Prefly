@@ -1,3 +1,4 @@
+import { ApiError } from "@payproof/api-client";
 import { mockIds } from "@payproof/mocks";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -70,5 +71,58 @@ test("a duplicate invoice is explained in the dialog; no package, no navigation"
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "INV-1052 bu müştəri üçün artıq mövcuddur.",
   );
+  expect(nav.push).not.toHaveBeenCalled();
+});
+
+test("a duplicate with matches links to the existing package instead of a bare message", async () => {
+  req.create.mockResolvedValue({ job_id: "j3" });
+  req.wait.mockResolvedValue({
+    status: "FAILED",
+    error: {
+      code: "DUPLICATE_INVOICE",
+      message: "INV-1052 bu müştəri üçün artıq mövcuddur.",
+      details: {
+        matches: [
+          {
+            package_id: "0193a000-0000-7000-8002-000000001052",
+            invoice_number: "INV-1052",
+            status: "NEEDS_FIX",
+            version_no: 1,
+            hard: true,
+            reasons: ["SAME_NUMBER_AND_CUSTOMER"],
+          },
+        ],
+      },
+    },
+  });
+  open();
+  await waitFor(() => expect(screen.getByLabelText("Müştəri")).toHaveTextContent(/B Mağazalar/));
+  await userEvent.click(screen.getByRole("radio", { name: /INV-1052/ }));
+  await submit();
+  const link = await screen.findByRole("link", { name: /INV-1052/ });
+  expect(link).toHaveAttribute("href", "/packages/0193a000-0000-7000-8002-000000001052");
+  expect(nav.push).not.toHaveBeenCalled();
+});
+
+test("a 409 at creation names the existing package too", async () => {
+  req.create.mockRejectedValue(
+    new ApiError("DUPLICATE_INVOICE", "INV-1052 artıq mövcuddur.", 409, {
+      matches: [
+        {
+          package_id: "0193a000-0000-7000-8002-000000001052",
+          invoice_number: "INV-1052",
+          status: "NEEDS_FIX",
+          version_no: 1,
+          hard: true,
+          reasons: ["SAME_FILE"],
+        },
+      ],
+    }),
+  );
+  open();
+  await waitFor(() => expect(screen.getByLabelText("Müştəri")).toHaveTextContent(/B Mağazalar/));
+  await userEvent.click(screen.getByRole("radio", { name: /INV-1052/ }));
+  await submit();
+  expect(await screen.findByRole("link", { name: /INV-1052/ })).toBeVisible();
   expect(nav.push).not.toHaveBeenCalled();
 });

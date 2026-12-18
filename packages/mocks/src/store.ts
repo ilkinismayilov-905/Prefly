@@ -27,7 +27,7 @@ export interface Job {
   /** null when the job failed before a package existed (e.g. DUPLICATE_INVOICE). */
   package_id: string | null;
   document_version_id?: string | undefined;
-  error?: { code: string; message: string | Msg } | undefined;
+  error?: { code: string; message: string | Msg; details?: Record<string, unknown> } | undefined;
   done: boolean;
 }
 

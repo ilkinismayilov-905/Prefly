@@ -34,6 +34,7 @@ import { IssueList } from "./issue-list";
 import { type Fixable } from "./issue-actions";
 import { MatchBanner } from "./match-banner";
 import { MatchDialog } from "./match-dialog";
+import { PackageDuplicates } from "./package-duplicates";
 import { PackageActions } from "./package-actions";
 import { PackageHeader } from "./package-header";
 import { ReadinessBanner } from "./readiness-banner";
@@ -185,6 +186,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
       />
       <ReadinessBanner pkg={p} onRefresh={() => pkg.refetch()} />
       <MatchBanner pkg={p} onReview={canEdit ? () => setMatching(true) : undefined} />
+      {p.status !== "PROCESSING" && <PackageDuplicates id={id} canEdit={canEdit} />}
       {/* while processing nothing is shown yet (prototype) */}
       {p.status !== "PROCESSING" && (
         <div

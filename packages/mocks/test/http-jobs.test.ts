@@ -70,4 +70,17 @@ describe("jobs and file links", () => {
       error: { code: "DUPLICATE_INVOICE" },
     });
   });
+
+  it("a failed duplicate job carries the matching packages in error.details", async () => {
+    const api = await as("u1");
+    const job = startJob(mock.db, "create_package", null, undefined, {
+      code: "DUPLICATE_INVOICE",
+      message: "INV-1051 bu müştəri üçün artıq mövcuddur.",
+      details: { matches: [{ package_id: "x", hard: true }] },
+    });
+    const res = await unwrap(
+      api.GET("/v1/jobs/{job_id}", { params: { path: { job_id: job.id } } }),
+    );
+    expect(res.error?.details).toEqual({ matches: [{ package_id: "x", hard: true }] });
+  });
 });

@@ -2,6 +2,8 @@ import type { Schemas } from "@payproof/api-client";
 import { uploadText as t } from "@payproof/api-client/i18n";
 import { Check, Clock } from "lucide-react";
 import { Banner } from "@/components/ui/layout";
+import { matchesOf } from "../duplicate-matches";
+import { DuplicateWarning } from "./duplicate-warning";
 import { UPLOAD_STAGES } from "../upload-helpers";
 
 /** Where the upload is: accepted → processing → extracted → checked, or why it failed. */
@@ -41,7 +43,10 @@ export function UploadStages({
           {t.lostBody}
         </Banner>
       )}
-      {job?.status === "FAILED" && (
+      {job?.status === "FAILED" && matchesOf(job.error?.details).length > 0 && (
+        <DuplicateWarning matches={matchesOf(job.error?.details)} />
+      )}
+      {job?.status === "FAILED" && matchesOf(job.error?.details).length === 0 && (
         <Banner tone="danger" role="alert" title={t.failedTitle}>
           {job.error?.message}
         </Banner>

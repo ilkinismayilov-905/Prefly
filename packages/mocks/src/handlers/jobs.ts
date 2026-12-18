@@ -57,7 +57,13 @@ export const jobHandlers = (ctx: Ctx) => [
                   : {}),
               }
             : null,
-        error: failed ? { code: job.error!.code, message: tr(job.error!.message) } : null,
+        error: failed
+          ? {
+              code: job.error!.code,
+              message: tr(job.error!.message),
+              ...(job.error!.details ? { details: job.error!.details } : {}),
+            }
+          : null,
       });
     }),
   ),
