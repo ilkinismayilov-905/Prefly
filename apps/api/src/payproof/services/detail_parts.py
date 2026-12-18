@@ -42,14 +42,12 @@ def _rank(path: str, line_order: dict[str, int]) -> tuple[int, int, str]:
     return (1, line_order.get(code, 999), path)
 
 
-async def fields(
-    session: AsyncSession, st: PackageState
-) -> tuple[list[d.ExtractedField], dict[str, uuid.UUID]]:
-    """Editable fields of the current invoice version, and their ids by field path."""
+async def field_rows(session: AsyncSession, st: PackageState) -> list[ExtractedField]:
+    """Editable fields of the current invoice version, in display order."""
     invoices, _ = await reads.invoices(session, [st.package.id])
     inv = invoices.get(st.package.id)
     if inv is None:
-        return [], {}
+        return []
     rows: list[ExtractedField] = await dr.fields(session, inv.document_version_id)
     line_order = {
         f.field_path.split("[", 1)[1].split("]")[0]: i
@@ -57,6 +55,13 @@ async def fields(
         if "[" in f.field_path
     }
     rows.sort(key=lambda f: _rank(f.field_path, line_order))
+    return rows
+
+
+def fields(
+    rows: list[ExtractedField], ref: Ref
+) -> tuple[list[d.ExtractedField], dict[str, uuid.UUID]]:
+    """Serialized fields and their ids by field path; `ref` must know every corrector."""
     out = [
         d.ExtractedField(
             id=f.id,
@@ -66,7 +71,14 @@ async def fields(
             raw_value=f.raw_value,
             value=f.normalized_value,
             review_status=f.review_status,
-            evidence=None,  # shortcut: evidence_refs arrive with real extraction (B-15)
+            evidence=None,  # filled from the snapshot by package_detail
+            source_type=f.source_type,
+            adapter_version=f.adapter_version,
+            confidence=None,  # not calibrated (B-36): never served, even if a value is stored
+            review_reason=f.review_reason,
+            previous_value=f.previous_value,
+            corrected_by=ref(f.corrected_by) if f.corrected_by else None,
+            correction_reason=f.correction_reason,
         )
         for f in rows
     ]

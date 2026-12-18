@@ -122,8 +122,13 @@ async def correct_field(
             )
     else:
         raise _bad(Msg("Bu sahə düzəldilə bilməz.", "This field cannot be corrected."), "field")
+    # B-36: the value shown before (the reading itself when it was not trusted); the person
+    # is now the source, so the adapter's provenance and review reason no longer apply
+    field.previous_value = field.normalized_value or field.raw_value
     field.normalized_value, field.review_status = value, "CORRECTED"
     field.corrected_by, field.correction_reason = actor_id, reason.strip()
+    field.source_type, field.adapter_version = "manual", None
+    field.confidence, field.review_reason = None, None
     await session.flush()
     if version.status == DocumentStatus.REVIEW_REQUIRED and not await _still_unread(
         session, version
@@ -141,7 +146,14 @@ async def correct_field(
         object_type="extracted_field",
         object_id=field.id,
         package=pkg,
-        detail={"from": before, "to": value, "reason": reason.strip()},
+        detail={
+            "from": before,
+            "to": value,
+            "reason": reason.strip(),
+            "actor": str(actor_id),
+            "package_version_from": expected_version,
+            "package_version": pkg.version,  # after the bump
+        },
     )
     await revalidate(session, pkg)
     await session.commit()
