@@ -62,6 +62,35 @@ describe("review handlers", () => {
     );
     expect(after).toMatchObject({ version: 2, status: "READY_FOR_APPROVAL" });
     expect(after.fields[0]).toMatchObject({ value: "PO-397", review_status: "CORRECTED" });
+    after.fields.forEach((f) => assertSchema("ExtractedField", f));
+    expect(after.fields[0]).toMatchObject({
+      source_type: "manual",
+      adapter_version: null,
+      confidence: null,
+      review_reason: null,
+      previous_value: "PO-3?7 (oxunmur)",
+      corrected_by: { id: "0193a000-0000-7000-8000-000000000001" },
+      correction_reason: "Skanda PO mənbəyə baxaraq təsdiqləndi",
+    });
+    expect(before.fields[0]).toMatchObject({
+      source_type: "pdf_text",
+      adapter_version: "mock@1",
+      confidence: null,
+      review_reason: "UNREADABLE",
+      previous_value: null,
+      corrected_by: null,
+    });
+  });
+
+  it("a 4-character reason is 422", async () => {
+    const api = await as("u1");
+    const d = await unwrap(api.GET("/v1/packages/{package_id}", PKG(1047)));
+    await expect(
+      api.PATCH("/v1/fields/{field_id}", {
+        params: { path: { field_id: d.fields[0]!.id } },
+        body: { value: "PO-397", reason: "abcd", expected_version: 1 },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
   });
 
   it("rejects a correction without a reason (422)", async () => {
