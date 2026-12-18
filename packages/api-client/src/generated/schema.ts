@@ -595,6 +595,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/duplicates": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Other live packages of the same customer that match this one, with the reasons (VIEW)
+         * @description Same company only; packages of other companies are never matched or revealed. A `hard` match
+         *     (identical file or the same invoice number) cannot be dismissed; a soft match (possible similarity)
+         *     can be dismissed with a reason by a user with EDIT_PACKAGE.
+         */
+        get: operations["getPackageDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/duplicates/dismiss": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record why a possible similarity is a legitimate difference (EDIT_PACKAGE); a hard conflict cannot be dismissed
+         * @description 409 DUPLICATE_INVOICE when a hard match exists. Repeating the request with the same reason is
+         *     idempotent (no new audit event); a different reason replaces the dismissal and is audited.
+         */
+        post: operations["dismissPackageDuplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/audit": {
         parameters: {
             query?: never;
@@ -1504,6 +1569,26 @@ export interface components {
             document_id?: components["schemas"]["Uuid"];
             document_version_id?: components["schemas"]["Uuid"];
         };
+        /** @enum {string} */
+        DuplicateReason: "SAME_FILE" | "SAME_NUMBER_AND_CUSTOMER" | "SAME_NUMBER_FORMAT_ONLY" | "SAME_PARTIES" | "SAME_AMOUNT_AND_DATE" | "SAME_AMOUNT_CURRENCY" | "SAME_PACKAGE_NEW_VERSION";
+        DuplicateMatch: {
+            package_id: components["schemas"]["Uuid"];
+            invoice_number: string | null;
+            status: components["schemas"]["PackageStatus"];
+            version_no: number;
+            /** @description true: identical file or same invoice number — cannot be dismissed */
+            hard: boolean;
+            reasons: components["schemas"]["DuplicateReason"][];
+        };
+        DuplicateReview: {
+            matches: components["schemas"]["DuplicateMatch"][];
+            dismissal: null | {
+                reason: string;
+                by: components["schemas"]["UserRef"];
+                /** Format: date-time */
+                at: string;
+            };
+        };
         Job: {
             id: components["schemas"]["Uuid"];
             /** @enum {string} */
@@ -1522,6 +1607,10 @@ export interface components {
             error: null | {
                 code: components["schemas"]["ErrorCode"];
                 message: string;
+                /** @description For DUPLICATE_INVOICE / DUPLICATE_FILE: `matches` (DuplicateMatch[]) of live packages in the same company */
+                details?: {
+                    [key: string]: unknown;
+                };
             };
         };
         SignedUrl: {
@@ -2299,7 +2388,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description IDEMPOTENCY_IN_PROGRESS. A duplicate invoice is only known after extraction and is reported as `Job.error.code = DUPLICATE_INVOICE`. */
+            /** @description IDEMPOTENCY_IN_PROGRESS. A duplicate invoice is only known after extraction and is reported as `Job.error.code = DUPLICATE_INVOICE` with `Job.error.details.matches`; the half-created package and its files are cleaned up. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3706,6 +3795,81 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPackageDuplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches and the dismissal of the soft ones, if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateReview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    dismissPackageDuplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The review after the dismissal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateReview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listPackageAudit: {
