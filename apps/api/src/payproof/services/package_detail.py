@@ -97,6 +97,7 @@ async def package_detail(
             require_delivery=rule_set.require_delivery,
             require_signature=rule_set.require_signature,
             tolerance=f"{rule_set.tolerance:.2f}",
+            price_tolerance=d.RequirementSet.ratio(rule_set.price_tolerance),
             effective_from=rule_set.effective_from,
             approved_by=ref(rule_set.approved_by),
             reason=rule_set.reason,

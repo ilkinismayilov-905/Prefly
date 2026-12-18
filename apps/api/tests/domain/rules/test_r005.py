@@ -1,11 +1,13 @@
 from decimal import Decimal
 
+import pytest
+
 from payproof.domain.enums import CheckOutcome as O
 from payproof.domain.rules.paths import line
 from payproof.domain.rules.r005 import r005
 from payproof.domain.rules.result import FixHint
-from payproof.domain.snapshot import InvoiceLine, OrderLine
-from tests.domain.builders import azn, evidence, invoice, order, snapshot
+from payproof.domain.snapshot import InvoiceLine, OrderLine, PackageSnapshot
+from tests.domain.builders import azn, evidence, invoice, order, rules, snapshot
 
 
 def _ev(*paths: str) -> dict[str, object]:
@@ -77,3 +79,55 @@ def test_same_prices_pass() -> None:
         "2 sətirdə vahid qiymət sifarişlə eynidir.",
     )
     assert r.evidence == tuple(evidence(p) for p in paths)
+
+
+# --- price tolerance (B-34b): |invoice − order| <= order × price_tolerance, per unit price ---
+
+
+def _priced(invoiced: str, t: str | None) -> PackageSnapshot:
+    inv = invoice(lines=(InvoiceLine("GY-1L", Decimal("800"), "ədəd", azn(invoiced)),))
+    o = order(lines=(OrderLine("GY-1L", Decimal("800"), "ədəd", azn("9.00")),))
+    tol = None if t is None else Decimal(t)
+    return snapshot(invoice=inv, order=o, rules=rules(price_tolerance=tol))
+
+
+@pytest.mark.parametrize(
+    ("invoiced", "t", "outcome"),
+    [
+        ("9.09", "0.01", O.PASS),  # 0.09 == 9.00 × 0.01: the boundary is inside
+        ("8.91", "0.01", O.PASS),  # below the order price too
+        ("9.10", "0.01", O.FAIL),  # 0.10 > 0.09
+        ("9.01", None, O.FAIL),  # no tolerance: exact match, as before
+        ("9.01", "0.00", O.FAIL),
+        ("9.00", None, O.PASS),
+    ],
+)
+def test_price_tolerance_is_relative_to_the_order_price(
+    invoiced: str, t: str | None, outcome: O
+) -> None:
+    assert r005(_priced(invoiced, t), comparable=True).outcome is outcome
+
+
+def test_within_tolerance_pass_names_the_tolerance() -> None:
+    r = r005(_priced("9.05", "0.01"), comparable=True)
+    assert r.message == "1 sətirdə vahid qiymət sifarişlə 1% tolerans daxilində uyğundur."
+    assert r.message_en == "Unit prices are within the 1% tolerance of the order on 1 line."
+
+
+def test_only_lines_outside_tolerance_count_in_the_difference() -> None:
+    inv = invoice(
+        lines=(
+            InvoiceLine("GY-1L", Decimal("800"), "ədəd", azn("9.05")),  # within 1%
+            InvoiceLine("DY-5", Decimal("400"), "ədəd", azn("12.50")),  # 0.50 > 0.12
+        )
+    )
+    r = r005(snapshot(invoice=inv, rules=rules(price_tolerance=Decimal("0.01"))), comparable=True)
+    assert r.outcome is O.FAIL
+    assert r.message.startswith("DY-5: fakturada 12,50 AZN, sifarişdə 12,00 AZN × 400")
+    assert r.data == {"line_difference": {"amount": "200.00", "currency": "AZN"}}
+
+
+def test_tolerance_never_turns_unread_into_pass() -> None:
+    lines = (InvoiceLine("GY-1L", Decimal("800"), "ədəd", None), invoice().lines[1])
+    s = snapshot(invoice=invoice(lines=lines), rules=rules(price_tolerance=Decimal("1.00")))
+    assert r005(s, comparable=True).outcome is O.UNKNOWN

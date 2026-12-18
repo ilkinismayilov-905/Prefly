@@ -76,7 +76,13 @@ async def build_snapshot(session: AsyncSession, state: PackageState) -> PackageS
         candidates=tuple(c.order.po_number for c in await matching.candidates(session, p)),
         delivery=delivery,
         signature_reviewed=p.signature_reviewed_by is not None,
-        rules=Rules(rs.require_po, rs.require_delivery, rs.require_signature, rs.tolerance),
+        rules=Rules(
+            rs.require_po,
+            rs.require_delivery,
+            rs.require_signature,
+            rs.tolerance,
+            rs.price_tolerance,
+        ),
         parties={cid: Party(name, voen) for cid, name, voen in parties.all()},
         evidence=await _evidence(session, inv.document_version_id, p.id),
     )

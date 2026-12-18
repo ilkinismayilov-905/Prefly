@@ -10,22 +10,30 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.errors import NotFound
+from payproof.domain.requirements import RuleProposal
 from payproof.repositories.customers import CustomerRepository
 from payproof.repositories.models import (
     ApprovalRecord,
     AuditEvent,
-    ExportRecord,
     InvoicePackage,
     RequirementSet,
 )
-from payproof.services.requirements import latest
+from payproof.services.requirements import affected, check, invalidated, latest
 
-RULES = ("require_po", "require_delivery", "require_signature", "tolerance", "effective_from")
+RULES = (
+    "require_po",
+    "require_delivery",
+    "require_signature",
+    "tolerance",
+    "price_tolerance",
+    "effective_from",
+)
 ACTIONS = {
     "customer.created": "created",
     "customer.updated": "updated",
     "customer.archived": "archived",
     "customer.restored": "restored",
+    "customer.requirements_approved": "requirements_approved",  # B-34b on: one per new version
 }
 
 
@@ -43,15 +51,6 @@ class HistoryItem:
     actor_id: uuid.UUID | None
     action: str
     changes: list[Change]
-
-
-@dataclass(frozen=True)
-class ProposedRules:
-    require_po: bool
-    require_delivery: bool
-    require_signature: bool
-    tolerance: Decimal
-    effective_from: dt.date
 
 
 @dataclass(frozen=True)
@@ -93,6 +92,7 @@ async def history(session: AsyncSession, customer_id: uuid.UUID) -> list[History
             AuditEvent.action.in_(list(ACTIONS)),
         )
     )
+    found = events.all()
     items = [
         HistoryItem(
             e.id,
@@ -101,8 +101,9 @@ async def history(session: AsyncSession, customer_id: uuid.UUID) -> list[History
             ACTIONS[e.action],
             [Change(c["field"], c["before"], c["after"]) for c in e.detail.get("changes", [])],
         )
-        for e in events.all()
+        for e in found
     ]
+    audited = {e.detail.get("requirement_set_id") for e in found}
     sets = await session.scalars(
         select(RequirementSet)
         .where(RequirementSet.customer_id == customer_id)
@@ -110,43 +111,27 @@ async def history(session: AsyncSession, customer_id: uuid.UUID) -> list[History
     )
     previous: RequirementSet | None = None
     for rs in sets.all():
-        changes = _diff(previous, rs, RULES)
-        items.append(
-            HistoryItem(rs.id, rs.created_at, rs.approved_by, "requirements_approved", changes)
-        )
+        # versions approved before B-34b (seed) have no customer audit event: derived here
+        if str(rs.id) not in audited:
+            changes = _diff(previous, rs, RULES)
+            items.append(
+                HistoryItem(rs.id, rs.created_at, rs.approved_by, "requirements_approved", changes)
+            )
         previous = rs
     # ids are uuid7: they order events of one transaction (same now())
     return sorted(items, key=lambda i: (i.at, i.id), reverse=True)
 
 
-async def preview(
-    session: AsyncSession, customer_id: uuid.UUID, proposed: ProposedRules
-) -> Preview:
-    """Reads only. Minimal on purpose: the full validation/versioning of a proposal (and a
-    price tolerance, which the backend does not have yet) come with B-34b. Counts mirror what
-    `requirements.create_rule_set` would touch: packages whose current version is not exported,
-    and of those the ones with a valid approval of that version."""
+async def preview(session: AsyncSession, customer_id: uuid.UUID, proposed: RuleProposal) -> Preview:
+    """Reads only. Same field validation as `requirements.create_rule_set` (minus the reason),
+    and counts from the same queries it uses: the packages it bumps and re-validates once, and
+    the valid approvals that bump invalidates."""
     if await CustomerRepository(session).get(customer_id) is None:
         raise NotFound
     current = await latest(session, customer_id)
-    exported = select(ExportRecord.id).where(
-        ExportRecord.package_id == InvoicePackage.id,
-        ExportRecord.package_version == InvoicePackage.version,
-    )
-    affected = select(InvoicePackage.id).where(
-        InvoicePackage.customer_id == customer_id,
-        InvoicePackage.deleted_at.is_(None),
-        InvoicePackage.processing.is_(False),
-        ~exported.exists(),
-    )
-    count = await session.scalar(select(func.count()).select_from(affected.subquery()))
-    approved = await session.scalar(
-        select(func.count(func.distinct(ApprovalRecord.package_id)))
-        .join(InvoicePackage, InvoicePackage.id == ApprovalRecord.package_id)
-        .where(
-            ApprovalRecord.valid.is_(True),
-            ApprovalRecord.package_version == InvoicePackage.version,
-            ApprovalRecord.package_id.in_(affected),
-        )
-    )
+    check(proposed, current, None)
+    ids = affected(customer_id).with_only_columns(InvoicePackage.id)
+    count = await session.scalar(select(func.count()).select_from(ids.subquery()))
+    approvals = invalidated(ids).with_only_columns(ApprovalRecord.id).subquery()
+    approved = await session.scalar(select(func.count()).select_from(approvals))
     return Preview(_diff(current, proposed, RULES), count or 0, approved or 0)
