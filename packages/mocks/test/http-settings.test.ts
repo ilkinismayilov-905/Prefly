@@ -25,6 +25,34 @@ describe("settings handlers", () => {
     expect(set.version).toBe(2);
   });
 
+  it("stores and returns price_tolerance; invalid value → VALIDATION_ERROR", async () => {
+    const api = await as("u2");
+    const send = (price_tolerance: string) =>
+      api.POST("/v1/customers/{customer_id}/requirements", {
+        params: { path: { customer_id: id.customer("c2") } },
+        body: {
+          require_po: true,
+          require_delivery: true,
+          require_signature: true,
+          tolerance: "0.01",
+          price_tolerance,
+          effective_from: "2026-12-01",
+          reason: "Qiymət tolerantlığı əlavə olunur.",
+          expected_version: 1,
+        },
+      });
+    await expect(send("0.123")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const set = await unwrap(send("0.05"));
+    assertSchema("RequirementSet", set);
+    expect(set.price_tolerance).toBe("0.05");
+    const list = await unwrap(
+      api.GET("/v1/customers/{customer_id}/requirements", {
+        params: { path: { customer_id: id.customer("c2") } },
+      }),
+    );
+    expect(list.items[0]!.price_tolerance).toBe("0.05");
+  });
+
   it("marks notifications read; demo reset restores the fixtures", async () => {
     const api = await as("u2");
     const before = await unwrap(api.GET("/v1/notifications"));
