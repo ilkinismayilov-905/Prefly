@@ -44,6 +44,8 @@ export class MockDb {
   readonly samples: T.Sample[] = structuredClone(samples) as T.Sample[];
   readonly newsets = structuredClone(newsets);
   readonly jobs = new Map<string, Job>();
+  /** Soft-duplicate dismissals by package slug. */
+  readonly dismissals = new Map<string, { reason: string; by: string; at: string }>();
   readonly idempotency = new Map<
     string,
     { fingerprint: string; status: number; body: unknown; pending?: boolean }
