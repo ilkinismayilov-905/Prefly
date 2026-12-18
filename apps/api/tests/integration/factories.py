@@ -124,31 +124,41 @@ async def make_matched_package(
     codes: tuple[str, ...] = ("GY-1L",),
     invoice_unit: str | None = "ədəd",
     with_delivery: bool = True,
+    same_order_as: MatchedPackage | None = None,
+    note_number: str | None = None,
 ) -> MatchedPackage:
-    """Order 1000, invoice 500 and delivery 450 of each product (synthetic, Stage 07 demo)."""
+    """Order 1000, invoice 500 and delivery 450 of each product (synthetic, Stage 07 demo).
+    `same_order_as`: another invoice of that package's order; `note_number`: the delivery
+    note's identity, so two packages can carry copies of one note."""
     n = next(_seq)
-    order = Order(
-        company_id=t.company.id,
-        customer_id=t.customer.id,
-        po_number=f"PO-{n}",
-        currency="AZN",
-        order_date=dt.date(2026, 10, 28),
-    )
-    await add(db, order)
-    pkg = package(t, f"INV-{n}", order_id=order.id, link_method="exact_id")
-    await add(db, pkg)
-    order_lines = {
-        c: OrderLine(
+    if same_order_as is None:
+        order = Order(
             company_id=t.company.id,
-            order_id=order.id,
-            product_code=c,
-            qty=Decimal("1000"),
-            unit="ədəd",
-            unit_price=Decimal("8.00"),
+            customer_id=t.customer.id,
+            po_number=f"PO-{n}",
+            currency="AZN",
+            order_date=dt.date(2026, 10, 28),
         )
-        for c in codes
-    }
-    await add(db, *order_lines.values())
+        await add(db, order)
+        order_id = order.id
+        order_lines = {
+            c: OrderLine(
+                company_id=t.company.id,
+                order_id=order.id,
+                product_code=c,
+                qty=Decimal("1000"),
+                unit="ədəd",
+                unit_price=Decimal("8.00"),
+            )
+            for c in codes
+        }
+        await add(db, *order_lines.values())
+    else:
+        order_lines = same_order_as.order_lines
+        assert same_order_as.package.order_id is not None
+        order_id = same_order_as.package.order_id
+    pkg = package(t, f"INV-{n}", order_id=order_id, link_method="exact_id")
+    await add(db, pkg)
 
     docs: dict[str, Document] = {}
 
@@ -178,7 +188,9 @@ async def make_matched_package(
     delivery_lines: dict[str, DeliveryNoteLine] = {}
     if with_delivery:
         note = DeliveryNote(
-            company_id=t.company.id, document_version_id=await extracted("delivery")
+            company_id=t.company.id,
+            document_version_id=await extracted("delivery"),
+            note_number=note_number,
         )
         await add(db, note)
         delivery_lines = {
