@@ -17,7 +17,7 @@ from payproof.core.errors import Conflict, ErrorCode, NotFound, PackageNotReady,
 from payproof.core.i18n import Msg, tr
 from payproof.core.ids import uuid7
 from payproof.repositories.models import Document, DocumentVersion, InvoicePackage
-from payproof.services import files, idempotency
+from payproof.services import duplicates, files, idempotency
 from payproof.services.audit import record
 from payproof.services.versioning import bump
 from payproof.storage.s3 import Storage
@@ -108,7 +108,12 @@ async def _reject_duplicate(
                 "no new version was created.",
             )
         ),
-        "details": {"document_version_id": str(same.id), "version_no": same.version_no},
+        "details": {
+            "document_version_id": str(same.id),
+            "version_no": same.version_no,
+            # other live packages of the customer that match this one (B-35b)
+            "matches": await duplicates.matches_for(session, pkg.id),
+        },
     }
     return Outcome(409, {"error": error})
 

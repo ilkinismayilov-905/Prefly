@@ -355,7 +355,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: IDEMPOTENCY_IN_PROGRESS. A duplicate invoice is only known after extraction and is reported as `Job.error.code = DUPLICATE_INVOICE`.
+          description: IDEMPOTENCY_IN_PROGRESS. A duplicate invoice is only known after extraction and is reported as `Job.error.code = DUPLICATE_INVOICE` with `Job.error.details.matches`; the half-created package and its files are cleaned up.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1262,6 +1262,58 @@ paths:
                 exports: []
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/packages/{package_id}/duplicates:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [packages]
+      operationId: getPackageDuplicates
+      summary: Other live packages of the same customer that match this one, with the reasons (VIEW)
+      description: |
+        Same company only; packages of other companies are never matched or revealed. A `hard` match
+        (identical file or the same invoice number) cannot be dismissed; a soft match (possible similarity)
+        can be dismissed with a reason by a user with EDIT_PACKAGE.
+      responses:
+        "200":
+          description: Matches and the dismissal of the soft ones, if any
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateReview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/packages/{package_id}/duplicates/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    post:
+      tags: [packages]
+      operationId: dismissPackageDuplicates
+      summary: Record why a possible similarity is a legitimate difference (EDIT_PACKAGE); a hard conflict cannot be dismissed
+      description: |
+        409 DUPLICATE_INVOICE when a hard match exists. Repeating the request with the same reason is
+        idempotent (no new audit event); a different reason replaces the dismissal and is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200":
+          description: The review after the dismissal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateReview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/packages/{package_id}/audit:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2863,6 +2915,47 @@ components:
         package_id: { $ref: "#/components/schemas/Uuid" }
         document_id: { $ref: "#/components/schemas/Uuid" }
         document_version_id: { $ref: "#/components/schemas/Uuid" }
+    DuplicateReason:
+      type: string
+      enum:
+        - SAME_FILE
+        - SAME_NUMBER_AND_CUSTOMER
+        - SAME_NUMBER_FORMAT_ONLY
+        - SAME_PARTIES
+        - SAME_AMOUNT_AND_DATE
+        - SAME_AMOUNT_CURRENCY
+        - SAME_PACKAGE_NEW_VERSION
+    DuplicateMatch:
+      type: object
+      additionalProperties: false
+      required: [package_id, invoice_number, status, version_no, hard, reasons]
+      properties:
+        package_id: { $ref: "#/components/schemas/Uuid" }
+        invoice_number: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/PackageStatus" }
+        version_no: { type: integer, minimum: 1 }
+        hard:
+          {
+            type: boolean,
+            description: "true: identical file or same invoice number — cannot be dismissed",
+          }
+        reasons: { type: array, items: { $ref: "#/components/schemas/DuplicateReason" } }
+    DuplicateReview:
+      type: object
+      additionalProperties: false
+      required: [matches, dismissal]
+      properties:
+        matches: { type: array, items: { $ref: "#/components/schemas/DuplicateMatch" } }
+        dismissal:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [reason, by, at]
+              properties:
+                reason: { type: string }
+                by: { $ref: "#/components/schemas/UserRef" }
+                at: { type: string, format: date-time }
     Job:
       type: object
       additionalProperties: false
@@ -2892,6 +2985,10 @@ components:
               properties:
                 code: { $ref: "#/components/schemas/ErrorCode" }
                 message: { type: string }
+                details:
+                  type: object
+                  additionalProperties: true
+                  description: "For DUPLICATE_INVOICE / DUPLICATE_FILE: `matches` (DuplicateMatch[]) of live packages in the same company"
     SignedUrl:
       type: object
       additionalProperties: false

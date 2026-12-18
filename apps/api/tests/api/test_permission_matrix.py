@@ -42,6 +42,8 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("GET", "/v1/documents/versions/{version_id}/file"): P.VIEW,
     ("GET", "/v1/jobs/{job_id}"): P.VIEW,
     ("GET", "/v1/packages/{package_id}/match-candidates"): P.VIEW,
+    ("GET", "/v1/packages/{package_id}/duplicates"): P.VIEW,
+    ("POST", "/v1/packages/{package_id}/duplicates/dismiss"): P.EDIT_PACKAGE,
     ("GET", "/v1/tasks"): P.VIEW,
     ("GET", "/v1/exports/{export_id}/download"): P.VIEW,
     ("GET", "/v1/packages/{package_id}/internal-report"): P.VIEW,

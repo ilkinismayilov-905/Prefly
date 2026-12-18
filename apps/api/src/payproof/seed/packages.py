@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import PurePath
 
+from payproof.domain.duplicate_norm import normalize_number
 from payproof.domain.enums import PackageStatus
 from payproof.repositories.models import (
     Document,
@@ -87,6 +88,7 @@ def _package(p: Fixture) -> InvoicePackage:
         company_id=COMPANY_ID,
         customer_id=uid(p["customer_id"]),
         invoice_number=p["invoice_number"],
+        invoice_number_norm=normalize_number(p["invoice_number"]),
         currency=p["currency"],
         invoice_date=dt.date.fromisoformat(p["invoice_date"]),
         owner_id=uid(p["owner_id"]),

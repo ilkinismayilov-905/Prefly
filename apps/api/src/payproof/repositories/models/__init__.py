@@ -6,6 +6,7 @@ from payproof.repositories.models.approvals import ApprovalRecord, ExportRecord
 from payproof.repositories.models.audit import AuditEvent
 from payproof.repositories.models.customers import Customer, RequirementSet
 from payproof.repositories.models.documents import Document, DocumentVersion
+from payproof.repositories.models.duplicates import DuplicateDismissal
 from payproof.repositories.models.extraction import (
     DeliveryNote,
     DeliveryNoteLine,
@@ -30,6 +31,7 @@ __all__ = [
     "DeliveryNoteLine",
     "Document",
     "DocumentVersion",
+    "DuplicateDismissal",
     "EvidenceRef",
     "ExportRecord",
     "ExtractedField",

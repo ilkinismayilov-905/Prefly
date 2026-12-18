@@ -13,6 +13,7 @@ from payproof.repositories.models import Job
 
 BACKOFF = dt.timedelta(seconds=5)  # retry n waits BACKOFF * 2**(n-1)
 STALE = dt.timedelta(minutes=10)  # a RUNNING job this old lost its worker
+ERROR_DETAILS = "error_details"  # key in `Job.result` of a FAILED job (see `fail`)
 
 
 class JobQueue(Protocol):
@@ -25,7 +26,13 @@ class JobQueue(Protocol):
     async def succeed(self, session: AsyncSession, job: Job, result: dict[str, Any]) -> None: ...
 
     async def fail(
-        self, session: AsyncSession, job: Job, code: ErrorCode, *, retry: bool = True
+        self,
+        session: AsyncSession,
+        job: Job,
+        code: ErrorCode,
+        *,
+        retry: bool = True,
+        details: dict[str, Any] | None = None,
     ) -> bool: ...
 
 
@@ -71,13 +78,22 @@ class PostgresQueue:
         await session.flush()
 
     async def fail(
-        self, session: AsyncSession, job: Job, code: ErrorCode, *, retry: bool = True
+        self,
+        session: AsyncSession,
+        job: Job,
+        code: ErrorCode,
+        *,
+        retry: bool = True,
+        details: dict[str, Any] | None = None,
     ) -> bool:
         """True = final (FAILED); False = queued again with exponential backoff.
-        `retry=False`: the error is permanent (e.g. unsupported file) — FAILED now."""
+        `retry=False`: the error is permanent (e.g. unsupported file) — FAILED now.
+        `details` (Job.error.details) live in `result` under ERROR_DETAILS: a failed job has no
+        result, and `jobs` has no error-details column."""
         job.locked_at = None
         if not retry or job.attempts >= job.max_attempts:
             job.status, job.error_code = "FAILED", code.value
+            job.result = {ERROR_DETAILS: details} if details else None
             await session.flush()
             return True
         job.status = "QUEUED"
