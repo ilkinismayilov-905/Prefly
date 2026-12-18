@@ -49,6 +49,7 @@ export const requirementSet = (
   require_delivery: r.require_delivery,
   require_signature: r.require_signature,
   tolerance: r.tolerance,
+  ...(r.price_tolerance ? { price_tolerance: r.price_tolerance } : {}),
   effective_from: r.effective_from,
   approved_by: userRef(db, r.approved_by),
   reason: r.reason,

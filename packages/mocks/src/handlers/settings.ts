@@ -54,6 +54,14 @@ export const settingsHandlers = (ctx: Ctx) => [
           422,
           { fields: { tolerance: "0.00–1.00" } },
         );
+      const priceTol = b.price_tolerance ?? null;
+      if (priceTol !== null && !/^(0\.\d{2}|1\.00)$/.test(String(priceTol)))
+        throw new MockError(
+          "VALIDATION_ERROR",
+          badRequest("Qiymət tolerantlığı 0,00–1,00 aralığında olmalıdır."),
+          422,
+          { fields: { price_tolerance: "0.00–1.00" } },
+        );
       const flags = ["require_po", "require_delivery", "require_signature"] as const;
       if (flags.some((k) => typeof b[k] !== "boolean"))
         throw new MockError("VALIDATION_ERROR", badRequest("Qayda sahələri məcburidir."), 422);
@@ -65,6 +73,7 @@ export const settingsHandlers = (ctx: Ctx) => [
           require_delivery: b.require_delivery as boolean,
           require_signature: b.require_signature as boolean,
           tolerance,
+          price_tolerance: priceTol === null ? null : String(priceTol),
           effective_from: required(b.effective_from, "effective_from"),
           reason,
         },

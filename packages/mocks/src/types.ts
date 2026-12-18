@@ -19,6 +19,8 @@ export interface RequirementSet {
   require_delivery: boolean;
   require_signature: boolean;
   tolerance: string;
+  /** Unit-price tolerance; absent/null = exact price match. */
+  price_tolerance?: string | null;
   effective_from: string;
   approved_by: string;
   reason: string;
