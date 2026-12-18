@@ -107,7 +107,10 @@ test("a failed request shows the error with a retry that recovers", async () => 
   expect((await bodyRows()).length).toBeGreaterThan(0);
 });
 
-test("the add button is present, disabled for now", async () => {
+test("the add button opens the create form", async () => {
   renderWithQuery(<CustomerRegistry />);
-  expect(await screen.findByRole("button", { name: "Müştəri əlavə et" })).toBeDisabled();
+  const add = await screen.findByRole("button", { name: "Müştəri əlavə et" });
+  await waitFor(() => expect(add).toBeEnabled());
+  await userEvent.click(add);
+  expect(await screen.findByRole("dialog", { name: "Yeni müştəri" })).toBeVisible();
 });

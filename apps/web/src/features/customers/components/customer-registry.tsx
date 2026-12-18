@@ -5,7 +5,7 @@ import { registryText } from "@payproof/api-client/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState, PageHeader } from "@/components/ui/layout";
@@ -15,6 +15,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { useCan } from "@/features/auth";
 import { cn } from "@/lib/utils";
 import { useCustomerRegistry } from "../queries";
+import { CustomerForm } from "./customer-form";
 
 type Customer = Schemas["Customer"];
 const DASH = "—";
@@ -71,6 +72,7 @@ export function CustomerRegistry() {
   const archived = sp.get("archived") === "1";
   const list = useCustomerRegistry(q, archived);
   const canManage = useCan("MANAGE_CUSTOMERS");
+  const [adding, setAdding] = useState(false);
   const cols = useMemo(() => columns(), []);
 
   const go = (next: { q?: string; archived?: boolean }, mode: "push" | "replace") => {
@@ -83,12 +85,20 @@ export function CustomerRegistry() {
 
   return (
     <>
+      <CustomerForm
+        open={adding}
+        onOpenChange={setAdding}
+        onSaved={(c) => router.push(`/customers/${c.id}`)}
+      />
       <PageHeader
         title={registryText.title}
         description={registryText.description}
         actions={
-          // W-34b wires the create form
-          <Button disabled title={canManage ? undefined : registryText.noPermission}>
+          <Button
+            disabled={!canManage}
+            title={canManage ? undefined : registryText.noPermission}
+            onClick={() => setAdding(true)}
+          >
             {registryText.add}
           </Button>
         }
