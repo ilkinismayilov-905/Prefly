@@ -33,3 +33,26 @@ test("a never-approved package can be deleted after confirming", async ({ page }
     "INV-1048",
   );
 });
+
+test("a duplicate invoice is refused with a link to the existing package", async ({ page }) => {
+  await enter(page, "/packages");
+  await expect(page.getByRole("table", { name: "Faktura paketləri" })).toBeVisible();
+  const create = async () => {
+    await page.getByRole("button", { name: "Yeni paket" }).click();
+    const dialog = page.getByRole("dialog", { name: "Yeni faktura paketi" });
+    await dialog.getByText("INV-1051 · C Restoran Qrupu").click();
+    await expect(dialog.getByRole("radio", { name: /INV-1051/ })).toBeChecked();
+    await dialog.getByRole("button", { name: "Paketi yarat və emal et" }).click();
+    return dialog;
+  };
+  await create();
+  await expect(page).toHaveURL(/\/packages\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(/^INV-1051 emal olundu: /)).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("link", { name: "Faktura paketləri" }).first().click();
+  await expect(page.getByRole("table", { name: "Faktura paketləri" })).toBeVisible();
+  const dialog = await create();
+  await expect(dialog.getByText(/artıq sistemdədir/)).toBeVisible();
+  await dialog.getByRole("link", { name: /INV-1051/ }).click();
+  await expect(page).toHaveURL(/\/packages\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("INV-1051");
+});
