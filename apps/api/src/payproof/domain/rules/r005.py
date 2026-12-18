@@ -1,4 +1,11 @@
-"""R-005 — invoice unit prices equal the order's; the difference is reported, never judged."""
+"""R-005 — invoice unit prices equal the order's; the difference is reported, never judged.
+
+Price tolerance (customer rule set, `price_tolerance` = t, 0.00-1.00): a line matches when
+`|invoice unit price − order unit price| <= order unit price × t`, computed on exact Decimal
+amounts (no rounding; the boundary is inside). `t is None` (and t = 0.00) keeps the exact match.
+Only lines outside the tolerance enter the reported difference `Σ (inv − ord) × inv_qty`."""
+
+from decimal import Decimal
 
 from payproof.domain.enums import CheckOutcome
 from payproof.domain.format import format_money, format_qty
@@ -13,6 +20,12 @@ RULE = "R-005"
 
 def _unread_path(li: InvoiceLine) -> str:
     return line("invoice", li.code, "qty" if li.qty is None else "unit_price")
+
+
+def _within(price: Money, ordered: Money, t: Decimal | None) -> bool:
+    if t is None:
+        return False
+    return abs(price.amount - ordered.amount) <= ordered.amount * t
 
 
 def r005(s: PackageSnapshot, *, comparable: bool) -> CheckResult:
@@ -66,9 +79,14 @@ def r005(s: PackageSnapshot, *, comparable: bool) -> CheckResult:
     parts_en: list[str] = []
     diffs: list[Money] = []
     paths: list[str] = []
+    t = s.rules.price_tolerance
+    absorbed = False  # a difference within the tolerance was accepted
     for code, price, qty in read:
         ordered = prices[code]
         if price == ordered:
+            continue
+        if _within(price, ordered, t):
+            absorbed = True
             continue
         diff = (price - ordered) * qty
         diffs.append(diff)
@@ -98,12 +116,21 @@ def r005(s: PackageSnapshot, *, comparable: bool) -> CheckResult:
             data={"line_difference": {"amount": str(total), "currency": str(total.currency)}},
         )
     first, n = lines[0].code, len(lines)
+    plural = "" if n == 1 else "s"
+    if absorbed and t is not None:
+        pct, pct_en = format_qty(t * 100), format_qty(t * 100, en=True)
+        msg = Msg(
+            f"{n} sətirdə vahid qiymət sifarişlə {pct}% tolerans daxilində uyğundur.",
+            f"Unit prices are within the {pct_en}% tolerance of the order on {n} line{plural}.",
+        )
+    else:
+        msg = Msg(
+            f"{n} sətirdə vahid qiymət sifarişlə eynidir.",
+            f"Unit prices match the order on {n} line{plural}.",
+        )
     return CheckResult(
         RULE,
         CheckOutcome.PASS,
-        Msg(
-            f"{n} sətirdə vahid qiymət sifarişlə eynidir.",
-            f"Unit prices match the order on {n} line{'' if n == 1 else 's'}.",
-        ),
+        msg,
         evidence_for(s, line("invoice", first, "unit_price"), line("order", first, "unit_price")),
     )
