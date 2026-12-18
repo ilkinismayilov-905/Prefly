@@ -156,3 +156,131 @@ async def test_update_records_changed_fields(
         C1, headers=auth("u1"), json={"voen": "1305884421", "confirm_duplicate_voen": True}
     )
     assert ok.status_code == 200 and ok.json()["voen"] == "1305884421"
+
+
+async def test_archive_and_restore_are_idempotent(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    first = await client.post(f"{C1}/archive", headers=auth("u1"))
+    assert first.status_code == 200 and first.json()["archived_at"] is not None
+    second = await client.post(f"{C1}/archive", headers=auth("u1"))
+    assert second.status_code == 200 and second.json()["archived_at"] == first.json()["archived_at"]
+    assert await _audit(seeded, "customer.archived") == 1
+    active = (await client.get("/v1/customers", headers=auth("u5"))).json()["items"]
+    assert str(uid("c1")) not in {c["id"] for c in active}
+    every = await client.get("/v1/customers?include_archived=true", headers=auth("u5"))
+    assert str(uid("c1")) in {c["id"] for c in every.json()["items"]}
+    # packages stay with the archived customer
+    pkg = await client.get(f"/v1/packages/{uid('pkg_1035')}", headers=auth("u2"))
+    assert pkg.status_code == 200
+    # read-only while archived: profile and requirements
+    locked = await client.patch(C1, headers=auth("u1"), json={"payment_term_days": 10})
+    assert locked.status_code == 409 and locked.json()["error"]["code"] == "CUSTOMER_ARCHIVED"
+    rules = await client.post(
+        f"{C1}/requirements", headers=auth("u2"), json=_body(expected_version=2)
+    )
+    assert rules.status_code == 409 and rules.json()["error"]["code"] == "CUSTOMER_ARCHIVED"
+    for _ in range(2):
+        restored = await client.post(f"{C1}/restore", headers=auth("u1"))
+        assert restored.status_code == 200 and restored.json()["archived_at"] is None
+    assert await _audit(seeded, "customer.restored") == 1
+
+
+async def test_history_newest_first(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    await client.patch(C1, headers=auth("u1"), json={"contact_name": "Nigar"})
+    await client.post(f"{C1}/archive", headers=auth("u1"))
+    r = await client.get(f"{C1}/history", headers=auth("u5"))
+    assert r.status_code == 200
+    items = r.json()["items"]
+    for item in items:
+        assert_matches("CustomerHistoryEvent", item)
+    # the test runs in one transaction (one now()), so seeded rule sets share the timestamp:
+    # only the order of this test's own events is asserted
+    profile = [i for i in items if i["action"] != "requirements_approved"]
+    assert [i["action"] for i in profile] == ["archived", "updated"]
+    assert profile[1]["changes"] == [{"field": "contact_name", "before": None, "after": "Nigar"}]
+    assert profile[0]["actor"]["id"] == str(uid("u1"))
+    rules = [i["changes"] for i in items if i["action"] == "requirements_approved"]
+    assert len(rules) == 2  # c1 v1 + v2
+    v2 = next(r for r in rules if r[0]["before"] is not None)  # v1 has no predecessor
+    assert v2[0] == {"field": "require_signature", "before": "false", "after": "true"}
+
+
+async def test_preview_matches_the_real_change_and_saves_nothing(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    proposed = {k: v for k, v in _body(require_po=False, expected_version=2).items()}
+    preview_body = {k: v for k, v in proposed.items() if k not in ("reason", "expected_version")}
+    bind_tenant(seeded, COMPANY_ID)
+    events_before = await seeded.scalar(select(func.count()).select_from(AuditEvent))
+    invalidated_before = await _audit(seeded, "approval.invalidated")
+    versions_before = dict(
+        (await seeded.execute(select(InvoicePackage.id, InvoicePackage.version))).all()
+    )
+    r = await client.post(f"{C1}/requirements/preview", headers=auth("u2"), json=preview_body)
+    assert r.status_code == 200, r.text
+    preview = r.json()
+    assert_matches("RequirementPreview", preview)
+    assert {"field": "require_po", "before": "true", "after": "false"} in preview["changes"]
+    assert await seeded.scalar(select(func.count()).select_from(AuditEvent)) == events_before
+    assert (
+        await client.post(f"{C1}/requirements/preview", headers=auth("u1"), json=preview_body)
+    ).status_code == 403
+    created = await client.post(f"{C1}/requirements", headers=auth("u2"), json=proposed)
+    assert created.status_code == 201, created.text
+    seeded.expire_all()
+    versions_after = dict(
+        (await seeded.execute(select(InvoicePackage.id, InvoicePackage.version))).all()
+    )
+    bumped = sum(1 for k, v in versions_after.items() if v != versions_before[k])
+    assert preview["affected_packages"] == bumped > 0
+    invalidated = await _audit(seeded, "approval.invalidated") - invalidated_before
+    assert preview["approvals_invalidated"] == invalidated
+
+
+async def test_profile_writes_need_manage_customers(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    assert (await client.post("/v1/customers", headers=auth("u5"), json=_new())).status_code == 403
+    assert (await client.patch(C1, headers=auth("u5"), json={"name": "X"})).status_code == 403
+    assert (await client.post(f"{C1}/archive", headers=auth("u5"))).status_code == 403
+    assert (await client.post(f"{C1}/archive", headers=auth("u3"))).status_code == 401
+
+
+async def test_other_company_customer_is_not_found(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    t = await make_tenant(seeded)
+    other = f"/v1/customers/{t.customer.id}"
+    assert (await client.patch(other, headers=auth("u1"), json={"name": "X"})).status_code == 404
+    assert (await client.post(f"{other}/archive", headers=auth("u1"))).status_code == 404
+    assert (await client.post(f"{other}/restore", headers=auth("u1"))).status_code == 404
+    assert (await client.get(f"{other}/history", headers=auth("u1"))).status_code == 404
+    preview = _body()
+    del preview["reason"], preview["expected_version"]
+    assert (
+        await client.post(f"{other}/requirements/preview", headers=auth("u2"), json=preview)
+    ).status_code == 404
+    listed = await client.get("/v1/customers?include_archived=true", headers=auth("u1"))
+    assert str(t.customer.id) not in {c["id"] for c in listed.json()["items"]}
+    # same VÖEN in another company is not a duplicate here
+    own = await client.post("/v1/customers", headers=auth("u1"), json=_new(voen="1305884421"))
+    assert own.status_code == 409  # c2 of this company only
+    assert own.json()["error"]["details"]["existing"] == [
+        {"id": str(uid("c2")), "name": "C Restoran Qrupu"}
+    ]
+    bind_tenant(seeded, t.company.id)
+    await seeded.refresh(t.customer)
+    assert t.customer.name != "X" and t.customer.archived_at is None
+
+
+async def test_external_id_is_generated_when_omitted(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    body = _new()
+    body.pop("external_id", None)
+    r = await client.post("/v1/customers", headers=auth("u1"), json=body)
+    assert r.status_code == 201, r.text
+    assert r.json()["external_id"].startswith("MAN-")
