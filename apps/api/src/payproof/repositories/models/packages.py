@@ -45,6 +45,15 @@ class InvoicePackage(TenantEntity, Base):
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        # the same number written differently is the same invoice (race-proof backstop of B-35b)
+        Index(
+            "uq_invoice_packages_live_invoice_number_norm",
+            "company_id",
+            "customer_id",
+            "invoice_number_norm",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         tenant_key(),
         UniqueConstraint("id", "customer_id", "company_id"),  # validation runs pin the customer
         same_tenant_fk("customer_id", "customers"),
@@ -66,6 +75,8 @@ class InvoicePackage(TenantEntity, Base):
     customer_id: Mapped[uuid.UUID] = mapped_column()
     # NULL until extraction: the package is created from uploaded files (openapi createPackage)
     invoice_number: Mapped[str | None] = mapped_column(Text)
+    # comparison key of invoice_number (domain.duplicate_norm): "INV-001" and "inv 001" collide
+    invoice_number_norm: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str | None] = mapped_column(String(3))
     invoice_date: Mapped[dt.date | None] = mapped_column(Date)
     owner_id: Mapped[uuid.UUID] = mapped_column()
