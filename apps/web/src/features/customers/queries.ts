@@ -103,3 +103,71 @@ export function useRuleImpact(customerId: string) {
     isError: recheck.isError || approvals.isError,
   };
 }
+
+/** One customer for the profile page: the list has no per-id endpoint, so it is read from the full list. */
+export const useCustomerProfile = (id: string) =>
+  useQuery({
+    queryKey: customerKeys.registry("", true),
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/v1/customers", { params: { query: { include_archived: true } }, signal })),
+    select: (data) => data.items.find((c) => c.id === id) ?? null,
+  });
+
+/** Profile events of a customer (created, edited, archived, restored, rule set approved), newest first. */
+export const useCustomerHistory = (id: string) =>
+  useQuery({
+    queryKey: [...customerKeys.all, "profile-history", id] as const,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/customers/{customer_id}/history", {
+          params: { path: { customer_id: id } },
+          signal,
+        }),
+      ),
+    select: (data) => data.items,
+  });
+
+export type CustomerFields = Schemas["CustomerInput"] & { confirm_duplicate_voen?: boolean };
+
+const refreshCustomers = (client: ReturnType<typeof useQueryClient>) =>
+  client.invalidateQueries({ queryKey: customerKeys.all });
+
+/** MANAGE_CUSTOMERS. A VÖEN that exists answers 409 DUPLICATE_VOEN (`details.existing`): retry with the confirm flag. */
+export function useCreateCustomer() {
+  const client = useQueryClient();
+  return useMutation<Schemas["Customer"], ApiError, CustomerFields>({
+    mutationFn: (body) =>
+      unwrap(
+        api.POST("/v1/customers", {
+          body: body as Schemas["CustomerInput"] & { name: string; voen: string },
+        }),
+      ),
+    onSettled: () => refreshCustomers(client),
+  });
+}
+
+/** Partial update; an archived customer answers 409 CUSTOMER_ARCHIVED. */
+export function useUpdateCustomer(id: string) {
+  const client = useQueryClient();
+  return useMutation<Schemas["Customer"], ApiError, Partial<CustomerFields>>({
+    mutationFn: (body) =>
+      unwrap(
+        api.PATCH("/v1/customers/{customer_id}", { params: { path: { customer_id: id } }, body }),
+      ),
+    onSettled: () => refreshCustomers(client),
+  });
+}
+
+/** Idempotent soft archive / restore; packages and history stay. */
+export function useArchiveCustomer(id: string) {
+  const client = useQueryClient();
+  return useMutation<Schemas["Customer"], ApiError, "archive" | "restore">({
+    mutationFn: (action) =>
+      unwrap(
+        api.POST(`/v1/customers/{customer_id}/${action}`, {
+          params: { path: { customer_id: id } },
+        }),
+      ),
+    onSettled: () => refreshCustomers(client),
+  });
+}
