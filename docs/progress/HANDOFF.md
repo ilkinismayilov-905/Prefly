@@ -4,7 +4,7 @@ Son yenilənmə: 2026-12-18. Bu fayl növbəti sessiyanın təkrar iş etmədən
 
 ## Vəziyyət
 - **Tamamlanıb:** Stage 00 – Stage 06 (S-30 … W-36). Hamısı `main`-ə normal merge-commit ilə birləşib.
-- **Son PR-lar:** #103 (B-35a), #104 (B-35b), #105 (W-35) — Stage 05; #106 (S-36 + B-36 + W-36) — Stage 06.
+- **Son PR-lar:** #103 (B-35a), #104 (B-35b), #105 (W-35) — Stage 05; #106 (S-36 + B-36 + W-36, merge `5722098`) — Stage 06.
 - **Növbəti task:** **Stage 07 · B-37a** (plan: `docs/prompts/Prefly-Claude-Master-Plan.md`, Stage 07 cədvəli; sonra B-37b, B-37c, W-37). Plana yenidən bax, öncə skaut ilə xəritələ.
 - **Qalan:** Stage 07 → 16 (B-37a/b/c, W-37; B-38a/b, W-38; B-39a/b, W-39; B-40a/b, W-40; B-41, W-41a/b; B-42, W-42; B-43a/b, W-43; B-44a/b, W-44; B-45a/b, W-45; I-46a/b/c, W-46).
 - `main` və açıq PR: yalnız köhnə `#78` (`test/i18n-e2e`) — bizim deyil, toxunma.
@@ -36,7 +36,7 @@ Son yenilənmə: 2026-12-18. Bu fayl növbəti sessiyanın təkrar iş etmədən
 ## Yoxlama nəticələri (Stage 06, lokal)
 - API: ruff format/check və mypy təmiz; `tests/domain tests/golden tests/core tests/services` + drift, field correction, extraction quality, field models, migrasiya testləri — 450 keçdi; tam dəst 904 keçdi / 37 S3 xətası (işçinin hesabatı). Migrasiya 0022 up/down/up təmiz.
 - Mocks 234, api-client 137, web package-detail 122 test keçdi; typecheck və lint təmiz; Playwright lokal: field-review, correction-upload, a11y, package-detail, checks, evidence, inv-1042-flow — 25 keçdi.
-- CI nəticəsi PR #106-da (bax `prefly.md` sətri və PR).
+- CI (PR #106, merge `5722098`): bütün işlər yaşıl, o cümlədən lokalda işləməyən S3 testləri (`api`) və üç e2e işi.
 
 ## Dayandırma
 İstifadəçi 2026-12-18-də "cari task bitəndən sonra dayan" dedi: Stage 06 bitirildi, Stage 07 **başlanmayıb**, yeni agent göndərilməyib.
