@@ -2,6 +2,7 @@
 
 import datetime as dt
 import itertools
+import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -12,10 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from payproof.repositories.models import (
     Company,
     Customer,
+    DeliveryNote,
+    DeliveryNoteLine,
     Document,
     DocumentVersion,
+    ExtractedInvoice,
+    ExtractedInvoiceLine,
     InvoicePackage,
     Membership,
+    Order,
+    OrderLine,
     RequirementSet,
     User,
     ValidationRun,
@@ -97,6 +104,94 @@ async def make_version(db: AsyncSession, t: Tenant, type_: str = "invoice") -> D
     v = version(doc, t)
     await add(db, v)
     return v
+
+
+@dataclass
+class MatchedPackage:
+    """A linked package: order, invoice and delivery lines keyed by product code."""
+
+    package: InvoicePackage
+    invoice_document: Document
+    order_lines: dict[str, OrderLine]
+    invoice_lines: dict[str, ExtractedInvoiceLine]
+    delivery_lines: dict[str, DeliveryNoteLine]
+
+
+async def make_matched_package(
+    db: AsyncSession,
+    t: Tenant,
+    *,
+    codes: tuple[str, ...] = ("GY-1L",),
+    invoice_unit: str | None = "ədəd",
+    with_delivery: bool = True,
+) -> MatchedPackage:
+    """Order 1000, invoice 500 and delivery 450 of each product (synthetic, Stage 07 demo)."""
+    n = next(_seq)
+    order = Order(
+        company_id=t.company.id,
+        customer_id=t.customer.id,
+        po_number=f"PO-{n}",
+        currency="AZN",
+        order_date=dt.date(2026, 10, 28),
+    )
+    await add(db, order)
+    pkg = package(t, f"INV-{n}", order_id=order.id, link_method="exact_id")
+    await add(db, pkg)
+    order_lines = {
+        c: OrderLine(
+            company_id=t.company.id,
+            order_id=order.id,
+            product_code=c,
+            qty=Decimal("1000"),
+            unit="ədəd",
+            unit_price=Decimal("8.00"),
+        )
+        for c in codes
+    }
+    await add(db, *order_lines.values())
+
+    docs: dict[str, Document] = {}
+
+    async def extracted(type_: str) -> uuid.UUID:
+        docs[type_] = Document(company_id=t.company.id, package_id=pkg.id, type=type_)
+        await add(db, docs[type_])
+        v = version(docs[type_], t)
+        await add(db, v)
+        return v.id
+
+    invoice = ExtractedInvoice(
+        company_id=t.company.id, document_version_id=await extracted("invoice")
+    )
+    await add(db, invoice)
+    invoice_lines = {
+        c: ExtractedInvoiceLine(
+            company_id=t.company.id,
+            extracted_invoice_id=invoice.id,
+            product_code=c,
+            qty=Decimal("500"),
+            unit=invoice_unit,
+            unit_price=Decimal("8.00"),
+        )
+        for c in codes
+    }
+    await add(db, *invoice_lines.values())
+    delivery_lines: dict[str, DeliveryNoteLine] = {}
+    if with_delivery:
+        note = DeliveryNote(
+            company_id=t.company.id, document_version_id=await extracted("delivery")
+        )
+        await add(db, note)
+        delivery_lines = {
+            c: DeliveryNoteLine(
+                company_id=t.company.id,
+                delivery_note_id=note.id,
+                product_code=c,
+                qty=Decimal("450"),
+            )
+            for c in codes
+        }
+        await add(db, *delivery_lines.values())
+    return MatchedPackage(pkg, docs["invoice"], order_lines, invoice_lines, delivery_lines)
 
 
 async def make_rules(db: AsyncSession, t: Tenant) -> RequirementSet:
