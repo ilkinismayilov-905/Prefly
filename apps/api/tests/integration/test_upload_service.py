@@ -206,7 +206,11 @@ async def test_duplicate_is_audited_and_creates_no_version(seeded: AsyncSession)
     assert body["error"] == {
         "code": "DUPLICATE_FILE",
         "message": "INV-1035_v2.pdf: Faktura v2 ilə eyni fayldır — yeni versiya yaradılmadı.",
-        "details": {"document_version_id": first["document_version_id"], "version_no": 2},
+        "details": {
+            "document_version_id": first["document_version_id"],
+            "version_no": 2,
+            "matches": [],  # no other package of the customer has this file or number
+        },
     }
     assert await db.scalar(select(func.count()).select_from(DocumentVersion)) == count
     assert pkg.version == version + 1  # unchanged by the duplicate
