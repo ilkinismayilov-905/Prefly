@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from payproof.api.deps import Member, Session, require
 from payproof.core.errors import NotFound
 from payproof.domain.permissions import Permission
+from payproof.domain.requirements import RuleProposal
 from payproof.repositories import package_reads as reads
 from payproof.repositories.customers import CustomerRepository
 from payproof.repositories.models import Customer, RequirementSet
@@ -99,7 +100,7 @@ class PreviewRules(BaseModel):
     require_delivery: bool
     require_signature: bool
     tolerance: Decimal = Field(ge=0, le=1, decimal_places=2)
-    price_tolerance: Decimal | None = Field(default=None, ge=0, le=1, decimal_places=2)  # ignored
+    price_tolerance: Decimal | None = Field(default=None, ge=0, le=1, decimal_places=2)
     effective_from: dt.date
 
 
@@ -116,6 +117,7 @@ class CreateRules(BaseModel):
     require_delivery: bool
     require_signature: bool
     tolerance: Decimal = Field(ge=0, le=1, decimal_places=2)
+    price_tolerance: Decimal | None = Field(default=None, ge=0, le=1, decimal_places=2)
     effective_from: dt.date
     reason: str = Field(min_length=10, max_length=500)
     expected_version: int = Field(ge=1)
@@ -136,6 +138,7 @@ async def _out(session: AsyncSession, sets: list[RequirementSet]) -> list[d.Requ
             require_delivery=s.require_delivery,
             require_signature=s.require_signature,
             tolerance=f"{s.tolerance:.2f}",
+            price_tolerance=d.RequirementSet.ratio(s.price_tolerance),
             effective_from=s.effective_from,
             approved_by=ref(s.approved_by),
             reason=s.reason,
@@ -251,7 +254,7 @@ async def customer_history(
 async def preview_rule_set(
     customer_id: uuid.UUID, body: PreviewRules, session: Session, _: RuleKeeper
 ) -> RequirementPreview:
-    proposed = customer_insight.ProposedRules(**body.model_dump(exclude={"price_tolerance"}))
+    proposed = RuleProposal(**body.model_dump())
     p = await customer_insight.preview(session, customer_id, proposed)
     return RequirementPreview(
         changes=[Change(**c.__dict__) for c in p.changes],
