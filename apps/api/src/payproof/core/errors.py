@@ -31,6 +31,8 @@ class ErrorCode(StrEnum):
     TASK_ALREADY_OPEN = "TASK_ALREADY_OPEN"
     DUPLICATE_FILE = "DUPLICATE_FILE"
     DUPLICATE_INVOICE = "DUPLICATE_INVOICE"
+    DUPLICATE_VOEN = "DUPLICATE_VOEN"
+    CUSTOMER_ARCHIVED = "CUSTOMER_ARCHIVED"
     IDEMPOTENCY_IN_PROGRESS = "IDEMPOTENCY_IN_PROGRESS"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     UNSUPPORTED_FILE_TYPE = "UNSUPPORTED_FILE_TYPE"
@@ -99,6 +101,19 @@ def stale_package(version: int) -> Msg:
 
 class DuplicateFile(Conflict):
     code = ErrorCode.DUPLICATE_FILE
+
+
+class DuplicateVoen(Conflict):
+    code = ErrorCode.DUPLICATE_VOEN
+    message = Msg("Bu VÖEN ilə müştəri artıq var.", "A customer with this VÖEN already exists.")
+
+
+class CustomerArchived(Conflict):
+    code = ErrorCode.CUSTOMER_ARCHIVED
+    message = Msg(
+        "Arxivlənmiş müştəri dəyişdirilə bilməz. Əvvəlcə bərpa edin.",
+        "An archived customer cannot be changed. Restore it first.",
+    )
 
 
 class PackageNotReady(Conflict):

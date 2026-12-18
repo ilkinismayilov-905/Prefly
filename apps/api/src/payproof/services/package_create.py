@@ -9,7 +9,14 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from payproof.core.errors import NOT_A_MEMBER, Conflict, ErrorCode, InvalidInput, NotFound
+from payproof.core.errors import (
+    NOT_A_MEMBER,
+    Conflict,
+    CustomerArchived,
+    ErrorCode,
+    InvalidInput,
+    NotFound,
+)
 from payproof.core.i18n import Msg
 from payproof.core.ids import uuid7
 from payproof.extraction.mock import newset_for
@@ -60,6 +67,8 @@ async def create_package(
     customer = await session.scalar(select(Customer).where(Customer.id == customer_id))
     if customer is None:
         raise NotFound
+    if customer.archived_at is not None:
+        raise CustomerArchived
     owner = await session.scalar(
         select(Membership.id).where(
             Membership.user_id == owner_id,

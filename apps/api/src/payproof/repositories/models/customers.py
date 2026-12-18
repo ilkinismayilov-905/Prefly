@@ -6,7 +6,9 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKeyConstraint,
+    Index,
     Integer,
     Numeric,
     Text,
@@ -24,11 +26,21 @@ class Customer(TenantEntity, Base):
         UniqueConstraint("company_id", "external_id"),
         UniqueConstraint("id", "company_id"),  # target of same-tenant composite FKs
         CheckConstraint(VOEN_CHECK, name="voen_format"),
+        Index("ix_customers_company_voen", "company_id", "voen"),
+        CheckConstraint(
+            "payment_term_days IS NULL OR payment_term_days BETWEEN 0 AND 365",
+            name="payment_term_range",
+        ),
     )
 
     name: Mapped[str] = mapped_column(Text)
     external_id: Mapped[str] = mapped_column(Text)
     voen: Mapped[str] = mapped_column(Text)
+    contact_name: Mapped[str | None] = mapped_column(Text, default=None)
+    contact_phone: Mapped[str | None] = mapped_column(Text, default=None)
+    finance_email: Mapped[str | None] = mapped_column(Text, default=None)
+    payment_term_days: Mapped[int | None] = mapped_column(Integer, default=None)
+    archived_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class RequirementSet(TenantEntity, Base):

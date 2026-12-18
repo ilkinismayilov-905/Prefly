@@ -1324,6 +1324,14 @@ paths:
       tags: [customers]
       operationId: listCustomers
       summary: Customers with their current requirement set
+      parameters:
+        - {
+            name: q,
+            in: query,
+            schema: { type: string, maxLength: 100 },
+            description: "Name, VÖEN or external ID",
+          }
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
       responses:
         "200":
           description: Customers
@@ -1359,6 +1367,195 @@ paths:
                       reason: Müştərinin satınalma şöbəsi ilə razılaşdırılmış tələblər.
                       created_at: "2026-08-10T08:00:00Z"
         "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      tags: [customers]
+      operationId: createCustomer
+      summary: Add a customer (MANAGE_CUSTOMERS); a VÖEN that already exists needs explicit confirmation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CustomerInput"
+                - type: object
+                  required: [name, voen]
+                  properties:
+                    confirm_duplicate_voen:
+                      {
+                        type: boolean,
+                        default: false,
+                        description: "Create even though another customer has this VÖEN",
+                      }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "DUPLICATE_VOEN — `details.existing` lists the customers that already have this VÖEN"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/customers/{customer_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    patch:
+      tags: [customers]
+      operationId: updateCustomer
+      summary: Edit the profile (MANAGE_CUSTOMERS); archived customers are read-only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CustomerInput"
+                - type: object
+                  properties:
+                    confirm_duplicate_voen:
+                      {
+                        type: boolean,
+                        default: false,
+                        description: "Save even though another customer has this VÖEN",
+                      }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: CUSTOMER_ARCHIVED or DUPLICATE_VOEN
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/customers/{customer_id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    post:
+      tags: [customers]
+      operationId: archiveCustomer
+      summary: Archive (MANAGE_CUSTOMERS); packages, rule sets and audit stay; idempotent
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/customers/{customer_id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    post:
+      tags: [customers]
+      operationId: restoreCustomer
+      summary: Restore an archived customer (MANAGE_CUSTOMERS); idempotent
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/customers/{customer_id}/history:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    get:
+      tags: [customers]
+      operationId: listCustomerHistory
+      summary: Profile and rule-set changes of a customer, newest first
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    { type: array, items: { $ref: "#/components/schemas/CustomerHistoryEvent" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/customers/{customer_id}/requirements/preview:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    post:
+      tags: [customers]
+      operationId: previewRequirementSet
+      summary: Diff and affected counts of a proposed requirement set (MANAGE_REQUIREMENTS); saves nothing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [require_po, require_delivery, require_signature, tolerance, effective_from]
+              properties:
+                require_po: { type: boolean }
+                require_delivery: { type: boolean }
+                require_signature: { type: boolean }
+                tolerance: { $ref: "#/components/schemas/Tolerance" }
+                price_tolerance: { $ref: "#/components/schemas/Tolerance" }
+                effective_from: { type: string, format: date }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RequirementPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/customers/{customer_id}/requirements:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -1412,6 +1609,7 @@ paths:
                 require_delivery: { type: boolean }
                 require_signature: { type: boolean }
                 tolerance: { $ref: "#/components/schemas/Tolerance" }
+                price_tolerance: { $ref: "#/components/schemas/Tolerance" }
                 effective_from: { type: string, format: date }
                 reason: { type: string, minLength: 10, maxLength: 500 }
                 expected_version:
@@ -1987,6 +2185,7 @@ components:
           EDIT_PACKAGE,
           MANAGE_TASKS,
           MANAGE_REQUIREMENTS,
+          MANAGE_CUSTOMERS,
           APPROVE_PACKAGE,
           EXPORT_PACKAGE,
           DELETE_PACKAGE,
@@ -2059,6 +2258,8 @@ components:
         - TASK_ALREADY_OPEN
         - DUPLICATE_FILE
         - DUPLICATE_INVOICE
+        - DUPLICATE_VOEN
+        - CUSTOMER_ARCHIVED
         - IDEMPOTENCY_IN_PROGRESS
         - FILE_TOO_LARGE
         - UNSUPPORTED_FILE_TYPE
@@ -2320,6 +2521,11 @@ components:
         require_delivery: { type: boolean }
         require_signature: { type: boolean }
         tolerance: { $ref: "#/components/schemas/Tolerance" }
+        price_tolerance:
+          {
+            $ref: "#/components/schemas/Tolerance",
+            description: Unit-price tolerance (R-005); absent means exact match,
+          }
         effective_from: { type: string, format: date }
         approved_by: { $ref: "#/components/schemas/UserRef" }
         reason: { type: string }
@@ -2783,7 +2989,69 @@ components:
         name: { type: string }
         external_id: { type: string }
         voen: { type: string, pattern: "^[0-9]{10}$" }
-        current_requirements: { $ref: "#/components/schemas/RequirementSet" }
+        current_requirements:
+          {
+            oneOf: [{ $ref: "#/components/schemas/RequirementSet" }, { type: "null" }],
+            description: null for a customer without an approved rule set yet,
+          }
+        contact_name: { type: ["string", "null"] }
+        contact_phone: { type: ["string", "null"] }
+        finance_email: { type: ["string", "null"], format: email }
+        payment_term_days:
+          { type: ["integer", "null"], minimum: 0, maximum: 365, description: Agreed payment term }
+        archived_at:
+          {
+            type: ["string", "null"],
+            format: date-time,
+            description: null while active; archived customers keep their packages and history,
+          }
+    CustomerInput:
+      type: object
+      additionalProperties: false
+      description: Customer profile fields; `external_id` is a passive reference to another system (never synced).
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        voen: { type: string, pattern: "^[0-9]{10}$" }
+        external_id:
+          {
+            type: string,
+            maxLength: 64,
+            description: Generated by the server when omitted on create,
+          }
+        contact_name: { type: ["string", "null"], maxLength: 200 }
+        contact_phone: { type: ["string", "null"], maxLength: 40 }
+        finance_email: { type: ["string", "null"], format: email }
+        payment_term_days: { type: ["integer", "null"], minimum: 0, maximum: 365 }
+    CustomerChange:
+      type: object
+      additionalProperties: false
+      required: [field, before, after]
+      properties:
+        field: { type: string, description: Profile or requirement field name }
+        before: { type: ["string", "null"] }
+        after: { type: ["string", "null"] }
+    CustomerHistoryEvent:
+      type: object
+      additionalProperties: false
+      required: [id, at, actor, action, changes]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        at: { type: string, format: date-time }
+        actor: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UserRef" }] }
+        action:
+          { type: string, enum: [created, updated, archived, restored, requirements_approved] }
+        changes: { type: array, items: { $ref: "#/components/schemas/CustomerChange" } }
+    RequirementPreview:
+      type: object
+      additionalProperties: false
+      required: [changes, affected_packages, approvals_invalidated]
+      description: What approving the proposed requirement set would do; nothing is saved.
+      properties:
+        changes: { type: array, items: { $ref: "#/components/schemas/CustomerChange" } }
+        affected_packages:
+          { type: integer, minimum: 0, description: Never-exported packages re-validated once }
+        approvals_invalidated:
+          { type: integer, minimum: 0, description: Current approvals that become invalid }
     Notification:
       type: object
       additionalProperties: false

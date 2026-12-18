@@ -50,3 +50,12 @@ async def test_approved_or_ready_package_is_not_deleted(
     for pkg in ("pkg_1035", "pkg_1038"):  # approved / ready for approval
         r = await client.delete(f"/v1/packages/{uid(pkg)}", headers=auth("u1"))
         assert r.status_code == 409 and r.json()["error"]["code"] == "PACKAGE_NOT_DELETABLE"
+
+
+async def test_package_for_an_archived_customer_is_refused(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    archived = await client.post(f"/v1/customers/{uid('c1')}/archive", headers=auth("u1"))
+    assert archived.status_code == 200
+    r = await _create(client, auth, "4b0a8e2c-7d1f-4c3a-9e55-1a2b3c4d5e6f")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "CUSTOMER_ARCHIVED"

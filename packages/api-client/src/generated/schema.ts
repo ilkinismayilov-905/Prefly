@@ -668,7 +668,148 @@ export interface paths {
         /** Customers with their current requirement set */
         get: operations["listCustomers"];
         put?: never;
+        /** Add a customer (MANAGE_CUSTOMERS); a VÖEN that already exists needs explicit confirmation */
+        post: operations["createCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the profile (MANAGE_CUSTOMERS); archived customers are read-only */
+        patch: operations["updateCustomer"];
+        trace?: never;
+    };
+    "/v1/customers/{customer_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive (MANAGE_CUSTOMERS); packages, rule sets and audit stay; idempotent */
+        post: operations["archiveCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customer_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore an archived customer (MANAGE_CUSTOMERS); idempotent */
+        post: operations["restoreCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customer_id}/history": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** Profile and rule-set changes of a customer, newest first */
+        get: operations["listCustomerHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customer_id}/requirements/preview": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diff and affected counts of a proposed requirement set (MANAGE_REQUIREMENTS); saves nothing */
+        post: operations["previewRequirementSet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -956,7 +1097,7 @@ export interface components {
          * @description Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
          * @enum {string}
          */
-        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE";
+        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE";
         UserRef: {
             id: components["schemas"]["Uuid"];
             full_name: string;
@@ -996,7 +1137,7 @@ export interface components {
             invoice_number: string;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "TASK_STATUS_NOT_ALLOWED" | "INVOICE_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VERSION_CONFLICT" | "PACKAGE_NOT_READY" | "PACKAGE_NOT_DELETABLE" | "TASK_ALREADY_OPEN" | "DUPLICATE_FILE" | "DUPLICATE_INVOICE" | "IDEMPOTENCY_IN_PROGRESS" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "TASK_STATUS_NOT_ALLOWED" | "INVOICE_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VERSION_CONFLICT" | "PACKAGE_NOT_READY" | "PACKAGE_NOT_DELETABLE" | "TASK_ALREADY_OPEN" | "DUPLICATE_FILE" | "DUPLICATE_INVOICE" | "DUPLICATE_VOEN" | "CUSTOMER_ARCHIVED" | "IDEMPOTENCY_IN_PROGRESS" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -1145,6 +1286,8 @@ export interface components {
             require_delivery: boolean;
             require_signature: boolean;
             tolerance: components["schemas"]["Tolerance"];
+            /** @description Unit-price tolerance (R-005); absent means exact match */
+            price_tolerance?: components["schemas"]["Tolerance"];
             /** Format: date */
             effective_from: string;
             approved_by: components["schemas"]["UserRef"];
@@ -1435,7 +1578,54 @@ export interface components {
             name: string;
             external_id: string;
             voen: string;
-            current_requirements: components["schemas"]["RequirementSet"];
+            /** @description null for a customer without an approved rule set yet */
+            current_requirements: components["schemas"]["RequirementSet"] | null;
+            contact_name?: string | null;
+            contact_phone?: string | null;
+            /** Format: email */
+            finance_email?: string | null;
+            /** @description Agreed payment term */
+            payment_term_days?: number | null;
+            /**
+             * Format: date-time
+             * @description null while active; archived customers keep their packages and history
+             */
+            archived_at?: string | null;
+        };
+        /** @description Customer profile fields; `external_id` is a passive reference to another system (never synced). */
+        CustomerInput: {
+            name?: string;
+            voen?: string;
+            /** @description Generated by the server when omitted on create */
+            external_id?: string;
+            contact_name?: string | null;
+            contact_phone?: string | null;
+            /** Format: email */
+            finance_email?: string | null;
+            payment_term_days?: number | null;
+        };
+        CustomerChange: {
+            /** @description Profile or requirement field name */
+            field: string;
+            before: string | null;
+            after: string | null;
+        };
+        CustomerHistoryEvent: {
+            id: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            at: string;
+            actor: null | components["schemas"]["UserRef"];
+            /** @enum {string} */
+            action: "created" | "updated" | "archived" | "restored" | "requirements_approved";
+            changes: components["schemas"]["CustomerChange"][];
+        };
+        /** @description What approving the proposed requirement set would do; nothing is saved. */
+        RequirementPreview: {
+            changes: components["schemas"]["CustomerChange"][];
+            /** @description Never-exported packages re-validated once */
+            affected_packages: number;
+            /** @description Current approvals that become invalid */
+            approvals_invalidated: number;
         };
         Notification: {
             id: components["schemas"]["Uuid"];
@@ -3604,7 +3794,11 @@ export interface operations {
     };
     listCustomers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Name, VÖEN or external ID */
+                q?: string;
+                include_archived?: boolean;
+            };
             header?: {
                 /**
                  * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
@@ -3661,6 +3855,264 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInput"] & {
+                    /**
+                     * @description Create even though another customer has this VÖEN
+                     * @default false
+                     */
+                    confirm_duplicate_voen?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description DUPLICATE_VOEN — `details.existing` lists the customers that already have this VÖEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    updateCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInput"] & {
+                    /**
+                     * @description Save even though another customer has this VÖEN
+                     * @default false
+                     */
+                    confirm_duplicate_voen?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description CUSTOMER_ARCHIVED or DUPLICATE_VOEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    archiveCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    restoreCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCustomerHistory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description History */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CustomerHistoryEvent"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewRequirementSet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    require_po: boolean;
+                    require_delivery: boolean;
+                    require_signature: boolean;
+                    tolerance: components["schemas"]["Tolerance"];
+                    price_tolerance?: components["schemas"]["Tolerance"];
+                    /** Format: date */
+                    effective_from: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listRequirementSets: {
@@ -3757,6 +4209,7 @@ export interface operations {
                     require_delivery: boolean;
                     require_signature: boolean;
                     tolerance: components["schemas"]["Tolerance"];
+                    price_tolerance?: components["schemas"]["Tolerance"];
                     /** Format: date */
                     effective_from: string;
                     reason: string;

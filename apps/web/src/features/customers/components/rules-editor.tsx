@@ -1,6 +1,5 @@
 "use client";
 
-import type { Schemas } from "@payproof/api-client";
 import { formatDate } from "@payproof/api-client/format";
 import { customersText as t } from "@payproof/api-client/i18n";
 import { Check, Eye } from "lucide-react";
@@ -18,6 +17,7 @@ import { RuleCoverage } from "./rule-coverage";
 import { RuleHistory } from "./rule-history";
 import { ToleranceInput } from "./tolerance-input";
 import { SaveSummary } from "./save-summary";
+import type { RuledCustomer } from "./rules-screen";
 
 const comma = (v: string) => v.replace(".", ",");
 
@@ -33,13 +33,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
  * switch on, the total tolerance, and — for the approver — a diff and the packages a save would
  * touch. Every save is a new immutable version. Render with `key` = version.
  */
-export function RulesEditor({
-  customer,
-  canSave,
-}: {
-  customer: Schemas["Customer"];
-  canSave: boolean;
-}) {
+export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; canSave: boolean }) {
   const cur = customer.current_requirements;
   const save = useCreateRequirementSet(customer.id);
   const [flags, setFlags] = useState<Record<Flag, boolean>>({

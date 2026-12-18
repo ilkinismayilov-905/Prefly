@@ -57,6 +57,8 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `GET /v1/exports/{id}/download` | Mövcud ixracın zip-i üçün yeni qısa ömürlü link | hamı | B-21 |
 | `GET /v1/packages/{id}/audit` · `GET /v1/audit` (`?format=csv`) | Audit | hamı | B-12 |
 | `GET /v1/customers` · `GET/POST /v1/customers/{id}/requirements` | Qayda dəstləri | yazmaq: **approver** | B-22 |
+| `POST /v1/customers` · `PATCH /v1/customers/{id}` · `POST …/archive` · `POST …/restore` · `GET …/history` | Müştəri profili (dublikat VÖEN → 409 `DUPLICATE_VOEN`, arxivlənmiş → 409 `CUSTOMER_ARCHIVED`) | yazmaq: `MANAGE_CUSTOMERS` | S-34, B-34a |
+| `POST /v1/customers/{id}/requirements/preview` | Tələb dəyişikliyinin təsiri (diff + təsirlənən paketlər), yazmır | `MANAGE_REQUIREMENTS` | S-34, B-34b |
 | `GET /v1/notifications` · `POST /v1/notifications/{id}/read` · `POST /v1/notifications/read-all` | Bildirişlər | hamı | B-23 |
 | `GET /v1/events` | Canlı hadisə axını (`text/event-stream`, ID-only `LiveEvent`, 15 s heartbeat; ADR-0010) | hamı | B-12b |
 | `POST /v1/demo/reset` | Demo məlumatı sıfırlamaq (yalnız `ENV=dev`) | — | I-02 |

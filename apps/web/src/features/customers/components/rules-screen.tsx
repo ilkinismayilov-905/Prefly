@@ -12,6 +12,11 @@ import { cn } from "@/lib/utils";
 import { useCustomers } from "../queries";
 import { RulesEditor } from "./rules-editor";
 
+/** A customer that has an approved rule set; the editor starts from it (W-34 handles those without one). */
+export type RuledCustomer = Schemas["Customer"] & {
+  current_requirements: Schemas["RequirementSet"];
+};
+
 /** "PO · Təhvil · İmza · ±0,05": a customer's rules at a glance, in words. */
 function summary(r: Schemas["RequirementSet"]) {
   const parts = [
@@ -22,13 +27,7 @@ function summary(r: Schemas["RequirementSet"]) {
   return `${parts.length ? parts.join(" · ") : t.summaryNone} · ${t.summaryTolerance(r.tolerance.replace(".", ","))}`;
 }
 
-function CustomerList({
-  customers,
-  current,
-}: {
-  customers: Schemas["Customer"][];
-  current: string;
-}) {
+function CustomerList({ customers, current }: { customers: RuledCustomer[]; current: string }) {
   return (
     <nav aria-label={t.customers} className="@3xl:sticky @3xl:top-0">
       <h2 className="text-text-3 mb-1 px-2 text-xs font-semibold">{t.customers}</h2>
@@ -60,7 +59,7 @@ export function RulesScreen() {
   const customers = useCustomers();
   const canSave = useCan("MANAGE_REQUIREMENTS");
   const wanted = useSearchParams().get("customer");
-  const list = customers.data ?? [];
+  const list = (customers.data ?? []).filter((c): c is RuledCustomer => !!c.current_requirements);
   const selected = list.find((c) => c.id === wanted) ?? list[0];
   return (
     <>

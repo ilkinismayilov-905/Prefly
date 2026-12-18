@@ -10,7 +10,14 @@ from payproof.main import create_app
 from payproof.seed.fixtures import uid
 
 Auth = Callable[[str], dict[str, str]]
-OPERATOR = ["VIEW", "EDIT_PACKAGE", "MANAGE_TASKS", "EXPORT_PACKAGE", "DELETE_PACKAGE"]
+OPERATOR = [
+    "VIEW",
+    "EDIT_PACKAGE",
+    "MANAGE_TASKS",
+    "MANAGE_CUSTOMERS",
+    "EXPORT_PACKAGE",
+    "DELETE_PACKAGE",
+]
 
 
 async def test_dev_users_offer_only_sign_in_roles(
