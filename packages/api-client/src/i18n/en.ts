@@ -246,6 +246,7 @@ export const shellText: En<"shellText"> = {
     overview: "Overview",
     packages: "Invoice packages",
     tasks: "Tasks",
+    customers: "Customers",
     rules: "Customer rules",
     audit: "Audit history",
   },

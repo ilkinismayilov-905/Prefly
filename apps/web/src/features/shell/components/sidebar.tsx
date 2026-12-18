@@ -9,6 +9,7 @@ import {
   Package,
   Plug,
   Scale,
+  Users,
   FileText,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const nav = (): { href: string; label: string; icon: LucideIcon }[] => [
   { href: "/overview", label: shellText.nav.overview, icon: LayoutGrid },
   { href: "/packages", label: shellText.nav.packages, icon: Package },
   { href: "/tasks", label: shellText.nav.tasks, icon: ListChecks },
+  { href: "/customers", label: shellText.nav.customers, icon: Users },
   { href: "/rules", label: shellText.nav.rules, icon: Scale },
   { href: "/audit", label: shellText.nav.audit, icon: History },
 ];

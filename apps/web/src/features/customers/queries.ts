@@ -9,6 +9,8 @@ import { api } from "@/lib/api";
 export const customerKeys = {
   all: ["customers"] as const,
   history: (id: string) => [...customerKeys.all, "history", id] as const,
+  registry: (q: string, archived: boolean) =>
+    [...customerKeys.all, "registry", q, archived] as const,
 };
 
 export const useCustomers = () =>
@@ -17,6 +19,21 @@ export const useCustomers = () =>
     queryFn: ({ signal }) => unwrap(api.GET("/v1/customers", { signal })),
     select: (data) => data.items,
     staleTime: 5 * 60_000, // changes rarely (rule sets, W-15)
+  });
+
+/** Registry list: server-side search (`q`) and the archived toggle; kept apart from the rules list. */
+export const useCustomerRegistry = (q: string, includeArchived: boolean) =>
+  useQuery({
+    queryKey: customerKeys.registry(q, includeArchived),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/customers", {
+          params: { query: { q: q || undefined, include_archived: includeArchived || undefined } },
+          signal,
+        }),
+      ),
+    select: (data) => data.items,
+    placeholderData: (previous) => previous,
   });
 
 /** Every rule set version of a customer, newest first (immutable history). */
