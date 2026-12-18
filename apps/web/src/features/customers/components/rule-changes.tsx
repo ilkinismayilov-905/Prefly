@@ -2,8 +2,14 @@ import { customersText as t } from "@payproof/api-client/i18n";
 import { ArrowRight } from "lucide-react";
 import type { RuleChange } from "../rules";
 
-const value = (v: boolean | string) =>
-  typeof v === "boolean" ? (v ? t.required : t.notRequired) : v.replace(".", ",");
+const value = (v: boolean | string | null) =>
+  v === null
+    ? t.priceExact
+    : typeof v === "boolean"
+      ? v
+        ? t.required
+        : t.notRequired
+      : v.replace(".", ",");
 
 /** "Field: before → after", one line per change (form preview and history). */
 export function RuleChanges({ changes }: { changes: RuleChange[] }) {

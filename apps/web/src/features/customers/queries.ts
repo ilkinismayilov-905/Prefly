@@ -2,7 +2,7 @@ import { unwrap, type ApiError, type Schemas } from "@payproof/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 // files, not indexes: those features import this one
 import { dashboardKeys } from "@/features/dashboard/queries";
-import { packageKeys, usePackageList } from "@/features/packages/queries";
+import { packageKeys } from "@/features/packages/queries";
 import { taskKeys } from "@/features/tasks/queries";
 import { api } from "@/lib/api";
 
@@ -56,6 +56,8 @@ export type NewRequirementSet = {
   require_delivery: boolean;
   require_signature: boolean;
   tolerance: string;
+  /** R-005; omitted = exact price match. */
+  price_tolerance?: string;
   effective_from: string;
   reason: string;
   expected_version: number;
@@ -84,25 +86,28 @@ export function useCreateRequirementSet(customerId: string) {
   });
 }
 
-// A new rule set re-checks every package of the customer that is not processing and not exported
-// (ADR-0009); approved ones lose their approval. Counted from the list, never estimated.
-const RECHECKED = ["NEEDS_REVIEW", "NEEDS_FIX", "READY_FOR_APPROVAL", "APPROVED_READY"] as const;
+export type RulePreviewBody = Omit<NewRequirementSet, "reason" | "expected_version">;
 
-/** How many packages a new version of this customer's rules would touch; null while unknown. */
-export function useRuleImpact(customerId: string) {
-  const recheck = usePackageList({ customer_id: customerId, status: [...RECHECKED], limit: 1 });
-  const approvals = usePackageList({
-    customer_id: customerId,
-    status: ["APPROVED_READY"],
-    limit: 1,
+/**
+ * What approving this rule set would do, counted by the server with the same code that applies
+ * it (nothing is saved). Fetched only while the form differs from the current version.
+ */
+export const useRulePreview = (customerId: string, body: RulePreviewBody, enabled: boolean) =>
+  useQuery({
+    queryKey: [...customerKeys.all, "preview", customerId, body] as const,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.POST("/v1/customers/{customer_id}/requirements/preview", {
+          params: { path: { customer_id: customerId } },
+          body,
+          signal,
+        }),
+      ),
+    enabled,
+    placeholderData: (previous) => previous,
+    staleTime: 0,
+    retry: false,
   });
-  const ready = (q: typeof recheck) => (q.isPlaceholderData ? undefined : q.data?.total_count);
-  return {
-    recheck: ready(recheck),
-    approvals: ready(approvals),
-    isError: recheck.isError || approvals.isError,
-  };
-}
 
 /** One customer for the profile page: the list has no per-id endpoint, so it is read from the full list. */
 export const useCustomerProfile = (id: string) =>

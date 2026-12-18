@@ -3,7 +3,16 @@ import type { Schemas } from "@payproof/api-client";
 export type Rules = Pick<
   Schemas["RequirementSet"],
   "require_po" | "require_delivery" | "require_signature" | "tolerance"
->;
+> & {
+  /** R-005 relative unit-price tolerance; absent/null = the price must match exactly. */
+  price_tolerance?: string | null;
+};
+
+/** The price tolerance field: empty = exact match (null), otherwise the same 0.00–1.00 decimal. */
+export function parsePriceTolerance(input: string): string | null | undefined {
+  if (!input.trim()) return null;
+  return parseTolerance(input) ?? undefined; // undefined: not a valid value
+}
 
 /**
  * R-009 rounding tolerance as typed ("0,05", "0.5", "1") → the API's decimal string ("0.05"),
@@ -22,23 +31,27 @@ export const sameRules = (a: Rules, b: Rules) =>
   a.require_po === b.require_po &&
   a.require_delivery === b.require_delivery &&
   a.require_signature === b.require_signature &&
-  a.tolerance === b.tolerance;
+  a.tolerance === b.tolerance &&
+  (a.price_tolerance ?? null) === (b.price_tolerance ?? null);
 
 export const RULE_KEYS = [
   "require_po",
   "require_delivery",
   "require_signature",
   "tolerance",
+  "price_tolerance",
 ] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
 export type RuleChange =
   | { key: Exclude<RuleKey, "tolerance">; from: boolean; to: boolean }
-  | { key: "tolerance"; from: string; to: string };
+  | { key: "tolerance"; from: string; to: string }
+  | { key: "price_tolerance"; from: string | null; to: string | null };
 
 /** What a new version would change, field by field (also used between history versions). */
 export function diffRules(from: Rules, to: Rules): RuleChange[] {
-  return RULE_KEYS.filter((k) => from[k] !== to[k]).map(
-    (key) => ({ key, from: from[key], to: to[key] }) as RuleChange,
+  const value = (r: Rules, k: RuleKey) => (k === "price_tolerance" ? (r[k] ?? null) : r[k]);
+  return RULE_KEYS.filter((k) => value(from, k) !== value(to, k)).map(
+    (key) => ({ key, from: value(from, key), to: value(to, key) }) as RuleChange,
   );
 }
 
