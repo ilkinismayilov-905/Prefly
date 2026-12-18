@@ -87,6 +87,37 @@ describe("customer write handlers", () => {
     expect(mock.db.customer(slug).requirement_sets.length).toBe(sets);
   });
 
+  it("preview reports price_tolerance change; invalid value is rejected", async () => {
+    const api = await as("u2");
+    const path = { params: { path: { customer_id: id.customer("c1") } } };
+    const cur = mock.db.customer("c1").requirement_sets.at(-1)!;
+    const base = {
+      require_po: cur.require_po,
+      require_delivery: cur.require_delivery,
+      require_signature: cur.require_signature,
+      tolerance: cur.tolerance,
+      effective_from: cur.effective_from,
+    };
+    const same = await unwrap(
+      api.POST("/v1/customers/{customer_id}/requirements/preview", { ...path, body: base }),
+    );
+    expect(same.changes).toEqual([]);
+    const r = await unwrap(
+      api.POST("/v1/customers/{customer_id}/requirements/preview", {
+        ...path,
+        body: { ...base, price_tolerance: "0.05" },
+      }),
+    );
+    assertSchema("RequirementPreview", r);
+    expect(r.changes).toEqual([{ field: "price_tolerance", before: null, after: "0.05" }]);
+    await expect(
+      api.POST("/v1/customers/{customer_id}/requirements/preview", {
+        ...path,
+        body: { ...base, price_tolerance: "1.50" },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
   it("readonly gets 403 on writes", async () => {
     const api = await as("u5");
     await expect(api.POST("/v1/customers", { body: NEW })).rejects.toMatchObject({

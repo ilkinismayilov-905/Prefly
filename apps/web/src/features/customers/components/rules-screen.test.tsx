@@ -42,7 +42,7 @@ test("approver: the coverage follows the form, a diff and the impact precede the
   as("u2", "c2");
   const c = await card("C Restoran Qrupu");
   const save = within(c).getByRole("button", { name: "Yeni versiya kimi təsdiqlə" });
-  const tol = within(c).getByLabelText(/toleransı/);
+  const tol = within(c).getByLabelText(/Yuvarlaqlaşdırma toleransı/);
   await userEvent.clear(tol);
   await userEvent.type(tol, "1,50");
   await userEvent.click(save);
@@ -60,9 +60,15 @@ test("approver: the coverage follows the form, a diff and the impact precede the
   expect(r008()).not.toHaveTextContent("Tətbiq olunmur");
   expect(c).toHaveTextContent("İmza tələbi:Tələb olunmurTələb olunur");
   expect(
-    await within(c).findByText(/yenidən yoxlanacaq|yenidən yoxlanacaq paketi yoxdur/),
+    (await within(c).findAllByText(/yenidən yoxlanacaq|yenidən yoxlanacaq paketi yoxdur/))[0],
   ).toBeInTheDocument();
 
+  // the server preview decides whether the impact must be acknowledged before the save
+  const ack = await within(c).findByRole("checkbox", { name: /Anladım/ });
+  await userEvent.click(save);
+  expect(within(c).getByText("Saxlamazdan əvvəl təsiri təsdiqləyin.")).toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await userEvent.click(ack);
   await userEvent.click(save);
   const dialog = await screen.findByRole("alertdialog", {
     name: "C Restoran Qrupu: qayda dəsti v2 təsdiqlənsin?",
@@ -92,4 +98,18 @@ test.each([
   expect(within(b).queryByLabelText(/əsaslandırılması/)).toBeNull();
   expect(within(b).getAllByText("Tələb olunur").length).toBeGreaterThan(1);
   expect(within(b).getByRole("row", { name: /R-008/ })).toHaveTextContent("Yoxlanır");
+});
+
+test("approver: a price tolerance is optional, validated and part of the diff", async () => {
+  as("u2", "c2");
+  const c = await card("C Restoran Qrupu");
+  const price = within(c).getByLabelText("Vahid qiymət toleransı (R-005)");
+  expect(price).toHaveValue("");
+  await userEvent.type(price, "7");
+  await userEvent.type(within(c).getByLabelText(/əsaslandırılması/), "Müştərinin məktubu, 07.11");
+  await userEvent.click(within(c).getByRole("button", { name: "Yeni versiya kimi təsdiqlə" }));
+  expect(within(c).getByText("Boş buraxın və ya 0,00 – 1,00 yazın.")).toBeInTheDocument();
+  await userEvent.clear(price);
+  await userEvent.type(price, "0,05");
+  expect(c).toHaveTextContent("Qiymət toleransı:Dəqiq uyğunluq0,05");
 });

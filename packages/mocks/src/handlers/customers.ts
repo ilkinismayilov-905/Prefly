@@ -168,8 +168,12 @@ export const customerHandlers = (ctx: Ctx) => [
       const cur = c.requirement_sets.at(-1)!;
       const tol = required(b.tolerance, "tolerance");
       if (!/^(0\.\d{2}|1\.00)$/.test(tol)) throw invalid("tolerance", "0.00–1.00");
-      const next: Record<string, unknown> = { ...b, tolerance: tol };
-      const keys = "require_po require_delivery require_signature tolerance effective_from";
+      const pt = b.price_tolerance ?? null;
+      if (pt !== null && !/^(0\.\d{2}|1\.00)$/.test(String(pt)))
+        throw invalid("price_tolerance", "0.00–1.00");
+      const next: Record<string, unknown> = { ...b, tolerance: tol, price_tolerance: pt };
+      const keys =
+        "require_po require_delivery require_signature tolerance price_tolerance effective_from";
       const changes = (keys.split(" ") as (keyof typeof cur)[])
         .filter((f) => str(next[f]) !== str(cur[f]))
         .map((f) => ({ field: f, before: str(cur[f]), after: str(next[f]) }));
