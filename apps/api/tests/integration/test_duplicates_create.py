@@ -22,9 +22,13 @@ from payproof.worker.create import create_handler
 from payproof.worker.extract import no_extraction
 from payproof.worker.queue import PostgresQueue
 from payproof.worker.runner import run_once
+from tests.integration import test_duplicates_service as svc
 from tests.integration.factories import Tenant
-from tests.integration.test_duplicates_service import _pkg, demo_numbers
 from tests.integration.test_upload_service import PDF, FakeStorage
+
+t = svc.t  # fixtures shared with the service tests
+foreign = svc.foreign
+_pkg, demo_numbers = svc._pkg, svc.demo_numbers
 
 
 async def _create(db: AsyncSession, t: Tenant, name: str, data: bytes, storage: FakeStorage) -> str:
