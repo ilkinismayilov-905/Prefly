@@ -74,7 +74,15 @@ export function fields(db: MockDb, p: Pkg): Schemas["ExtractedField"][] {
       hl: string,
     ) => {
       const e = ev(db, p, o, "invoice", hl);
+      const c = p.corrections?.[path];
       return {
+        source_type: (c ? "manual" : "pdf_text") as Schemas["ExtractedField"]["source_type"],
+        adapter_version: c ? null : "mock@1",
+        confidence: null,
+        review_reason: !c && review ? ("UNREADABLE" as const) : null,
+        previous_value: c ? c.from : null,
+        corrected_by: c ? userRef(db, c.by) : null,
+        correction_reason: c ? c.reason : null,
         id: id.field(p.id, "invoice", i + 1),
         document_version_id: dv,
         field_path: path,
