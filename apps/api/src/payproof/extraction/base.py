@@ -121,6 +121,9 @@ def _lines(lines: tuple[LineData, ...], what: str) -> None:
 
 
 def validate(r: ExtractionResult, pages: int) -> None:
+    from payproof.extraction.shape import check_types  # here: shape imports base
+
+    check_types(r, _known)  # B-36: types first, then ranges and sources
     for e in r.evidence:
         if not 1 <= e.page <= pages:
             raise InvalidExtraction(f"evidence on page {e.page} of a {pages}-page file")

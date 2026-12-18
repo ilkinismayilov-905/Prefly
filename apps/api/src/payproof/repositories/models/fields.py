@@ -1,7 +1,8 @@
 import uuid
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Integer, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Integer, Numeric, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,6 +12,9 @@ from payproof.repositories.orm import Base, TenantEntity, member_fk, one_of, sam
 # B-15/B-18 code branches on it
 REVIEW_STATUSES = ("EXTRACTED", "REVIEW_REQUIRED", "CORRECTED")
 MIN_REASON_LENGTH = 5  # B-18: a correction needs a reason of at least 5 characters
+# mirror `ExtractedField.source_type` / `review_reason` in openapi.yaml (extraction/quality.py)
+SOURCE_TYPES = ("pdf_text", "ocr", "llm", "mock", "manual")
+REVIEW_REASONS = ("UNREADABLE", "MISSING_EVIDENCE", "CONTRADICTORY", "PROVIDER_ERROR")
 
 
 class ExtractedField(TenantEntity, Base):
@@ -31,6 +35,20 @@ class ExtractedField(TenantEntity, Base):
             f" OR coalesce(length(correction_reason), 0) >= {MIN_REASON_LENGTH}",
             name="correction_reason_set",
         ),
+        # B-36 (extraction-quality.md): provenance of the value and why a person must look
+        one_of("source_type", SOURCE_TYPES, "source_type_known"),
+        CheckConstraint(
+            "(review_status = 'CORRECTED') = (source_type = 'manual')", name="manual_iff_corrected"
+        ),
+        CheckConstraint(
+            "source_type <> 'manual' OR adapter_version IS NULL", name="manual_has_no_adapter"
+        ),
+        CheckConstraint("confidence BETWEEN 0 AND 1", name="confidence_range"),
+        one_of("review_reason", REVIEW_REASONS, "review_reason_known"),
+        CheckConstraint(
+            "review_reason IS NULL OR review_status = 'REVIEW_REQUIRED'",
+            name="review_reason_needs_review",
+        ),
     )
 
     document_version_id: Mapped[uuid.UUID] = mapped_column()
@@ -40,6 +58,12 @@ class ExtractedField(TenantEntity, Base):
     review_status: Mapped[str] = mapped_column(Text, server_default="EXTRACTED")
     corrected_by: Mapped[uuid.UUID | None] = mapped_column()
     correction_reason: Mapped[str | None] = mapped_column(Text)
+    source_type: Mapped[str] = mapped_column(Text)  # no default: provenance is always explicit
+    adapter_version: Mapped[str | None] = mapped_column(Text)
+    # calibrated reliability; NULL = not evaluated. Never the model's own probability (B-36)
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    review_reason: Mapped[str | None] = mapped_column(Text)
+    previous_value: Mapped[str | None] = mapped_column(Text)  # before the last correction
 
 
 class EvidenceRef(TenantEntity, Base):

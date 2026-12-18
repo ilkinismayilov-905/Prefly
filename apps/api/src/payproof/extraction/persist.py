@@ -4,8 +4,8 @@ editable fields, and the evidence (page + quote) behind each critical value."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.domain.enums import DocumentStatus
-from payproof.domain.rules.paths import INVOICE_PO, line
-from payproof.extraction.base import DeliveryData, ExtractionResult, InvoiceData
+from payproof.extraction.base import DeliveryData, ExtractionResult
+from payproof.extraction.quality import assess, provenance
 from payproof.repositories.models import (
     DeliveryNote,
     DeliveryNoteLine,
@@ -18,13 +18,12 @@ from payproof.repositories.models import (
 )
 
 
-def _text(value: object) -> str | None:
-    return None if value is None else str(value)
-
-
 async def _invoice(
-    s: AsyncSession, v: DocumentVersion, pkg: InvoicePackage, inv: InvoiceData
-) -> None:
+    s: AsyncSession, v: DocumentVersion, pkg: InvoicePackage, r: ExtractionResult
+) -> bool:
+    """Returns whether any field needs a person (B-36 review reason)."""
+    inv, rows = assess(r)  # flagged values are already blanked for the rules
+    source_type, adapter_version = provenance(r, scanned=v.source_kind == "scan")
     head = ExtractedInvoice(
         company_id=v.company_id,
         document_version_id=v.id,
@@ -46,25 +45,24 @@ async def _invoice(
         )
         for li in inv.lines
     )
-    unread = INVOICE_PO in inv.unreadable
-    values = [(INVOICE_PO, inv.po_raw if unread else inv.po_ref, inv.po_ref)]
-    for li in inv.lines:
-        values.append((line("invoice", li.product_code, "qty"), _text(li.qty), _text(li.qty)))
-        price = _text(li.unit_price)
-        values.append((line("invoice", li.product_code, "unit_price"), price, price))
     s.add_all(
         ExtractedField(
             company_id=v.company_id,
             document_version_id=v.id,
-            field_path=path,
-            raw_value=raw,
-            normalized_value=value,
-            review_status="REVIEW_REQUIRED" if path in inv.unreadable else "EXTRACTED",
+            field_path=f.path,
+            raw_value=f.raw,
+            normalized_value=f.value,
+            review_status="REVIEW_REQUIRED" if f.reason else "EXTRACTED",
+            review_reason=f.reason,
+            source_type=source_type,
+            adapter_version=adapter_version,
+            confidence=None,  # no calibration exists: never a made-up or model-reported number
         )
-        for path, raw, value in values
+        for f in rows
     )
     if inv.currency:
         pkg.currency = inv.currency  # the invoice is the source of the package currency
+    return any(f.reason for f in rows)
 
 
 async def _delivery(s: AsyncSession, v: DocumentVersion, d: DeliveryData) -> None:
@@ -93,9 +91,11 @@ async def _delivery(s: AsyncSession, v: DocumentVersion, d: DeliveryData) -> Non
 async def store(
     s: AsyncSession, v: DocumentVersion, pkg: InvoicePackage, r: ExtractionResult
 ) -> DocumentStatus:
-    """Call after `validate()`. REVIEW_REQUIRED when a critical field could not be read."""
+    """Call after `validate()`. REVIEW_REQUIRED when a critical field has a review reason
+    (unread, uncited, contradictory) or the provider was unavailable."""
+    review = r.needs_review
     if r.invoice:
-        await _invoice(s, v, pkg, r.invoice)
+        review = await _invoice(s, v, pkg, r) or review
     if r.delivery:
         await _delivery(s, v, r.delivery)
     s.add_all(
@@ -110,4 +110,4 @@ async def store(
         for e in r.evidence
     )
     await s.flush()
-    return DocumentStatus.REVIEW_REQUIRED if r.needs_review else DocumentStatus.EXTRACTED
+    return DocumentStatus.REVIEW_REQUIRED if review else DocumentStatus.EXTRACTED
