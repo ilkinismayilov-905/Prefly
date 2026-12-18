@@ -2,10 +2,15 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from payproof.repositories.base import bind_tenant
+from payproof.repositories.models import AuditEvent, InvoicePackage
 from payproof.seed.fixtures import uid
+from payproof.seed.identity import COMPANY_ID
 from tests.api.test_contract import assert_matches
+from tests.integration.factories import make_tenant
 
 Auth = Callable[[str], dict[str, str]]
 C2 = f"/v1/customers/{uid('c2')}/requirements"
@@ -54,3 +59,100 @@ async def test_rule_set_validation(
     assert (
         await client.post(C2, headers=auth("u2"), json=_body(expected_version=3))
     ).status_code == 409
+
+
+# --- customer profile (B-34a) ---
+
+C1 = f"/v1/customers/{uid('c1')}"
+C1_VOEN = "1402375611"  # fixtures/customers.json c1
+
+
+def _new(**over: Any) -> dict[str, Any]:
+    return {"name": "D Otel", "voen": "1500000001", "external_id": "DOT-1", **over}
+
+
+async def _audit(db: AsyncSession, action: str) -> int:
+    bind_tenant(db, COMPANY_ID)  # the test session reads as the demo company
+    return await db.scalar(select(func.count()).where(AuditEvent.action == action)) or 0
+
+
+async def test_create_customer_profile(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    body = _new(
+        contact_name="Aysel Məmmədova", contact_phone="+994 50 000 00 00",
+        finance_email="maliyye@d-otel.test", payment_term_days=30,
+    )  # fmt: skip
+    r = await client.post("/v1/customers", headers=auth("u1"), json=body)
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert {k: out[k] for k in body} == body
+    assert out["archived_at"] is None and out["current_requirements"] is None
+    assert await _audit(seeded, "customer.created") == 1
+    listed = (await client.get("/v1/customers?q=d otel", headers=auth("u5"))).json()["items"]
+    assert [c["id"] for c in listed] == [out["id"]]
+
+
+async def test_create_validation(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    for bad in (
+        _new(voen="123"),
+        _new(name=""),
+        _new(payment_term_days=366),
+        _new(finance_email="yox"),
+        _new(extra="x"),  # extra=forbid
+        {"voen": "1500000001"},  # name required
+    ):
+        r = await client.post("/v1/customers", headers=auth("u1"), json=bad)
+        assert r.status_code == 400, (bad, r.text)
+    # external_id is unique per company: a clash is a field error (422), not a VÖEN warning
+    clash = await client.post("/v1/customers", headers=auth("u1"), json=_new(external_id="BMS-001"))
+    assert clash.status_code == 422, clash.text
+    assert clash.json()["error"]["details"]["fields"] == {"external_id": "artıq istifadə olunur"}
+
+
+async def test_duplicate_voen_needs_confirmation(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    r = await client.post("/v1/customers", headers=auth("u1"), json=_new(voen=C1_VOEN))
+    assert r.status_code == 409
+    err = r.json()["error"]
+    assert err["code"] == "DUPLICATE_VOEN"
+    assert err["details"]["existing"] == [{"id": str(uid("c1")), "name": "B Mağazalar Şəbəkəsi"}]
+    assert await _audit(seeded, "customer.created") == 0
+    ok = await client.post(
+        "/v1/customers", headers=auth("u1"), json=_new(voen=C1_VOEN, confirm_duplicate_voen=True)
+    )
+    assert ok.status_code == 201, ok.text
+    # archived customers still count as duplicates
+    assert (await client.post(f"{C1}/archive", headers=auth("u1"))).status_code == 200
+    again = await client.post(
+        "/v1/customers", headers=auth("u1"), json=_new(voen=C1_VOEN, external_id="DOT-2")
+    )
+    assert again.status_code == 409
+    assert len(again.json()["error"]["details"]["existing"]) == 2
+
+
+async def test_update_records_changed_fields(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    r = await client.patch(
+        C1, headers=auth("u2"), json={"payment_term_days": 45, "name": "B Mağazalar Şəbəkəsi"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["payment_term_days"] == 45
+    assert r.json()["external_id"] == "BMS-001"  # not sent, not changed
+    bind_tenant(seeded, COMPANY_ID)
+    event = await seeded.scalar(select(AuditEvent).where(AuditEvent.action == "customer.updated"))
+    assert event is not None and event.object_id == uid("c1") and event.package_id is None
+    assert event.detail["changes"] == [
+        {"field": "payment_term_days", "before": None, "after": "45"}
+    ]
+    assert (await client.patch(C1, headers=auth("u2"), json={"name": None})).status_code == 400
+    dup = await client.patch(C1, headers=auth("u1"), json={"voen": "1305884421"})  # c2's VÖEN
+    assert dup.status_code == 409 and dup.json()["error"]["code"] == "DUPLICATE_VOEN"
+    ok = await client.patch(
+        C1, headers=auth("u1"), json={"voen": "1305884421", "confirm_duplicate_voen": True}
+    )
+    assert ok.status_code == 200 and ok.json()["voen"] == "1305884421"
