@@ -57,15 +57,17 @@ export const reviewHandlers = (ctx: Ctx) => [
       const b = await body(request);
       expectVersion(field.pkg, b.expected_version);
       const reason = required(b.reason, "reason");
-      if (reason.trim().length < 3)
-        // shortcut: the mock asks for 3 characters, the API for 5 — en is the API's text
+      if (reason.trim().length < 5)
         throw new MockError(
           "VALIDATION_ERROR",
-          { az: "Səbəb məcburidir.", en: "The reason must be at least 5 characters." },
+          {
+            az: "Səbəb ən azı 5 simvol olmalıdır.",
+            en: "The reason must be at least 5 characters.",
+          },
           422,
           {
             fields: {
-              reason: { az: "Ən azı 3 simvol.", en: "The reason must be at least 5 characters." },
+              reason: { az: "Ən azı 5 simvol.", en: "The reason must be at least 5 characters." },
             },
           },
         );

@@ -1,10 +1,12 @@
 import type { Schemas } from "@payproof/api-client";
 import { formatMoney, formatQuantity } from "@payproof/api-client/format";
-import { detailText as t } from "@payproof/api-client/i18n";
+import { detailText as t, fieldReviewText as f } from "@payproof/api-client/i18n";
 import { CircleHelp, CircleX, Eye, Info, Pencil } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 import { Panel } from "@/components/ui/layout";
 import { cn } from "@/lib/utils";
+import { useReviewFilter } from "../review-filter";
+import { FieldMarker } from "./field-meta";
 
 type Pkg = Schemas["PackageDetail"];
 type Row = Schemas["ComparisonRow"];
@@ -41,15 +43,36 @@ interface Props {
 /** Invoice · order · delivery side by side (prototype `comparePanel`). */
 export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
   const caption = t.comparisonCaption;
+  const uid = useId();
+  const [onlyReview, setOnlyReview] = useReviewFilter();
   // only extracted fields are correctable (order values come from the order system)
-  const extracted = new Set(pkg.fields.map((f) => f.id));
+  const extracted = new Map(pkg.fields.map((f) => [f.id, f]));
+  const needReview = new Set(
+    pkg.fields.filter((f) => f.review_status === "REVIEW_REQUIRED").map((f) => f.id),
+  );
+  const rows = onlyReview
+    ? pkg.comparison.rows.filter((r) => r.invoice.field_id && needReview.has(r.invoice.field_id))
+    : pkg.comparison.rows;
   const iconBtn =
     "text-text-3 hover:text-text hover:bg-surface-2 focus-visible:ring-ring inline-grid size-7 place-items-center rounded-sm outline-none focus-visible:ring-2 pointer-coarse:size-11";
   return (
     <Panel
       title={t.comparison}
       flush
-      actions={<span className="text-text-3 text-xs">{t.aiSourced}</span>}
+      actions={
+        <span className="flex items-center gap-3">
+          <label className="text-text-2 flex items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={onlyReview}
+              onChange={(e) => setOnlyReview(e.target.checked)}
+              className="focus-visible:ring-ring size-4 outline-none focus-visible:ring-2"
+            />
+            {f.filter}
+          </label>
+          <span className="text-text-3 text-xs">{t.aiSourced}</span>
+        </span>
+      }
     >
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -69,9 +92,9 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
             </tr>
           </thead>
           <tbody>
-            {pkg.comparison.rows.map((row, i) => (
+            {rows.map((row, i) => (
               <Fragment key={row.key}>
-                {row.group && row.group !== pkg.comparison.rows[i - 1]?.group && (
+                {row.group && row.group !== rows[i - 1]?.group && (
                   <tr>
                     <th
                       scope="rowgroup"
@@ -95,29 +118,66 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
                       cell.state === "mismatch" || cell.state === "unknown"
                         ? STATE[cell.state]
                         : null;
+                    const field = cell.field_id ? extracted.get(cell.field_id) : undefined;
+                    const open = cell.evidence ? () => onEvidence(cell.evidence!, name) : undefined;
+                    const hint = `${uid}-${row.key}-${key}`;
                     return (
-                      <td key={key} className={cn("px-3 py-1.5 tabular-nums", state?.cls)}>
-                        <span className="inline-flex items-center gap-1.5">
+                      <td
+                        key={key}
+                        tabIndex={open ? 0 : undefined}
+                        aria-describedby={open ? hint : undefined}
+                        onClick={open}
+                        onKeyDown={(e) => {
+                          // only the cell itself: the buttons inside handle their own keys
+                          if (
+                            open &&
+                            e.target === e.currentTarget &&
+                            [" ", "Enter"].includes(e.key)
+                          ) {
+                            e.preventDefault();
+                            open();
+                          }
+                        }}
+                        className={cn(
+                          "px-3 py-1.5 tabular-nums",
+                          open &&
+                            "focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                          state?.cls,
+                        )}
+                      >
+                        {open && (
+                          <span id={hint} hidden>
+                            {f.openSource(name, label)}
+                          </span>
+                        )}
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
                           {state && <state.Icon aria-hidden className="size-4 shrink-0" />}
                           {display(row, cell)}
                           {state && <span className="sr-only">{` — ${t[state.sr]}`}</span>}
+                          {field && <FieldMarker field={field} />}
                           {cell.evidence && (
                             <button
                               type="button"
                               aria-label={t.viewSourceOf(name, label)}
                               title={t.viewSource}
-                              onClick={() => onEvidence(cell.evidence!, name)}
+                              onClick={(e) => {
+                                e.stopPropagation(); // the cell's own click would open it twice
+                                open!();
+                              }}
                               className={iconBtn}
                             >
                               <Eye aria-hidden className="size-4" />
                             </button>
                           )}
-                          {onCorrect && cell.field_id && extracted.has(cell.field_id) && (
+                          {onCorrect && field && (
                             <button
                               type="button"
                               aria-label={t.correctOf(name, label)}
                               title={t.correct}
-                              onClick={() => onCorrect(cell.field_id!)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onCorrect(cell.field_id!);
+                              }}
                               className={iconBtn}
                             >
                               <Pencil aria-hidden className="size-4" />
@@ -133,6 +193,12 @@ export function ComparisonPanel({ pkg, onEvidence, onCorrect }: Props) {
           </tbody>
         </table>
       </div>
+      {onlyReview && rows.length === 0 && (
+        <p role="status" className="text-text-2 flex items-center gap-2 px-4 py-3 text-sm">
+          <Info aria-hidden className="size-4 shrink-0" />
+          {f.empty}
+        </p>
+      )}
       <p className="bg-surface-2 text-text-2 m-4 flex gap-2 rounded-md p-3 text-sm">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>

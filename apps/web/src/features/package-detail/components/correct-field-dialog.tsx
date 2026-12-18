@@ -17,6 +17,7 @@ import { useRestoreFocus } from "@/components/ui/restore-focus";
 import { packageKeys } from "@/features/packages";
 import { StaleBanner, usePackageChangedSince } from "@/lib/stale";
 import { useCorrectField } from "../mutations";
+import { FieldDetails } from "./field-meta";
 import { PaperPage } from "./paper-page";
 import { SourceFile } from "./source-file";
 
@@ -51,7 +52,7 @@ export function CorrectFieldDialog({ pkg, field, open, onOpenChange, onUploadIns
   const changed = usePackageChangedSince(pkg.id, pkg.version);
   const ids = { value: useId(), reason: useId() };
   const valueError = invalidValue(field.field_path, value);
-  const reasonError = reason.trim().length < 3 ? t.reasonShort : null;
+  const reasonError = reason.trim().length < 5 ? t.reasonShort : null;
   const evidence = field.evidence;
   const version = pkg.documents
     .flatMap((d) => [d.current, ...d.history])
@@ -109,6 +110,7 @@ export function CorrectFieldDialog({ pkg, field, open, onOpenChange, onUploadIns
                 />
               )}
               <p className="text-sm">{t.readValue(field.raw_value ?? detailText.notRead)}</p>
+              <FieldDetails field={field} />
               {evidence &&
                 version &&
                 docType &&

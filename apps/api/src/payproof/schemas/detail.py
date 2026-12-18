@@ -95,6 +95,17 @@ class ExtractedField(BaseModel):
     value: str | None
     review_status: Literal["EXTRACTED", "REVIEW_REQUIRED", "CORRECTED"]
     evidence: Evidence | None
+    source_type: Literal["pdf_text", "ocr", "llm", "mock", "manual"]
+    adapter_version: str | None
+    # B-36: no calibration exists, so nothing is ever served here ("Qiymətləndirilməyib");
+    # typed None so a model's own probability cannot leak out (extraction-quality.md)
+    confidence: None
+    review_reason: (
+        Literal["UNREADABLE", "MISSING_EVIDENCE", "CONTRADICTORY", "PROVIDER_ERROR"] | None
+    )
+    previous_value: str | None
+    corrected_by: UserRef | None
+    correction_reason: str | None
 
 
 class ComparisonCell(BaseModel):

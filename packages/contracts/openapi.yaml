@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.4.0
+  version: 0.7.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -455,6 +455,13 @@ paths:
                     raw_value: null
                     value: null
                     review_status: EXTRACTED
+                    source_type: pdf_text
+                    adapter_version: pdf_text@1
+                    confidence: null
+                    review_reason: null
+                    previous_value: null
+                    corrected_by: null
+                    correction_reason: null
                     evidence:
                       &ev_po {
                         document_version_id: 0193a000-0000-7000-8005-000010420001,
@@ -814,7 +821,7 @@ paths:
                     type: string,
                     description: New normalised value (decimal string for money/quantity),
                   }
-                reason: { type: string, minLength: 3, maxLength: 500 }
+                reason: { type: string, minLength: 5, maxLength: 500 }
                 expected_version: { type: integer, minimum: 1, description: Package version }
             example:
               { value: PO-397, reason: Skanda PO mənbəyə baxaraq təsdiqləndi, expected_version: 1 }
@@ -2642,7 +2649,23 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, document_version_id, field_path, label, raw_value, value, review_status, evidence]
+        [
+          id,
+          document_version_id,
+          field_path,
+          label,
+          raw_value,
+          value,
+          review_status,
+          evidence,
+          source_type,
+          adapter_version,
+          confidence,
+          review_reason,
+          previous_value,
+          corrected_by,
+          correction_reason,
+        ]
       properties:
         id: { $ref: "#/components/schemas/Uuid" }
         document_version_id: { $ref: "#/components/schemas/Uuid" }
@@ -2655,6 +2678,31 @@ components:
         value: { type: ["string", "null"], description: Normalised value used by the rule engine }
         review_status: { type: string, enum: [EXTRACTED, REVIEW_REQUIRED, CORRECTED] }
         evidence: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Evidence" }] }
+        source_type:
+          type: string
+          enum: [pdf_text, ocr, llm, mock, manual]
+          description: How the value was obtained; `manual` after a person corrected it.
+        adapter_version:
+          type: ["string", "null"]
+          description: Extraction adapter and prompt/model version that produced the value; null for a manual value.
+        confidence:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+          description: |
+            Calibrated reliability, or null = not evaluated ("Qiymətləndirilməyib"). Never the model's own
+            probability and never derived without evidence. It cannot lift a deterministic rule result.
+        review_reason:
+          description: Why review is required; null unless `review_status` is REVIEW_REQUIRED.
+          oneOf:
+            - type: "null"
+            - { type: string, enum: [UNREADABLE, MISSING_EVIDENCE, CONTRADICTORY, PROVIDER_ERROR] }
+        previous_value:
+          type: ["string", "null"]
+          description: The value before the last manual correction; null if never corrected.
+        corrected_by:
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UserRef" }]
+        correction_reason: { type: ["string", "null"] }
     MatchCandidate:
       type: object
       additionalProperties: false

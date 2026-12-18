@@ -1405,6 +1405,24 @@ export interface components {
             /** @enum {string} */
             review_status: "EXTRACTED" | "REVIEW_REQUIRED" | "CORRECTED";
             evidence: null | components["schemas"]["Evidence"];
+            /**
+             * @description How the value was obtained; `manual` after a person corrected it.
+             * @enum {string}
+             */
+            source_type: "pdf_text" | "ocr" | "llm" | "mock" | "manual";
+            /** @description Extraction adapter and prompt/model version that produced the value; null for a manual value. */
+            adapter_version: string | null;
+            /**
+             * @description Calibrated reliability, or null = not evaluated ("Qiymətləndirilməyib"). Never the model's own
+             *     probability and never derived without evidence. It cannot lift a deterministic rule result.
+             */
+            confidence: number | null;
+            /** @description Why review is required; null unless `review_status` is REVIEW_REQUIRED. */
+            review_reason: null | ("UNREADABLE" | "MISSING_EVIDENCE" | "CONTRADICTORY" | "PROVIDER_ERROR");
+            /** @description The value before the last manual correction; null if never corrected. */
+            previous_value: string | null;
+            corrected_by: null | components["schemas"]["UserRef"];
+            correction_reason: string | null;
         };
         /** @description AI link suggestion — never evidence by itself; a human confirms it. */
         MatchCandidate: {
@@ -2530,6 +2548,13 @@ export interface operations {
                      *           "raw_value": null,
                      *           "value": null,
                      *           "review_status": "EXTRACTED",
+                     *           "source_type": "pdf_text",
+                     *           "adapter_version": "pdf_text@1",
+                     *           "confidence": null,
+                     *           "review_reason": null,
+                     *           "previous_value": null,
+                     *           "corrected_by": null,
+                     *           "correction_reason": null,
                      *           "evidence": {
                      *             "document_version_id": "0193a000-0000-7000-8005-000010420001",
                      *             "page": 1,

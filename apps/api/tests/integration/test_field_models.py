@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +14,8 @@ def _field(v: DocumentVersion, **over: object) -> ExtractedField:
         "field_path": PATH,
         "raw_value": "9,00",
         "normalized_value": "9.00",
+        "source_type": "pdf_text",
+        "adapter_version": "pdf_text@1",
     }
     fields.update(over)
     return ExtractedField(company_id=v.company_id, document_version_id=v.id, **fields)
@@ -39,7 +43,12 @@ async def test_one_field_per_path(db: AsyncSession, a: Tenant) -> None:
 
 async def test_correction_needs_member_and_reason(db: AsyncSession, a: Tenant, b: Tenant) -> None:
     v = await make_version(db, a)
-    ok = {"review_status": "CORRECTED", "corrected_by": a.user.id}
+    ok = {
+        "review_status": "CORRECTED",
+        "corrected_by": a.user.id,
+        "source_type": "manual",
+        "adapter_version": None,
+    }
     await add(db, _field(v, **ok, correction_reason="Sənəddə 9,00 yazılıb"))
     await add_fails(db, _field(v, field_path="a", **ok))  # no reason
     await add_fails(db, _field(v, field_path="b", **ok, correction_reason="ok"))  # too short
@@ -47,6 +56,43 @@ async def test_correction_needs_member_and_reason(db: AsyncSession, a: Tenant, b
     await add_fails(db, _field(v, field_path="d", corrected_by=a.user.id))  # not CORRECTED
     bad = {**ok, "corrected_by": b.user.id, "correction_reason": "Başqa şirkət"}
     await add_fails(db, _field(v, field_path="e", **bad))
+
+
+async def test_field_provenance_defaults(db: AsyncSession, a: Tenant) -> None:
+    v = await make_version(db, a)
+    field = _field(v)
+    await add(db, field)
+    await db.refresh(field)
+    assert (field.confidence, field.review_reason, field.previous_value) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"source_type": "ai"},
+        {"source_type": None},
+        {"confidence": Decimal("1.5")},
+        {"confidence": Decimal("-0.1")},
+        {"review_reason": "LOW_CONFIDENCE", "review_status": "REVIEW_REQUIRED"},
+        {"review_reason": "UNREADABLE"},  # a reason without review
+        {"source_type": "manual", "adapter_version": None},  # manual only after a correction
+        {"review_status": "CORRECTED"},  # a corrected value is manual, not the adapter's
+        {"review_status": "CORRECTED", "source_type": "manual"},  # manual has no adapter
+    ],
+)
+async def test_field_provenance_checks(
+    db: AsyncSession, a: Tenant, over: dict[str, object]
+) -> None:
+    v = await make_version(db, a)
+    if over.get("review_status") == "CORRECTED":  # corrector set, so only provenance can fail
+        over = {**over, "corrected_by": a.user.id, "correction_reason": "Mənbəyə baxıldı"}
+    await add_fails(db, _field(v, **over))
+
+
+async def test_review_reason_and_confidence_are_stored(db: AsyncSession, a: Tenant) -> None:
+    v = await make_version(db, a)
+    over = {"review_status": "REVIEW_REQUIRED", "review_reason": "MISSING_EVIDENCE"}
+    await add(db, _field(v, **over), _field(v, field_path="x", confidence=Decimal("0.875")))
 
 
 async def test_unknown_review_status(db: AsyncSession, a: Tenant) -> None:

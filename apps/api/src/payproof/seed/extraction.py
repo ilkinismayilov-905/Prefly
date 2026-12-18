@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from payproof.domain.rules.paths import line
+from payproof.extraction.quality import MOCK_VERSION
 from payproof.repositories.models import (
     DeliveryNote,
     DeliveryNoteLine,
@@ -74,6 +75,11 @@ def _fields(p: Fixture, vid: uuid.UUID) -> list[ExtractedField]:
             raw_value=raw,
             normalized_value=value,
             review_status="REVIEW_REQUIRED" if review else "EXTRACTED",
+            # pre-made results, like the mock adapter's; every seeded value has evidence
+            # (seed/evidence.py), so the only review reason here is an unread value
+            source_type="mock",
+            adapter_version=MOCK_VERSION,
+            review_reason="UNREADABLE" if review else None,
         )
         for path, raw, value, review in values
     ]

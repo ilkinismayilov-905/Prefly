@@ -40,7 +40,7 @@ async def foreign(seeded: AsyncSession) -> dict[str, uuid.UUID]:
     await add(seeded, v)
     field = ExtractedField(
         company_id=t.company.id, document_version_id=v.id, field_path="invoice.po_ref",
-        raw_value="PO-1", normalized_value="PO-1",
+        raw_value="PO-1", normalized_value="PO-1", source_type="mock", adapter_version="mock@1",
     )  # fmt: skip
     task = ResolutionTask(
         company_id=t.company.id, number="T-1", package_id=pkg.id, rule_id="R-001",

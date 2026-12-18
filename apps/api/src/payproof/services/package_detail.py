@@ -53,13 +53,15 @@ async def package_detail(
     user_ids |= {t.assignee_id for t in tasks} | {t.created_by for t in tasks}
     if p.link_confirmed_by:
         user_ids.add(p.link_confirmed_by)
+    field_rows = await parts.field_rows(session, st)
+    user_ids |= {f.corrected_by for f in field_rows if f.corrected_by}
     users = await reads.owners(session, user_ids)
 
     def ref(user_id: uuid.UUID) -> UserRef:
         user, role = users[user_id]
         return _user_ref(user, role)
 
-    fields, field_ids = await parts.fields(session, st)
+    fields, field_ids = parts.fields(field_rows, ref)
     snapshot = await build_snapshot(session, st)
     found = snapshot.evidence if snapshot else {}
 
