@@ -13,6 +13,7 @@ from payproof.repositories.models import ApprovalRecord, Customer, ResolutionTas
 from payproof.services.audit import record
 from payproof.services.linking import locked_package
 from payproof.services.package_query import load_states
+from payproof.services.reservation_lifecycle import release
 
 _DELETABLE = {PackageStatus.PROCESSING, PackageStatus.NEEDS_REVIEW, PackageStatus.NEEDS_FIX}
 
@@ -37,6 +38,7 @@ async def delete_package(
         raise PackageNotDeletable(details={"status": state.status.value})
     now = dt.datetime.now(dt.UTC)
     pkg.deleted_at = now
+    await release(session, pkg)  # a cancelled package gives its quantity back
     for t in await session.scalars(
         select(ResolutionTask).where(
             ResolutionTask.package_id == pkg.id,

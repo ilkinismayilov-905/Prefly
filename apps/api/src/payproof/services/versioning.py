@@ -10,6 +10,7 @@ from payproof.core.i18n import Msg
 from payproof.repositories.models import ApprovalRecord, InvoicePackage
 from payproof.services.audit import record
 from payproof.services.notifications import notify
+from payproof.services.reservation_lifecycle import supersede_stale
 
 
 async def bump(session: AsyncSession, pkg: InvoicePackage, why: Msg) -> None:
@@ -17,6 +18,7 @@ async def bump(session: AsyncSession, pkg: InvoicePackage, why: Msg) -> None:
     audit stay Azerbaijani; the approver's notification carries both languages."""
     reason = why.az
     pkg.version += 1
+    await supersede_stale(session, pkg)  # the old version's reservation no longer counts
     now = dt.datetime.now(dt.UTC)
     approvals = await session.scalars(
         select(ApprovalRecord).where(
