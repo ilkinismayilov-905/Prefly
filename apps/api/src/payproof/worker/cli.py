@@ -21,8 +21,12 @@ IDLE_POLL = 1.0  # seconds between checks when the queue is empty
 
 
 def handlers() -> dict[str, Handler]:
-    extract = adapter_extractor(get_adapter(), get_storage())
-    return {"extract_document": extract_handler(extract), "create_package": create_handler(extract)}
+    storage = get_storage()
+    extract = adapter_extractor(get_adapter(), storage)
+    return {
+        "extract_document": extract_handler(extract),
+        "create_package": create_handler(extract, storage),  # storage: duplicate cleanup
+    }
 
 
 async def _main() -> None:

@@ -7,7 +7,7 @@ import asyncio
 import datetime as dt
 import logging
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,13 +23,17 @@ from payproof.worker.queue import JobQueue
 
 log = logging.getLogger(__name__)
 # retrying cannot change the outcome: the job fails now, with this stable code
-PERMANENT = frozenset({ErrorCode.UNSUPPORTED_FILE_TYPE, ErrorCode.FILE_TOO_LARGE})
+PERMANENT = frozenset(
+    {ErrorCode.UNSUPPORTED_FILE_TYPE, ErrorCode.FILE_TOO_LARGE, ErrorCode.DUPLICATE_INVOICE}
+)
 
 
 @dataclass(frozen=True)
 class Handler:
     run: Callable[[AsyncSession, Job], Awaitable[dict[str, Any]]]  # → Job.result
-    failed: Callable[[AsyncSession, Job], Awaitable[None]]  # after the last attempt
+    # after the last attempt; returns storage keys to delete once the failure is committed
+    failed: Callable[[AsyncSession, Job], Awaitable[Sequence[str] | None]]
+    purge: Callable[[Sequence[str]], Awaitable[None]] | None = None  # deletes those objects
 
 
 async def run_once(
@@ -51,8 +55,10 @@ async def run_once(
         async with sessions() as s:
             bind_tenant(s, company_id)
             if exhausted:
-                await _failed(s, handlers.get((await s.get_one(Job, job_id)).kind), job_id)
+                handler = handlers.get((await s.get_one(Job, job_id)).kind)
+                keys = await _failed(s, handler, job_id)
                 await s.commit()
+                await _purge(handler, keys)
             else:
                 limit = get_settings().job_timeout_s if limit_s is None else limit_s
                 await _run(s, queue, handlers, job_id, claim, limit)
@@ -98,21 +104,35 @@ async def _run(
         code = exc.code if isinstance(exc, DomainError) else ErrorCode.INTERNAL_ERROR
         permanent = code in PERMANENT
         code = code if permanent else ErrorCode.INTERNAL_ERROR
+        # ids and statuses only (e.g. DUPLICATE_INVOICE matches), never document text
+        details = exc.details if permanent and isinstance(exc, DomainError) else None
         await s.rollback()
     if not await _owned(s, job_id, claim):
         await s.rollback()  # reclaimed meanwhile: its attempt counts, not ours
         return
     job = await s.get_one(Job, job_id)
-    if await queue.fail(s, job, code, retry=not permanent):
-        await _failed(s, handler, job_id)
+    keys: Sequence[str] = []
+    if await queue.fail(s, job, code, retry=not permanent, details=details or None):
+        keys = await _failed(s, handler, job_id)
     await s.commit()  # the job ends FAILED or QUEUED either way, never stuck RUNNING
+    await _purge(handler, keys)  # objects go only after the rows say the package is gone
 
 
-async def _failed(s: AsyncSession, handler: Handler | None, job_id: uuid.UUID) -> None:
+async def _failed(s: AsyncSession, handler: Handler | None, job_id: uuid.UUID) -> Sequence[str]:
     if handler is None:
-        return
+        return []
     try:
         async with s.begin_nested():  # e.g. the payload names no row of this company
-            await handler.failed(s, await s.get_one(Job, job_id))
+            return await handler.failed(s, await s.get_one(Job, job_id)) or []
     except Exception as exc:
         log.warning("job %s failure hook failed: %s", job_id, type(exc).__name__)
+        return []
+
+
+async def _purge(handler: Handler | None, keys: Sequence[str]) -> None:
+    if handler is None or handler.purge is None or not keys:
+        return
+    try:
+        await handler.purge(keys)
+    except Exception as exc:  # an orphan object is logged; the rows are already consistent
+        log.warning("%d object(s) not deleted: %s", len(keys), type(exc).__name__)
