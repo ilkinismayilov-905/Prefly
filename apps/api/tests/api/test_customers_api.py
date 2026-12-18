@@ -5,8 +5,10 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from payproof.core.auth import issue_dev_token
+from payproof.core.settings import get_settings
 from payproof.repositories.base import bind_tenant
-from payproof.repositories.models import AuditEvent, InvoicePackage
+from payproof.repositories.models import AuditEvent, InvoicePackage, Membership, User
 from payproof.seed.fixtures import uid
 from payproof.seed.identity import COMPANY_ID
 from tests.api.test_contract import assert_matches
@@ -284,3 +286,87 @@ async def test_external_id_is_generated_when_omitted(
     r = await client.post("/v1/customers", headers=auth("u1"), json=body)
     assert r.status_code == 201, r.text
     assert r.json()["external_id"].startswith("MAN-")
+
+
+# --- B-34b: price tolerance, field validation, permissions ---
+
+
+def _preview(body: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in body.items() if k not in ("reason", "expected_version")}
+
+
+async def test_price_tolerance_round_trip_and_omitted_when_absent(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    before = (await client.get(C2, headers=auth("u5"))).json()["items"][0]
+    assert "price_tolerance" not in before  # omitted, not null: v1 has none
+    assert_matches("RequirementSet", before)
+    body = _body(require_signature=False, price_tolerance="0.05")
+    preview = await client.post(f"{C2}/preview", headers=auth("u2"), json=_preview(body))
+    assert preview.status_code == 200, preview.text
+    assert {"field": "price_tolerance", "before": None, "after": "0.05"} in preview.json()[
+        "changes"
+    ]
+    created = await client.post(C2, headers=auth("u2"), json=body)
+    assert created.status_code == 201, created.text
+    assert_matches("RequirementSet", created.json())
+    assert created.json()["price_tolerance"] == "0.05"
+    detail = (await client.get(f"/v1/packages/{uid('pkg_1035')}", headers=auth("u2"))).json()
+    assert detail["requirement_set"]["price_tolerance"] == "0.05"
+    customer = (await client.get("/v1/customers", headers=auth("u5"))).json()["items"]
+    [c2] = [c for c in customer if c["id"] == str(uid("c2"))]
+    assert c2["current_requirements"]["price_tolerance"] == "0.05"
+
+
+async def test_semantic_errors_are_422_with_the_field(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    early = _body(effective_from="2026-08-14")  # c2 v1 is in force from 2026-08-15
+    for url, body in ((C2, early), (f"{C2}/preview", _preview(early))):
+        r = await client.post(url, headers=auth("u2"), json=body)
+        assert r.status_code == 422, r.text
+        assert list(r.json()["error"]["details"]["fields"]) == ["effective_from"]
+    blank = await client.post(C2, headers=auth("u2"), json=_body(reason=" " * 12))
+    assert blank.status_code == 422
+    assert list(blank.json()["error"]["details"]["fields"]) == ["reason"]
+    # out-of-format tolerances are refused by the schema (400) before any rule
+    bad = await client.post(C2, headers=auth("u2"), json=_body(price_tolerance="1.50"))
+    assert bad.status_code == 400
+    assert bad.json()["error"]["details"]["fields"][0]["loc"][-1] == "price_tolerance"
+
+
+async def test_requirements_writes_need_manage_requirements(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    user = User(email="admin-b34b@payproof.test", full_name="Admin", title="Admin")
+    seeded.add(user)
+    await seeded.flush()
+    seeded.add(Membership(user_id=user.id, company_id=COMPANY_ID, role="admin"))
+    await seeded.flush()
+    token, _ = issue_dev_token(user.id, get_settings().jwt_secret.get_secret_value())
+    admin = {"Authorization": f"Bearer {token}"}
+    body = _body(require_signature=False, price_tolerance="0.02")
+    for who in ("u1", "u5"):  # operator, readonly
+        assert (await client.post(C2, headers=auth(who), json=body)).status_code == 403
+        preview = await client.post(f"{C2}/preview", headers=auth(who), json=_preview(body))
+        assert preview.status_code == 403
+    assert (
+        await client.post(f"{C2}/preview", headers=admin, json=_preview(body))
+    ).status_code == 200
+    created = await client.post(C2, headers=admin, json=body)
+    assert created.status_code == 201, created.text
+    retry = await client.post(C2, headers=admin, json=body)  # same expected_version
+    assert retry.status_code == 409 and retry.json()["error"]["code"] == "VERSION_CONFLICT"
+    versions = (await client.get(C2, headers=auth("u5"))).json()["items"]
+    assert [s["version"] for s in versions] == [2, 1]
+
+
+async def test_other_company_cannot_create_rules_here(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    t = await make_tenant(seeded)
+    other = f"/v1/customers/{t.customer.id}/requirements"
+    r = await client.post(other, headers=auth("u2"), json=_body(price_tolerance="0.05"))
+    assert r.status_code == 404
+    bind_tenant(seeded, t.company.id)
+    assert await seeded.scalar(select(func.count()).select_from(AuditEvent)) == 0
