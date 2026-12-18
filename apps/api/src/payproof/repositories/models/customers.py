@@ -61,6 +61,10 @@ class RequirementSet(TenantEntity, Base):
         ),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("tolerance BETWEEN 0 AND 1", name="tolerance_range"),
+        CheckConstraint(
+            "price_tolerance IS NULL OR price_tolerance BETWEEN 0 AND 1",
+            name="price_tolerance_range",
+        ),
         CheckConstraint("length(reason) > 0", name="reason_present"),
     )
 
@@ -70,6 +74,7 @@ class RequirementSet(TenantEntity, Base):
     require_delivery: Mapped[bool] = mapped_column(Boolean)
     require_signature: Mapped[bool] = mapped_column(Boolean)
     tolerance: Mapped[Decimal] = mapped_column(Numeric(3, 2))
+    price_tolerance: Mapped[Decimal | None] = mapped_column(Numeric(3, 2), default=None)  # R-005
     effective_from: Mapped[dt.date] = mapped_column(Date)
     approved_by: Mapped[uuid.UUID] = mapped_column()
     reason: Mapped[str] = mapped_column(Text)

@@ -2,9 +2,16 @@
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from payproof.domain.enums import CheckOutcome, Currency, DocumentStatus, PackageStatus, TaskStatus
 from payproof.schemas.auth import UserRef
@@ -18,10 +25,22 @@ class RequirementSet(BaseModel):
     require_delivery: bool
     require_signature: bool
     tolerance: str  # "0.01"
+    price_tolerance: str | None = None  # "0.05"; omitted (not null) when absent = exact match
     effective_from: dt.date
     approved_by: UserRef
     reason: str
     created_at: dt.datetime
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_price_tolerance(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("price_tolerance") is None:
+            data.pop("price_tolerance", None)
+        return data
+
+    @staticmethod
+    def ratio(value: Decimal | None) -> str | None:
+        return None if value is None else f"{value:.2f}"
 
 
 class MatchCandidate(BaseModel):

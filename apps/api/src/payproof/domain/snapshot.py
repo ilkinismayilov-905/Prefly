@@ -78,10 +78,14 @@ class Rules:
     require_delivery: bool
     require_signature: bool
     tolerance: Decimal  # R-009, in the invoice currency
+    price_tolerance: Decimal | None = None  # R-005, relative to the order price; None = exact
 
     def __post_init__(self) -> None:
         if not Decimal(0) <= self.tolerance <= Decimal(1):
             raise ValueError(f"tolerance must be 0.00-1.00, got {self.tolerance}")
+        pt = self.price_tolerance
+        if pt is not None and not Decimal(0) <= pt <= Decimal(1):
+            raise ValueError(f"price_tolerance must be 0.00-1.00, got {pt}")
 
 
 @dataclass(frozen=True)
