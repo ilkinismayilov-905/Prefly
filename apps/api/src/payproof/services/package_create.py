@@ -5,20 +5,17 @@ import datetime as dt
 import hashlib
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from payproof.core.errors import (
-    NOT_A_MEMBER,
-    Conflict,
-    CustomerArchived,
-    ErrorCode,
-    InvalidInput,
-    NotFound,
-)
+from payproof.core.errors import NOT_A_MEMBER, CustomerArchived, InvalidInput, NotFound
 from payproof.core.i18n import Msg
 from payproof.core.ids import uuid7
+from payproof.domain.duplicate_norm import normalize_number
+from payproof.domain.duplicates import Identity, Reason
 from payproof.extraction.mock import newset_for
 from payproof.repositories.models import (
     Customer,
@@ -27,17 +24,15 @@ from payproof.repositories.models import (
     InvoicePackage,
     Membership,
 )
-from payproof.services import files, idempotency
+from payproof.services import duplicates, files, idempotency
 from payproof.services.audit import record
+from payproof.services.duplicates import DuplicateInvoice
 from payproof.services.upload import LABEL, clean_name
 from payproof.storage.s3 import Storage
 from payproof.worker.queue import PostgresQueue
 
 ENDPOINT = "createPackage"
-
-
-class DuplicateInvoice(Conflict):
-    code = ErrorCode.DUPLICATE_INVOICE
+__all__ = ["DuplicateInvoice", "NewFile", "create_package"]  # DuplicateInvoice: B-35b moved it
 
 
 @dataclass(frozen=True)
@@ -45,6 +40,26 @@ class NewFile:
     doc_type: str  # invoice | order | delivery
     name: str
     data: bytes
+
+
+async def _matches(session: AsyncSession, pkg: InvoicePackage, sha: str) -> list[dict[str, Any]]:
+    """DuplicateMatch dicts of the package about to be written (not in the session yet)."""
+    new = Identity(
+        customer_id=pkg.customer_id, seller_voen=None, buyer_voen=None,
+        number=pkg.invoice_number, issued_on=pkg.invoice_date, total=None,
+        currency=pkg.currency, sha256=sha, package_id=None, version_no=None,
+    )  # fmt: skip
+    return await duplicates.matches_for_new(session, new)
+
+
+def _duplicate(number: str, matches: list[dict[str, Any]]) -> DuplicateInvoice:
+    return DuplicateInvoice(
+        Msg(
+            f"{number} bu müştəri üçün artıq mövcuddur.",
+            f"{number} already exists for this customer.",
+        ),
+        {"matches": matches},
+    )
 
 
 async def create_package(
@@ -78,32 +93,31 @@ async def create_package(
     )
     if owner is None:
         raise InvalidInput(NOT_A_MEMBER, {"fields": {"owner_id": "?"}})
-    invoice = next(name for f, _, name in checked if f.doc_type == "invoice")
+    invoice, sha = next((name, i.sha256) for f, i, name in checked if f.doc_type == "invoice")
     # shortcut: the invoice number is known up front only for the demo sets (AI_PROVIDER=mock);
     # with real extraction it arrives with the job, and the duplicate check moves there
     demo = newset_for(invoice)
     number = demo["invoice_number"] if demo else None
-    if number and await session.scalar(
-        select(InvoicePackage.id).where(
-            InvoicePackage.customer_id == customer.id,
-            InvoicePackage.invoice_number == number,
-            InvoicePackage.deleted_at.is_(None),
-        )
-    ):
-        raise DuplicateInvoice(
-            Msg(
-                f"{number} bu müştəri üçün artıq mövcuddur.",
-                f"{number} already exists for this customer.",
-            )
-        )
     pkg = InvoicePackage(
         company_id=customer.company_id, customer_id=customer.id, owner_id=owner_id,
-        invoice_number=number, currency=demo["currency"] if demo else None,
+        invoice_number=number, invoice_number_norm=normalize_number(number),
+        currency=demo["currency"] if demo else None,
         invoice_date=dt.date.fromisoformat(demo["invoice_date"]) if demo else None,
         processing=True,
     )  # fmt: skip
-    session.add(pkg)
-    await session.flush()
+    if number:
+        matches = await _matches(session, pkg, sha)
+        if any(Reason.SAME_NUMBER_AND_CUSTOMER in m["reasons"] for m in matches):
+            raise _duplicate(number, matches)
+    try:
+        async with session.begin_nested():  # a lost race undoes only this insert
+            session.add(pkg)
+            await session.flush()
+    except IntegrityError as exc:
+        if "uq_invoice_packages_live_invoice_number" not in str(exc.orig):
+            raise
+        # a parallel request committed the same (normalised) number first: the index decides
+        raise _duplicate(number or "", await _matches(session, pkg, sha)) from None
     await record(
         session, actor_id=actor_id, action="package.created",
         message=f"{number or invoice} · {customer.name}", package=pkg,
