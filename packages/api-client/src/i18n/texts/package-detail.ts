@@ -551,3 +551,61 @@ export const liveText = defineTexts({
     downloadFailed: (status) => `The file could not be downloaded (${status}).`,
   },
 });
+
+/** Duplicate warning: shared by the new-package dialog, upload results and the package page. */
+export const duplicateText = defineTexts({
+  az: {
+    hardTitle: "Eyni faktura artıq sistemdədir — təkrar paket yaradılmadı.",
+    hardBody:
+      "Eyni fayl və ya eyni faktura nömrəsi bu müştəridə mövcuddur. Mövcud paketi açın və lazım olsa orada yeni versiya yükləyin.",
+    softTitle: "Bu paket başqa paketə bənzəyə bilər.",
+    softBody:
+      "Eyni məbləğ və tarix başqa paketdə də var. Təkrar olmadığını yoxlayın; təkrar deyilsə, səbəbi yazıb xəbərdarlığı bağlayın.",
+    open: (invoice: string | null) => `${invoice ?? "Paket"} paketini aç`,
+    version: (n: number) => `v${n}`,
+    reason: {
+      SAME_FILE: "Eyni fayl",
+      SAME_NUMBER_AND_CUSTOMER: "Eyni faktura nömrəsi və müştəri",
+      SAME_NUMBER_FORMAT_ONLY: "Nömrə fərqli yazılıb, mənası eynidir",
+      SAME_PARTIES: "Eyni tərəflər",
+      SAME_AMOUNT_AND_DATE: "Eyni məbləğ və tarix",
+      SAME_AMOUNT_CURRENCY: "Eyni məbləğ və valyuta",
+      SAME_PACKAGE_NEW_VERSION: "Eyni paketin yeni versiyası",
+    },
+    dismissLabel: "Təkrar olmadığının səbəbi",
+    dismissHint: "Ən azı 10 simvol. Səbəb auditdə saxlanılır.",
+    dismiss: "Təkrar deyil, bağla",
+    dismissing: "Saxlanılır…",
+    dismissed: (reason: string, by: string) => `Bağlanıb: ${reason} (${by})`,
+    tooShort: "Səbəb ən azı 10 simvol olmalıdır.",
+    failed: "Xəbərdarlığı bağlamaq alınmadı. Yenidən cəhd edin.",
+    loadFailed: "Təkrar yoxlaması yüklənmədi.",
+  },
+  en: {
+    hardTitle: "The same invoice is already in the system — no duplicate package was created.",
+    hardBody:
+      "The same file or the same invoice number exists for this customer. Open the existing package and upload a new version there if needed.",
+    softTitle: "This package may resemble another package.",
+    softBody:
+      "The same amount and date exist in another package. Check that it is not a duplicate; if it is not, write the reason and dismiss the warning.",
+    open: (invoice) => `Open package ${invoice ?? ""}`.trim(),
+    version: (n) => `v${n}`,
+    reason: {
+      SAME_FILE: "Same file",
+      SAME_NUMBER_AND_CUSTOMER: "Same invoice number and customer",
+      SAME_NUMBER_FORMAT_ONLY: "Number written differently, same meaning",
+      SAME_PARTIES: "Same parties",
+      SAME_AMOUNT_AND_DATE: "Same amount and date",
+      SAME_AMOUNT_CURRENCY: "Same amount and currency",
+      SAME_PACKAGE_NEW_VERSION: "New version of the same package",
+    },
+    dismissLabel: "Why this is not a duplicate",
+    dismissHint: "At least 10 characters. The reason is kept in the audit.",
+    dismiss: "Not a duplicate, dismiss",
+    dismissing: "Saving…",
+    dismissed: (reason, by) => `Dismissed: ${reason} (${by})`,
+    tooShort: "The reason needs at least 10 characters.",
+    failed: "The warning could not be dismissed. Try again.",
+    loadFailed: "The duplicate check could not be loaded.",
+  },
+});
