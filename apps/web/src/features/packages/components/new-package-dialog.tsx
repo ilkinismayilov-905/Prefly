@@ -1,6 +1,6 @@
 "use client";
 
-import type { Schemas } from "@payproof/api-client";
+import { ApiError, type Schemas } from "@payproof/api-client";
 import { actionLabel, documentTypeLabel, packagesText } from "@payproof/api-client/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
@@ -95,6 +95,11 @@ export function NewPackageDialog({
           router.push(`/packages/${accepted.package_id}`);
           toast.info(t.created(label));
           void follow(client, accepted.job_id, accepted.package_id, label);
+        },
+        // the API refuses a known duplicate right away (409) and names the existing package
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === "DUPLICATE_INVOICE")
+            setRefused({ message: error.message, matches: matchesOf(error.details) });
         },
       },
     );
