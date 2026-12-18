@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, fieldInput } from "@/components/ui/form-field";
 import { bakuToday } from "@/features/tasks/helpers";
-import { useCreateRequirementSet } from "../queries";
-import { diffRules, parseTolerance, type Rules } from "../rules";
+import { useCreateRequirementSet, useRulePreview } from "../queries";
+import { diffRules, parsePriceTolerance, parseTolerance, type Rules } from "../rules";
 import { DocumentRequirements, type Flag } from "./document-requirements";
 import { RuleCoverage } from "./rule-coverage";
 import { RuleHistory } from "./rule-history";
@@ -42,14 +42,38 @@ export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; ca
     require_signature: cur.require_signature,
   });
   const [tolerance, setTolerance] = useState(comma(cur.tolerance));
+  const [priceTolerance, setPriceTolerance] = useState(comma(cur.price_tolerance ?? ""));
   const [reason, setReason] = useState("");
+  const [ack, setAck] = useState(false);
   const [shown, setShown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const parsed = parseTolerance(tolerance);
-  const next: Rules = { ...flags, tolerance: parsed ?? cur.tolerance };
+  const parsedPrice = parsePriceTolerance(priceTolerance);
+  const next: Rules = {
+    ...flags,
+    tolerance: parsed ?? cur.tolerance,
+    price_tolerance: parsedPrice === undefined ? (cur.price_tolerance ?? null) : parsedPrice,
+  };
   const changes = diffRules(cur, next);
+  const preview = useRulePreview(
+    customer.id,
+    {
+      ...flags,
+      tolerance: next.tolerance,
+      ...(next.price_tolerance ? { price_tolerance: next.price_tolerance } : {}),
+      effective_from: bakuToday(),
+    },
+    canSave && changes.length > 0 && Boolean(parsed) && parsedPrice !== undefined,
+  );
+  // the server's own count; unknown (not loaded / failed) is treated as "needs confirming"
+  const impact = preview.data
+    ? { recheck: preview.data.affected_packages, approvals: preview.data.approvals_invalidated }
+    : null;
+  const needsAck = changes.length > 0 && (!impact || impact.recheck > 0 || impact.approvals > 0);
   const errors = {
     tolerance: parsed ? null : t.errTolerance,
+    price: parsedPrice === undefined ? t.errPriceTolerance : null,
+    ack: !needsAck || ack ? null : t.errImpactAck,
     reason: reason.trim().length >= 10 ? null : t.errReason,
   };
   const set = (key: Flag) =>
@@ -59,8 +83,9 @@ export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; ca
     e.preventDefault();
     if (!canSave) return void toast.warning(t.approverOnly);
     setShown(true);
-    if (errors.tolerance || errors.reason || save.isPending) return;
+    if (errors.tolerance || errors.price || errors.reason || save.isPending) return;
     if (!changes.length) return void toast.warning(t.noChange);
+    if (errors.ack) return;
     setConfirming(true);
   };
   const reset = () => {
@@ -70,13 +95,17 @@ export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; ca
       require_signature: cur.require_signature,
     });
     setTolerance(comma(cur.tolerance));
+    setPriceTolerance(comma(cur.price_tolerance ?? ""));
+    setAck(false);
     setShown(false);
   };
   // mutateAsync, not a mutate callback: the saved version re-mounts this card before the
   // refresh ends, and React Query drops callbacks of an unmounted observer
   const confirm = async () => {
     const rs = await save.mutateAsync({
-      ...next,
+      ...flags,
+      tolerance: next.tolerance,
+      ...(next.price_tolerance ? { price_tolerance: next.price_tolerance } : {}),
       reason: reason.trim(),
       effective_from: bakuToday(),
       expected_version: cur.version,
@@ -132,6 +161,33 @@ export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; ca
               error={shown ? errors.tolerance : null}
             />
           </Section>
+          <Section title={t.priceToleranceTitle}>
+            <p className="text-text-3 mb-2 text-xs">{t.priceToleranceBody}</p>
+            {canSave ? (
+              <Field
+                label={t.priceToleranceTitle}
+                error={shown ? errors.price : null}
+                hint={t.priceToleranceHint}
+              >
+                {(id, d) => (
+                  <input
+                    id={id}
+                    inputMode="decimal"
+                    value={priceTolerance}
+                    onChange={(e) => {
+                      setPriceTolerance(e.target.value);
+                      setAck(false);
+                    }}
+                    aria-invalid={(shown && Boolean(errors.price)) || undefined}
+                    aria-describedby={d}
+                    className={`${fieldInput} max-w-40 tabular-nums`}
+                  />
+                )}
+              </Field>
+            ) : (
+              <p className="text-sm tabular-nums">{priceTolerance || t.priceExact}</p>
+            )}
+          </Section>
           {canSave && (
             <div className="border-border border-t pt-3">
               <Field label={t.reason} error={shown ? errors.reason : null}>
@@ -155,7 +211,14 @@ export function RulesEditor({ customer, canSave }: { customer: RuledCustomer; ca
         <aside className="border-border bg-surface-2/50 flex flex-col gap-3 rounded-md border p-3">
           <RuleCoverage rules={next} changed={canSave ? cur : undefined} />
           {canSave && (
-            <SaveSummary customerId={customer.id} changes={changes}>
+            <SaveSummary
+              changes={changes}
+              impact={impact}
+              failed={preview.isError}
+              ack={ack}
+              onAck={setAck}
+              ackError={shown ? errors.ack : null}
+            >
               <div className="flex flex-wrap justify-end gap-1.5">
                 {changes.length > 0 && (
                   <Button type="button" variant="ghost" size="sm" onClick={reset}>
