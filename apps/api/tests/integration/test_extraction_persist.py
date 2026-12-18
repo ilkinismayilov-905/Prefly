@@ -67,8 +67,17 @@ async def test_unread_po_is_stored_for_review_with_its_evidence(db: AsyncSession
         )
     }
     po = fields["invoice.po_ref"]
-    assert (po.raw_value, po.review_status) == ("PO-38?", "REVIEW_REQUIRED")
-    assert fields["invoice.lines[KY-10].unit_price"].normalized_value == "100.00"
+    assert (po.raw_value, po.review_status, po.review_reason) == (
+        "PO-38?",
+        "REVIEW_REQUIRED",
+        "UNREADABLE",
+    )
+    price = fields["invoice.lines[KY-10].unit_price"]  # B-36: no evidence → not trusted
+    assert (price.raw_value, price.normalized_value, price.review_reason) == (
+        "100.00",
+        None,
+        "MISSING_EVIDENCE",
+    )
     [ev] = await db.scalars(
         select(EvidenceRef).where(EvidenceRef.document_version_id == version.id)
     )
