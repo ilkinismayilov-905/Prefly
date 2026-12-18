@@ -23,7 +23,11 @@ test("approver saves a new rule set: history grows, approved packages are re-che
     .getByLabel("Dəyişikliyin əsaslandırılması")
     .fill("Müştəri noyabrdan imzalı akt tələb edir.");
   await expect(card).toContainText("İmza tələbi:Tələb olunmurTələb olunur");
-  await expect(card.getByText(/paketin təsdiqi etibarsızlaşacaq/)).toBeVisible();
+  await expect(card.getByText(/paketin təsdiqi etibarsızlaşacaq/).first()).toBeVisible();
+  // saving without acknowledging the server-counted impact is refused
+  await card.getByRole("button", { name: "Yeni versiya kimi təsdiqlə" }).click();
+  await expect(card.getByText("Saxlamazdan əvvəl təsiri təsdiqləyin.")).toBeVisible();
+  await card.getByRole("checkbox", { name: /Anladım/ }).check();
   await card.getByRole("button", { name: "Yeni versiya kimi təsdiqlə" }).click();
   await page
     .getByRole("alertdialog", { name: "C Restoran Qrupu: qayda dəsti v2 təsdiqlənsin?" })
