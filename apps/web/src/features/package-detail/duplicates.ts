@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { packageKeys } from "@/features/packages";
 import { api } from "@/lib/api";
 
+export { matchesOf } from "./duplicate-matches";
+
 const duplicateKey = (id: string) => [...packageKeys.detail(id), "duplicates"] as const;
 
 /** Other live packages of the same customer that look like this one (VIEW). */
@@ -34,10 +36,4 @@ export function useDismissDuplicates(id: string) {
       void client.invalidateQueries({ queryKey: packageKeys.audit(id) });
     },
   });
-}
-
-/** `error.details.matches` of a failed create/upload job; anything else is no match list. */
-export function matchesOf(details: unknown): Schemas["DuplicateMatch"][] {
-  const list = (details as { matches?: unknown } | null | undefined)?.matches;
-  return Array.isArray(list) ? (list as Schemas["DuplicateMatch"][]) : [];
 }

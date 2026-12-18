@@ -1,5 +1,6 @@
 "use client";
 
+import type { Schemas } from "@payproof/api-client";
 import { actionLabel, documentTypeLabel, packagesText } from "@payproof/api-client/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
@@ -15,6 +16,8 @@ import { useMe } from "@/features/auth";
 import { useCustomers } from "@/features/customers";
 import { useAssignableUsers } from "@/features/users";
 import { demoFiles } from "@/lib/api";
+import { matchesOf } from "@/features/package-detail/duplicate-matches";
+import { DuplicateWarning } from "@/features/package-detail/components/duplicate-warning";
 import { createPackageRequest, follow, waitForJob, type NewPackageInput } from "../new-package";
 import { DemoSetPicker } from "./demo-set-picker";
 
@@ -42,7 +45,10 @@ export function NewPackageDialog({
   const [files, setFiles] = useState<Partial<Record<Slot, File>>>({});
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [shown, setShown] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{
+    message: string;
+    matches: Schemas["DuplicateMatch"][];
+  } | null>(null);
   const ownerId = owner ?? (users.data?.some((u) => u.id === me?.id) ? me!.id : "");
 
   const create = useMutation({
@@ -79,7 +85,11 @@ export function NewPackageDialog({
       },
       {
         onSuccess: ({ accepted, failed }) => {
-          if (!accepted.package_id) return setRefused(failed?.error?.message ?? t.notCreated);
+          if (!accepted.package_id)
+            return setRefused({
+              message: failed?.error?.message ?? t.notCreated,
+              matches: matchesOf(failed?.error?.details),
+            });
           const label = files.invoice!.name.replace(/\.[^.]+$/, "");
           onOpenChange(false);
           router.push(`/packages/${accepted.package_id}`);
@@ -177,8 +187,11 @@ export function NewPackageDialog({
                   </select>
                 )}
               </Field>
-              {refused && (
-                <Banner tone="warning" role="alert" title={refused}>
+              {refused && refused.matches.length > 0 && (
+                <DuplicateWarning matches={refused.matches} />
+              )}
+              {refused && refused.matches.length === 0 && (
+                <Banner tone="warning" role="alert" title={refused.message}>
                   {t.duplicate}
                 </Banner>
               )}
