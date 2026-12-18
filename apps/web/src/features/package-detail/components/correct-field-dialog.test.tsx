@@ -46,9 +46,14 @@ test("INV-1047: the unreadable PO is corrected from the source → READY", async
 
   await userEvent.click(within(dialog).getByRole("button", { name: "Düzəlişi yadda saxla" }));
   expect(within(dialog).getByText("Yeni dəyəri yazın.")).toBeInTheDocument();
-  expect(within(dialog).getByText("Səbəb ən azı 3 simvol olmalıdır.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Səbəb ən azı 5 simvol olmalıdır.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Qiymətləndirilməyib")).toBeInTheDocument(); // confidence null
 
   await userEvent.type(within(dialog).getByRole("textbox", { name: "Yeni dəyər" }), "PO-397");
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Səbəb" }), "Skan");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Düzəlişi yadda saxla" }));
+  expect(within(dialog).getByText("Səbəb ən azı 5 simvol olmalıdır.")).toBeInTheDocument(); // 4 refused
+  await userEvent.clear(within(dialog).getByRole("textbox", { name: "Səbəb" }));
   await userEvent.type(
     within(dialog).getByRole("textbox", { name: "Səbəb" }),
     "Skanda rəqəm 9-dur",
