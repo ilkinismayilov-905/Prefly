@@ -84,6 +84,12 @@ def affected(customer_id: uuid.UUID) -> Select[InvoicePackage]:
     )
 
 
+def _exported(pkg: InvoicePackage) -> Select[uuid.UUID]:
+    return select(ExportRecord.id).where(
+        ExportRecord.package_id == pkg.id, ExportRecord.package_version == pkg.version
+    )
+
+
 def invalidated(package_ids: Select[uuid.UUID]) -> Select[ApprovalRecord]:
     """Approvals a bump of these packages makes invalid (mirrors versioning.bump)."""
     return select(ApprovalRecord).where(
@@ -149,6 +155,10 @@ async def create_rule_set(
     packages = await session.scalars(affected(customer.id).with_for_update())
     why = Msg(f"qayda dəsti v{rs.version} qüvvəyə mindi", f"rule set v{rs.version} came into force")
     for pkg in packages.all():
+        # the query's export filter saw its own snapshot: an export committed while we waited
+        # for this row's lock is only visible now (B-38b race) — that version stays as it is
+        if await session.scalar(_exported(pkg)):
+            continue
         await bump(session, pkg, why)
         await record(
             session, actor_id=actor_id, action="requirements.applied",
