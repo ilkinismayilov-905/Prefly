@@ -1,0 +1,91 @@
+import { defineTexts } from "../dict";
+
+/** Decision panel (W-38): approve / return for revision / reject, their outcomes and conflicts. */
+export const decisionText = defineTexts({
+  az: {
+    decide: "Qərar ver",
+    returnAction: "Düzəlişə qaytar",
+    rejectAction: "Rədd et",
+    returnTitle: (invoice: string | null) => `${invoice} paketini düzəlişə qaytar`,
+    rejectTitle: (invoice: string | null) => `${invoice} paketini rədd et`,
+    outcomeApprove:
+      "Təsdiq: paket cari versiya üçün göndərilməyə hazır olur. Bu, bank ödənişinə səlahiyyət vermir.",
+    outcomeReturn:
+      "Qaytarma: paket operatora düzəliş üçün qayıdır və yenidən təqdim olunana qədər təsdiq edilmir. Avtomatik yoxlama qaytarmanı özbaşına bağlamır.",
+    outcomeReject:
+      "Rədd: bu versiya təsdiq və ixrac edilmir. Yeni versiya yükləndikdə yenidən qərar verilə bilər.",
+    reason: "Səbəb",
+    reasonShort: "Səbəb ən azı 5 simvol olmalıdır.",
+    responsible: "Məsul şəxs",
+    pick: "Seçin…",
+    errWho: "Məsul şəxsi seçin.",
+    requiredWork: "Tələb olunan iş",
+    workShort: "Tələb olunan iş ən azı 5 simvol olmalıdır.",
+    dueDate: "Son tarix",
+    errDue: "Son tarixi seçin.",
+    errDuePast: "Son tarix keçmişdə ola bilməz.",
+    returning: "Qaytarılır…",
+    rejecting: "Rədd edilir…",
+    returned: (invoice: string | null, v: number) => `${invoice} v${v} düzəlişə qaytarıldı.`,
+    rejected: (invoice: string | null, v: number) => `${invoice} v${v} rədd edildi.`,
+    sodTitle: "Qərar ayrı şəxs tərəfindən verilməlidir",
+    sodBody:
+      "Şirkət siyasətinə görə paketi hazırlayan və ya cari versiyada kritik dəyişiklik edən şəxs onu təsdiqləyə bilməz. Başqa təsdiqçi qərar verməlidir.",
+    changedTitle: "Paket dəyişdi — qərar dayandırıldı",
+    changedBody:
+      "Sizin gördüyünüz versiya artıq cari deyil. Son versiyaya baxın və yenidən insan qərarı verin; əvvəlki qərar göndərilmədi.",
+    openLatest: "Son versiyanı aç",
+    returnedTitle: (v: number) => `Paket v${v} düzəlişə qaytarılıb`,
+    rejectedTitle: (v: number) => `Paket v${v} rədd edilib`,
+    reasonLine: (reason: string) => `Səbəb: ${reason}`,
+    returnedBy: (name: string) => `Qaytaran: ${name}`,
+    returnedWork: (work: string) => `Tələb olunan iş: ${work}`,
+    returnedWho: (name: string, due: string) => `Məsul: ${name} · son tarix ${due}`,
+    resubmit: "Düzəliş edildi — yenidən təqdim et",
+    resubmitting: "Təqdim edilir…",
+    resubmitted: "Paket yenidən təqdim edildi; yoxlama təkrarlanır.",
+  },
+  en: {
+    decide: "Decide",
+    returnAction: "Return for revision",
+    rejectAction: "Reject",
+    returnTitle: (invoice) => `Return package ${invoice} for revision`,
+    rejectTitle: (invoice) => `Reject package ${invoice}`,
+    outcomeApprove:
+      "Approve: the package becomes ready to send for the current version. It does not authorise a bank payment.",
+    outcomeReturn:
+      "Return: the package goes back to the operator for revision and stays unapproved until resubmitted. Automatic checks never close the return by themselves.",
+    outcomeReject:
+      "Reject: this version is neither approved nor exported. A new version can be decided again.",
+    reason: "Reason",
+    reasonShort: "The reason must be at least 5 characters.",
+    responsible: "Responsible person",
+    pick: "Choose…",
+    errWho: "Choose the responsible person.",
+    requiredWork: "Required work",
+    workShort: "The required work must be at least 5 characters.",
+    dueDate: "Due date",
+    errDue: "Choose the due date.",
+    errDuePast: "The due date cannot be in the past.",
+    returning: "Returning…",
+    rejecting: "Rejecting…",
+    returned: (invoice, v) => `${invoice} v${v} returned for revision.`,
+    rejected: (invoice, v) => `${invoice} v${v} rejected.`,
+    sodTitle: "Another person must decide",
+    sodBody:
+      "Under the company policy, whoever prepared the package or made a critical change to the current version cannot approve it. Another approver must decide.",
+    changedTitle: "The package changed — the decision was stopped",
+    changedBody:
+      "The version you saw is no longer current. Review the latest version and make a fresh human decision; the earlier decision was not sent.",
+    openLatest: "Open the latest version",
+    returnedTitle: (v) => `Package v${v} was returned for revision`,
+    rejectedTitle: (v) => `Package v${v} was rejected`,
+    reasonLine: (reason) => `Reason: ${reason}`,
+    returnedBy: (name) => `Returned by: ${name}`,
+    returnedWork: (work) => `Required work: ${work}`,
+    returnedWho: (name, due) => `Responsible: ${name} · due ${due}`,
+    resubmit: "Revised — resubmit",
+    resubmitting: "Resubmitting…",
+    resubmitted: "The package was resubmitted; the checks are running again.",
+  },
+});
