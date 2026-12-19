@@ -66,6 +66,11 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("GET", "/v1/upload-sessions/{session_id}/proposal"): P.EDIT_PACKAGE,
     ("PUT", "/v1/upload-sessions/{session_id}/files/{file_id}/kind"): P.EDIT_PACKAGE,
     ("POST", "/v1/upload-sessions/{session_id}/groups"): P.EDIT_PACKAGE,
+    # B-40a bulk import: the same editors; it creates packages, never approves or exports
+    ("POST", "/v1/import-batches"): P.EDIT_PACKAGE,
+    ("POST", "/v1/upload-sessions/{session_id}/import-batches"): P.EDIT_PACKAGE,
+    ("GET", "/v1/import-batches"): P.EDIT_PACKAGE,
+    ("GET", "/v1/import-batches/{batch_id}"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/matches"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/validate"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/signature-review"): P.EDIT_PACKAGE,
