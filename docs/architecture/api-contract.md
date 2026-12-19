@@ -38,7 +38,7 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `GET /v1/company/policy` | Şirkətin nəzarət siyasəti (`maker_checker`, default `false`) | hamı | B-38b |
 | `PATCH /v1/company/policy` | Siyasəti dəyişmək; hər dəyişiklik `company.policy_changed` auditi | admin (`MANAGE_COMPANY_POLICY`) | B-38b |
 | `GET /v1/users` | Şirkət üzvləri (məsul / sahib / filtr seçimi; `?assignable=true`) | hamı | B-10 |
-| `GET /v1/dashboard` | KPI-lər, valyuta üzrə məbləğ, problem növləri, yaş | hamı | B-11 |
+| `GET /v1/dashboard` | KPI-lər, valyuta üzrə məbləğ, problem növləri, yaş; `listPackages` filtrləri və `metrics` (B-41: owner, gün, bloklanmış dəyər / ölçülə bilən fərq, müddətlər, gecikmiş tapşırıq, problemli müştəri) | hamı | B-11, B-41 |
 | `GET /v1/packages` | Siyahı + filtr + sıralama | hamı | B-11 |
 | `POST /v1/packages` | Yeni paket (sənəd dəsti ilə) | operator, approver | B-24 |
 | `GET /v1/packages/{id}` | Detal: versiya, sənədlər, müqayisə, yoxlamalar, tapşırıqlar | hamı | B-11 |
