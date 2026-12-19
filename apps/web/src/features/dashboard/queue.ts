@@ -27,9 +27,15 @@ export const hasProblems = (view: QueueView) =>
 export const viewCount = (view: QueueView, counts: Counts) =>
   QUEUE_VIEWS[view].status.reduce((n, s) => n + counts[s], 0);
 
+/** Filters that scope the counters AND the list: both always describe the same packages. */
+export const SCOPE_KEYS = ["customer_id", "owner_id", "from", "to"] as const;
+
 export interface QueueState {
   view: QueueView;
   customer_id?: string;
+  owner_id?: string;
+  from?: string;
+  to?: string;
   issue?: string;
   sort?: NonNullable<ListParams["sort"]>;
   cursor?: string;
@@ -42,20 +48,30 @@ export interface QueueState {
 export function queueState(sp: URLSearchParams, canApprove: boolean): QueueState {
   const raw = sp.get("view");
   const view: QueueView = isView(raw) ? raw : canApprove ? "approval" : "open";
-  const { customer_id, issue, sort, cursor } = listParams(sp);
+  const { customer_id, owner_id, from, to, issue, sort, cursor } = listParams(sp);
   return {
     view,
     ...(customer_id && { customer_id }),
+    ...(owner_id && { owner_id }),
+    ...(from && { from }),
+    ...(to && { to }),
     ...(issue && hasProblems(view) && { issue }),
     ...(sort && { sort }),
     ...(cursor && { cursor }),
   };
 }
 
+/** The scope filters (customer, owner, dates) of a state: what counters and list share. */
+export const scopeOf = (state: Partial<Record<(typeof SCOPE_KEYS)[number], string>>) => {
+  const scope: Partial<Record<(typeof SCOPE_KEYS)[number], string>> = {};
+  for (const key of SCOPE_KEYS) if (state[key]) scope[key] = state[key];
+  return scope;
+};
+
 /** Queue state → canonical `?…` (the view is always written, so a shared link is unambiguous). */
 export function queueSearch(state: QueueState): string {
   const sp = new URLSearchParams({ view: state.view });
-  for (const key of ["customer_id", "issue", "sort", "cursor"] as const) {
+  for (const key of [...SCOPE_KEYS, "issue", "sort", "cursor"] as const) {
     const v = state[key];
     if (v) sp.set(key, v);
   }
@@ -69,7 +85,7 @@ export function queueQuery(state: QueueState): ListParams {
     status: [...status],
     sort: state.sort ?? sort,
     limit: QUEUE_PAGE_SIZE,
-    ...(state.customer_id && { customer_id: state.customer_id }),
+    ...scopeOf(state),
     ...(state.issue && { issue: state.issue }),
     ...(state.cursor && { cursor: state.cursor }),
   };
@@ -78,7 +94,7 @@ export function queueQuery(state: QueueState): ListParams {
 /** The same filters on the full package list, where every other filter is available. */
 export function fullListHref(state: QueueState): string {
   const sp = new URLSearchParams({ status: QUEUE_VIEWS[state.view].status.join(",") });
-  if (state.customer_id) sp.set("customer_id", state.customer_id);
+  for (const [key, v] of Object.entries(scopeOf(state))) sp.set(key, v);
   if (state.issue) sp.set("issue", state.issue);
   return `/packages?${sp.toString().replaceAll("%2C", ",")}`;
 }
