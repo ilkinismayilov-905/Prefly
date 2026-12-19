@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dashboardQuery, drilldownHref, insightKind, mismatchNote } from "./insights";
+import { dashboardQuery, drilldownHref, mismatchNote } from "./insights";
 
 const C1 = "0193a000-0000-7000-8001-000000000001";
 const U1 = "0193a000-0000-7000-8002-000000000001";
@@ -28,14 +28,6 @@ test("a scope narrower than the metric never leaks a stale value", () => {
   expect(drilldownHref({ customer_id: C1 }, { customer_id: "other", status: ["NEEDS_FIX"] })).toBe(
     "/packages?status=NEEDS_FIX&customer_id=other",
   );
-});
-
-test("the role decides the summary: approver > operator > auditor", () => {
-  expect(insightKind("approver")).toBe("approver");
-  expect(insightKind("operator")).toBe("operator");
-  expect(insightKind("admin")).toBe("operator");
-  expect(insightKind("readonly")).toBe("auditor");
-  expect(insightKind(undefined)).toBe("operator");
 });
 
 test("the mismatch note says unmeasured, never a saving", () => {

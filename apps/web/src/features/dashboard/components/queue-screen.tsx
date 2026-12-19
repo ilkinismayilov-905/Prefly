@@ -11,7 +11,7 @@ import { useCan, useMe } from "@/features/auth";
 import { NewPackageButton, sortFromParam, sortParam, usePackageList } from "@/features/packages";
 import { Pagination } from "@/features/packages/components/pagination";
 import { cn } from "@/lib/utils";
-import { insightKind, dashboardQuery } from "../insights";
+import { dashboardQuery } from "../insights";
 import { useDashboard } from "../queries";
 import {
   QUEUE_VIEWS,
@@ -24,7 +24,7 @@ import {
 import { Filters, QueueViews } from "./queue-controls";
 import { MetricsPanel } from "./metrics-panel";
 import { QueueTable } from "./queue-table";
-import { RoleSummary } from "./role-summary";
+import { RolePanel } from "./role-panel";
 
 const Frame = ({ children }: { children: ReactNode }) => (
   <section className="bg-surface border-border min-w-0 rounded-md border">{children}</section>
@@ -39,6 +39,7 @@ export function OverviewScreen() {
   const me = useMe().data;
   const company = me?.company.name ?? "";
   const canApprove = useCan("APPROVE_PACKAGE");
+  const canEdit = useCan("EDIT_PACKAGE");
   const state = queueState(new URLSearchParams(useSearchParams().toString()), canApprove);
   const scope = dashboardQuery(state);
   const dashboard = useDashboard(scope);
@@ -69,7 +70,13 @@ export function OverviewScreen() {
           {dashboard.error.message}
         </Banner>
       )}
-      {d && <RoleSummary kind={insightKind(me?.role)} dashboard={d} scope={scope} meId={me?.id} />}
+      {d && me && (
+        <RolePanel
+          dashboard={d}
+          userId={me.id}
+          role={canApprove ? "approver" : canEdit ? "operator" : "auditor"}
+        />
+      )}
       {d && <MetricsPanel metrics={d.metrics} scope={scope} />}
       <Frame>
         <QueueViews state={state} counts={d?.status_counts} />

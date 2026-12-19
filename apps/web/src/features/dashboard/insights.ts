@@ -22,12 +22,6 @@ export function drilldownHref(scope: Scope, own: ListParams): string {
   return `/packages${listSearch(params)}`;
 }
 
-export type InsightKind = "operator" | "approver" | "auditor";
-
-/** Role → which summary leads. Admin sees the operator's work list; the server still decides access. */
-export const insightKind = (role: Schemas["Role"] | undefined): InsightKind =>
-  role === "approver" ? "approver" : role === "readonly" ? "auditor" : "operator";
-
 /** Blocked money is only "measured" when no blocked package lacks evidence for the difference. */
 export const mismatchNote = (
   blocked: Pick<Metrics["blocked"], "unmeasured_package_count" | "data_gap">,

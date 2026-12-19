@@ -1,8 +1,7 @@
 import type { Schemas } from "@payproof/api-client";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { MetricsPanel } from "./metrics-panel";
-import { RoleSummary } from "./role-summary";
 
 const money = (amount: string, currency: "AZN" | "USD" = "AZN") => ({ amount, currency });
 const metrics: Schemas["DashboardMetrics"] = {
@@ -24,15 +23,6 @@ const metrics: Schemas["DashboardMetrics"] = {
   overdue_tasks: { task_count: 1, package_count: 1 },
   problem_customers: [],
 };
-const dashboard = {
-  package_count: 4,
-  status_counts: { NEEDS_FIX: 2, READY_FOR_APPROVAL: 1 },
-  ready_amounts: [{ total: money("700.00"), package_count: 1 }],
-  open_problem_amounts: [],
-  recent_approvals: [],
-  rule_counts: [{ rule_id: "R-005", fail: 1, unknown: 0 }],
-  metrics,
-} as unknown as Schemas["Dashboard"];
 const scope = { customer_id: "c1", from: "2026-11-01" };
 
 test("a data gap is said out loud and a missing mismatch is never a saving", () => {
@@ -57,17 +47,4 @@ test("currencies stay separate and every figure keeps the scope in its link", ()
 test("without metrics the panel says so instead of showing zeros", () => {
   render(<MetricsPanel metrics={undefined} scope={{}} />);
   expect(screen.getByText("Bu rejimdə ətraflı göstəricilər hesablanmır.")).toBeInTheDocument();
-});
-
-test("approver summary: queue, ready amount, and 'not a loss' note on blocked value", () => {
-  render(<RoleSummary kind="approver" dashboard={dashboard} scope={{}} />);
-  const region = screen.getByRole("region", { name: "Təsdiq üçün" });
-  expect(within(region).getByText(/Bu itki deyil/)).toBeInTheDocument();
-  expect(within(region).getByText("Ölçülməyib")).toBeInTheDocument();
-});
-
-test("operator summary links to my open packages with my id", () => {
-  render(<RoleSummary kind="operator" dashboard={dashboard} scope={{}} meId="u-1" />);
-  const link = screen.getByRole("link", { name: /Mənə aid/ });
-  expect(link.getAttribute("href")).toContain("owner_id=u-1");
 });
