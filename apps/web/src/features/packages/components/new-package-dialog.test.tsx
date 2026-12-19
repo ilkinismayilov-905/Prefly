@@ -40,6 +40,18 @@ test("customer and invoice are required; nothing is sent", async () => {
   expect(req.create).not.toHaveBeenCalled();
 });
 
+test("each file field explains its document and the explanation is its description", () => {
+  open();
+  const invoice = screen.getByLabelText("Faktura (məcburi)");
+  expect(invoice).toHaveAccessibleDescription(/Faktura satıcının göndərdiyi/);
+  expect(screen.getByLabelText("Sifariş (istəyə bağlı)")).toHaveAccessibleDescription(
+    /Sifariş alıcının.*təsdiq bloklanır/,
+  );
+  expect(screen.getByLabelText("Təhvil sənədi (istəyə bağlı)")).toHaveAccessibleDescription(
+    /Təhvil sənədi mal və ya xidmətin/,
+  );
+});
+
 test("a demo set picks its customer and files; creating goes to the new package", async () => {
   req.create.mockResolvedValue({ job_id: "j1", package_id: "p1" });
   const onOpenChange = open();

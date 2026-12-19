@@ -18,6 +18,7 @@ import { useAssignableUsers } from "@/features/users";
 import { demoFiles } from "@/lib/api";
 import { matchesOf } from "@/features/package-detail/duplicate-matches";
 import { DuplicateWarning } from "@/features/package-detail/components/duplicate-warning";
+import { fieldHelp } from "../field-help";
 import { createPackageRequest, follow, waitForJob, type NewPackageInput } from "../new-package";
 import { DemoSetPicker } from "./demo-set-picker";
 
@@ -161,17 +162,22 @@ export function NewPackageDialog({
                   hint={files[slot]?.name}
                 >
                   {(id, d) => (
-                    <input
-                      id={id}
-                      type="file"
-                      accept="application/pdf,image/*,.xlsx,.csv"
-                      onChange={(e) => change({ ...files, [slot]: e.target.files?.[0] })}
-                      aria-invalid={
-                        (slot === "invoice" && Boolean(show(errors.invoice))) || undefined
-                      }
-                      aria-describedby={d}
-                      className={input}
-                    />
+                    <>
+                      <p id={`${id}-help`} className="text-text-2 text-xs">
+                        {fieldHelp[slot]}
+                      </p>
+                      <input
+                        id={id}
+                        type="file"
+                        accept="application/pdf,image/*,.xlsx,.csv"
+                        onChange={(e) => change({ ...files, [slot]: e.target.files?.[0] })}
+                        aria-invalid={
+                          (slot === "invoice" && Boolean(show(errors.invoice))) || undefined
+                        }
+                        aria-describedby={[d, `${id}-help`].filter(Boolean).join(" ")}
+                        className={input}
+                      />
+                    </>
                   )}
                 </Field>
               ))}

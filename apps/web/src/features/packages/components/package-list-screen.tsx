@@ -31,7 +31,7 @@ export function PackageListScreen() {
       <PageHeader
         title={packagesText.title}
         description={packagesText.description}
-        actions={<NewPackageButton />}
+        actions={<NewPackageButton multiFileLink />}
       />
       <section className="bg-surface border-border shadow-1 min-w-0 rounded-lg border">
         <PackageFilters params={params} onChange={go} />
