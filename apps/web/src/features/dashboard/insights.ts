@@ -2,7 +2,8 @@ import type { Schemas } from "@payproof/api-client";
 import { listSearch, type ListParams } from "@/features/packages/url";
 import { scopeOf, type QueueState } from "./queue";
 
-type Scope = ReturnType<typeof scopeOf>;
+export type InsightScope = ReturnType<typeof scopeOf>;
+type Scope = InsightScope;
 type Metrics = Schemas["DashboardMetrics"];
 
 /** The dashboard takes the same filters as the package list; only the scope ones apply to counters. */
@@ -30,4 +31,5 @@ export const insightKind = (role: Schemas["Role"] | undefined): InsightKind =>
 /** Blocked money is only "measured" when no blocked package lacks evidence for the difference. */
 export const mismatchNote = (
   blocked: Pick<Metrics["blocked"], "unmeasured_package_count" | "data_gap">,
-): "measured" | "gap" => (blocked.data_gap || blocked.unmeasured_package_count > 0 ? "gap" : "measured");
+): "measured" | "gap" =>
+  blocked.data_gap || blocked.unmeasured_package_count > 0 ? "gap" : "measured";

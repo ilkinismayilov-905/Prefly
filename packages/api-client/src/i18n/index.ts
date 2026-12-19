@@ -43,6 +43,7 @@ export * from "./texts/profile";
 export * from "./texts/registry";
 export * from "./texts/audit";
 export * from "./texts/dashboard";
+export * from "./texts/insights";
 export * from "./texts/queue";
 export * from "./texts/notifications";
 export * from "./texts/shell";
