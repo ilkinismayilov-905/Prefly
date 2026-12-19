@@ -134,7 +134,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** KPIs — status counts, open problem amounts per currency, problem types and age */
+        /**
+         * KPIs — status counts, open problem amounts per currency, problem types and age
+         * @description Takes the same filters as `listPackages` (0.15.0): every count covers exactly the packages that `GET /v1/packages` lists with the same parameters. Without filters the whole company is counted, as before.
+         */
         get: operations["getDashboard"];
         put?: never;
         post?: never;
@@ -1922,6 +1925,63 @@ export interface components {
                 valid: boolean;
                 exported: boolean;
             }[];
+            metrics?: components["schemas"]["DashboardMetrics"];
+        };
+        /** @description B-41 metrics of the same filtered packages. Each package is counted once; money is per currency (AZN and USD are never summed); a period without data is empty or null, never zero-filled into a trend. */
+        DashboardMetrics: {
+            /** @description IANA zone of day boundaries (company; Asia/Baku) */
+            time_zone: string;
+            /** @description Invoice totals of every filtered package with an extracted total. */
+            currency_totals: components["schemas"]["CurrencyTotal"][];
+            owners: {
+                owner: components["schemas"]["UserRef"];
+                package_count: number;
+                amounts: components["schemas"]["CurrencyTotal"][];
+            }[];
+            /** @description Packages per creation day in `time_zone`; days without packages are absent. */
+            daily: {
+                /** Format: date */
+                date: string;
+                package_count: number;
+                amounts: components["schemas"]["CurrencyTotal"][];
+            }[];
+            /** @description NEEDS_FIX + NEEDS_REVIEW packages. `invoice_value` is their full invoice total (not a loss); `measurable_mismatch` is only the evidence-backed difference of a failed money rule (R-005, absolute). Packages without one are `unmeasured`; such a difference is never reported as a saving. */
+            blocked: {
+                /** @description Distinct packages (two problems count once) */
+                package_count: number;
+                invoice_value: components["schemas"]["CurrencyTotal"][];
+                measurable_mismatch: {
+                    amount: components["schemas"]["Money"];
+                    package_count: number;
+                }[];
+                unmeasured_package_count: number;
+                /** @description true when any blocked package is unmeasured */
+                data_gap: boolean;
+            };
+            timings: {
+                /** @description Package creation to its first approval. */
+                processing: null | components["schemas"]["DurationStat"];
+                /** @description First task of a package created to its first resolved task. */
+                first_resolution: null | components["schemas"]["DurationStat"];
+                /** @description First task of a package created to its last resolved task. */
+                last_resolution: null | components["schemas"]["DurationStat"];
+            };
+            /** @description Unresolved tasks whose due date is before today in `time_zone`. */
+            overdue_tasks: {
+                task_count: number;
+                package_count: number;
+            };
+            /** @description Customers with a blocked package or an overdue task, most blocked first. */
+            problem_customers: {
+                customer: components["schemas"]["CustomerRef"];
+                blocked_package_count: number;
+                overdue_task_count: number;
+                blocked_value: components["schemas"]["CurrencyTotal"][];
+            }[];
+        };
+        DurationStat: {
+            average_hours: string;
+            sample_count: number;
         };
         /** @description Sum of invoice totals in one currency — computed on the server, never across currencies. */
         CurrencyTotal: {
@@ -3129,7 +3189,18 @@ export interface operations {
     };
     getDashboard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One or more statuses, comma-separated (as in `listPackages`). */
+                status?: components["schemas"]["PackageStatus"][];
+                customer_id?: components["schemas"]["Uuid"];
+                owner_id?: components["schemas"]["Uuid"];
+                issue?: components["schemas"]["RuleId"];
+                /** @description Invoice date from (inclusive) */
+                from?: string;
+                /** @description Invoice date to (inclusive) */
+                to?: string;
+                q?: string;
+            };
             header?: {
                 /**
                  * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
@@ -3256,6 +3327,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dashboard"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
         };
     };

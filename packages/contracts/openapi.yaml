@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.14.0
+  version: 0.15.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -197,6 +197,38 @@ paths:
       tags: [dashboard]
       operationId: getDashboard
       summary: KPIs — status counts, open problem amounts per currency, problem types and age
+      description: >-
+        Takes the same filters as `listPackages` (0.15.0): every count covers exactly the
+        packages that `GET /v1/packages` lists with the same parameters. Without filters the
+        whole company is counted, as before.
+      parameters:
+        - name: status
+          in: query
+          description: One or more statuses, comma-separated (as in `listPackages`).
+          style: form
+          explode: false
+          schema:
+            {
+              type: array,
+              items: { $ref: "#/components/schemas/PackageStatus" },
+              uniqueItems: true,
+            }
+        - { name: customer_id, in: query, schema: { $ref: "#/components/schemas/Uuid" } }
+        - { name: owner_id, in: query, schema: { $ref: "#/components/schemas/Uuid" } }
+        - { name: issue, in: query, schema: { $ref: "#/components/schemas/RuleId" } }
+        - {
+            name: from,
+            in: query,
+            description: Invoice date from (inclusive),
+            schema: { type: string, format: date },
+          }
+        - {
+            name: to,
+            in: query,
+            description: Invoice date to (inclusive),
+            schema: { type: string, format: date },
+          }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
       responses:
         "200":
           description: Dashboard
@@ -256,6 +288,7 @@ paths:
                     total: { amount: "3100.00", currency: AZN }
                     valid: true
                     exported: false
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
   /v1/packages:
     parameters:
@@ -3101,6 +3134,118 @@ components:
               valid:
                 { type: boolean, description: false once a new version or rule set invalidated it }
               exported: { type: boolean }
+        metrics: { $ref: "#/components/schemas/DashboardMetrics" }
+    DashboardMetrics:
+      type: object
+      additionalProperties: false
+      description: >-
+        B-41 metrics of the same filtered packages. Each package is counted once; money is
+        per currency (AZN and USD are never summed); a period without data is empty or null,
+        never zero-filled into a trend.
+      required:
+        [
+          time_zone,
+          currency_totals,
+          owners,
+          daily,
+          blocked,
+          timings,
+          overdue_tasks,
+          problem_customers,
+        ]
+      properties:
+        time_zone: { type: string, description: IANA zone of day boundaries (company; Asia/Baku) }
+        currency_totals:
+          type: array
+          description: Invoice totals of every filtered package with an extracted total.
+          items: { $ref: "#/components/schemas/CurrencyTotal" }
+        owners:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [owner, package_count, amounts]
+            properties:
+              owner: { $ref: "#/components/schemas/UserRef" }
+              package_count: { type: integer }
+              amounts: { type: array, items: { $ref: "#/components/schemas/CurrencyTotal" } }
+        daily:
+          type: array
+          description: Packages per creation day in `time_zone`; days without packages are absent.
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, package_count, amounts]
+            properties:
+              date: { type: string, format: date }
+              package_count: { type: integer }
+              amounts: { type: array, items: { $ref: "#/components/schemas/CurrencyTotal" } }
+        blocked:
+          type: object
+          additionalProperties: false
+          description: >-
+            NEEDS_FIX + NEEDS_REVIEW packages. `invoice_value` is their full invoice total (not
+            a loss); `measurable_mismatch` is only the evidence-backed difference of a failed
+            money rule (R-005, absolute). Packages without one are `unmeasured`; such a
+            difference is never reported as a saving.
+          required:
+            [package_count, invoice_value, measurable_mismatch, unmeasured_package_count, data_gap]
+          properties:
+            package_count:
+              { type: integer, description: Distinct packages (two problems count once) }
+            invoice_value: { type: array, items: { $ref: "#/components/schemas/CurrencyTotal" } }
+            measurable_mismatch:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [amount, package_count]
+                properties:
+                  amount: { $ref: "#/components/schemas/Money" }
+                  package_count: { type: integer }
+            unmeasured_package_count: { type: integer }
+            data_gap: { type: boolean, description: true when any blocked package is unmeasured }
+        timings:
+          type: object
+          additionalProperties: false
+          required: [processing, first_resolution, last_resolution]
+          properties:
+            processing:
+              description: Package creation to its first approval.
+              oneOf: [{ type: "null" }, { $ref: "#/components/schemas/DurationStat" }]
+            first_resolution:
+              description: First task of a package created to its first resolved task.
+              oneOf: [{ type: "null" }, { $ref: "#/components/schemas/DurationStat" }]
+            last_resolution:
+              description: First task of a package created to its last resolved task.
+              oneOf: [{ type: "null" }, { $ref: "#/components/schemas/DurationStat" }]
+        overdue_tasks:
+          type: object
+          additionalProperties: false
+          description: Unresolved tasks whose due date is before today in `time_zone`.
+          required: [task_count, package_count]
+          properties:
+            task_count: { type: integer }
+            package_count: { type: integer }
+        problem_customers:
+          type: array
+          description: Customers with a blocked package or an overdue task, most blocked first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [customer, blocked_package_count, overdue_task_count, blocked_value]
+            properties:
+              customer: { $ref: "#/components/schemas/CustomerRef" }
+              blocked_package_count: { type: integer }
+              overdue_task_count: { type: integer }
+              blocked_value: { type: array, items: { $ref: "#/components/schemas/CurrencyTotal" } }
+    DurationStat:
+      type: object
+      additionalProperties: false
+      required: [average_hours, sample_count]
+      properties:
+        average_hours: { type: string, pattern: "^-?[0-9]+\\.[0-9]$" }
+        sample_count: { type: integer, minimum: 1 }
     CurrencyTotal:
       type: object
       additionalProperties: false

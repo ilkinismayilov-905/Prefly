@@ -2,6 +2,7 @@
 currency (never summed across or converted), cascade results never counted."""
 
 import datetime as dt
+import uuid
 from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -15,8 +16,11 @@ from payproof.domain.money import Money as DomainMoney
 from payproof.domain.rules.catalog import CATEGORIES
 from payproof.repositories import package_reads as reads
 from payproof.repositories.models import ApprovalRecord, ExportRecord, ResolutionTask
+from payproof.schemas import metrics as m
 from payproof.schemas import packages as s
 from payproof.schemas.auth import UserRef
+from payproof.services.dashboard_metrics import build_metrics
+from payproof.services.package_list import ListQuery, matches
 from payproof.services.package_query import PackageState, load_states
 
 BAKU = ZoneInfo("Asia/Baku")
@@ -43,8 +47,16 @@ def _ref(st: PackageState) -> s.PackageRef:
     return s.PackageRef(id=st.package.id, invoice_number=st.package.invoice_number or "")
 
 
-async def build_dashboard(session: AsyncSession, *, now: dt.datetime) -> s.Dashboard:
-    states = sorted(await load_states(session), key=lambda x: x.package.invoice_number or "")
+async def build_dashboard(
+    session: AsyncSession, *, now: dt.datetime, query: ListQuery | None = None, tz: ZoneInfo = BAKU
+) -> m.Dashboard:
+    """Every number covers exactly the packages `GET /v1/packages` lists for the same filters
+    (B-41); `tz` is the company time zone (no per-company setting yet: Asia/Baku)."""
+    f = query or ListQuery()
+    states = sorted(
+        (st for st in await load_states(session) if matches(st, f)),
+        key=lambda x: x.package.invoice_number or "",
+    )
     counts = {status.value: 0 for status in PackageStatus}
     for st in states:
         counts[st.status.value] += 1
@@ -67,7 +79,7 @@ async def build_dashboard(session: AsyncSession, *, now: dt.datetime) -> s.Dashb
     ]
     longest = max(ages, key=lambda a: a[1], default=None)
     average = Decimal(sum(d for _, d in ages)) / len(ages) if ages else Decimal(0)
-    return s.Dashboard(
+    return m.Dashboard(
         as_of=now,
         package_count=len(states),
         customer_count=len({st.package.customer_id for st in states}),
@@ -93,15 +105,16 @@ async def build_dashboard(session: AsyncSession, *, now: dt.datetime) -> s.Dashb
             if longest
             else None,
         ),
-        tasks=await _task_progress(session),
+        tasks=await _task_progress(session, [st.package.id for st in states]),
         recent_approvals=await _recent_approvals(session, states),
+        metrics=await build_metrics(session, states, now=now, tz=tz),
     )
 
 
-async def _task_progress(session: AsyncSession) -> s.TaskProgress:
+async def _task_progress(session: AsyncSession, package_ids: list[uuid.UUID]) -> s.TaskProgress:
     q = (
         select(ResolutionTask.status, func.count())
-        .where(ResolutionTask.deleted_at.is_(None))
+        .where(ResolutionTask.deleted_at.is_(None), ResolutionTask.package_id.in_(package_ids))
         .group_by(ResolutionTask.status)
     )
     by_status = {status: n for status, n in (await session.execute(q)).all()}

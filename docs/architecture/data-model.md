@@ -28,7 +28,7 @@
 | `evidence_refs` | id, document_version_id, field_path, page, quote, bbox JSONB NULL | Mənbə yoxdursa sahə etibarlı sayılmır |
 | `validation_runs` | id, package_id, package_version, requirement_set_id, engine_version, created_at | |
 | `check_results` | id, validation_run_id, rule_id, outcome, cascade, message, data JSONB, evidence_ids | |
-| `resolution_tasks` | id, company_id, number, package_id, rule_id, assignee_id, step, due_date, status, comment, resolved_at | |
+| `resolution_tasks` | id, company_id, number, package_id, rule_id, assignee_id, step, due_date, status, comment, resolved_at | İndeks (company_id, package_id) WHERE deleted_at IS NULL — dashboard göstəriciləri (B-41, miqrasiya 0031) |
 | `approval_records` | id, package_id, package_version, validation_run_id, requirement_set_id, approver_id, valid, invalidated_reason, created_at | Unikal (package, package_version) WHERE valid |
 | `export_records` | id, package_id, package_version, approval_id, files JSONB, manifest_key, created_by | Unikal (package, package_version) |
 | `audit_events` | id, company_id, actor_id NULL(system), action, object_type, object_id, package_version, detail JSONB, correlation_id, created_at | **Append-only**: UPDATE/DELETE trigger ilə qadağan |

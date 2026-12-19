@@ -45,8 +45,11 @@ function perCurrency(ps: Pkg[]): Schemas["CurrencyTotal"][] {
   }));
 }
 
-export function dashboard(db: MockDb): Schemas["Dashboard"] {
-  const ps = live(db).map((p) => ({ p, i: info(db, p) }));
+// `packages`: the list filters' result (contract 0.15.0); B-41 `metrics` are not mocked (optional)
+export function dashboard(db: MockDb, packages: Pkg[] = live(db)): Schemas["Dashboard"] {
+  const ps = packages.map((p) => ({ p, i: info(db, p) }));
+  const ids = new Set(packages.map((p) => p.id));
+  const tasks = db.tasks.filter((t) => ids.has(t.package_id));
   const status_counts = {
     PROCESSING: 0,
     NEEDS_REVIEW: 0,
@@ -111,8 +114,8 @@ export function dashboard(db: MockDb): Schemas["Dashboard"] {
       longest: longest && { package: pkgRef(db, longest.p.id), days: longest.days },
     },
     tasks: {
-      resolved: db.tasks.filter((t) => t.status === "RESOLVED").length,
-      total: db.tasks.length,
+      resolved: tasks.filter((t) => t.status === "RESOLVED").length,
+      total: tasks.length,
     },
     recent_approvals: approvals.map(({ x, a }) => ({
       package: pkgRef(db, x.p.id),
