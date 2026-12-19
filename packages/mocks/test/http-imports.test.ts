@@ -1,4 +1,4 @@
-import { unwrap } from "@payproof/api-client";
+import { unwrap, type Schemas } from "@payproof/api-client";
 import { describe, expect, it } from "vitest";
 import { as } from "./api";
 import { assertSchema } from "./contract";
@@ -40,6 +40,42 @@ describe("import handlers (B-40a)", () => {
       api.GET("/v1/import-batches/{batch_id}", { params: { path: { batch_id: id } } }),
     );
     expect(one).toEqual(batch);
+  });
+
+  it("cancels unstarted items, retries nothing and reports the problems (B-40b)", async () => {
+    const api = await as("u1");
+    const files = ["INV-2.pdf", "=cmd.exe"].map((n) => new File(["%PDF-1.7"], n));
+    const created = await unwrap(
+      api.POST("/v1/import-batches", {
+        body: { ...IDS, files } as never,
+        bodySerializer: multi as never,
+      }),
+    );
+    const path = { batch_id: created.batch.id };
+    const retried = await unwrap(
+      api.POST("/v1/import-batches/{batch_id}/retry-failed", { params: { path } }),
+    );
+    expect(retried).toEqual(created); // a refused file stays refused
+    const cancelled = await unwrap(
+      api.POST("/v1/import-batches/{batch_id}/cancel-unstarted", { params: { path } }),
+    );
+    assertSchema("ImportBatch", cancelled);
+    expect(cancelled.items.map((i) => i.status)).toEqual(["CANCELLED", "FAILED"]);
+    // 200 is JSON or CSV (format=csv); this call is JSON
+    const report = (await unwrap(
+      api.GET("/v1/import-batches/{batch_id}/error-report", { params: { path } }),
+    )) as Schemas["ImportErrorReport"];
+    assertSchema("ImportErrorReport", report);
+    expect(report.items.map((r) => [r.kind, r.retriable])).toEqual([
+      ["CANCELLED", false],
+      ["FILE_REFUSED", false],
+    ]);
+    const { data, response } = await api.GET("/v1/import-batches/{batch_id}/error-report", {
+      params: { path, query: { format: "csv" } },
+      parseAs: "text",
+    });
+    expect(response.headers.get("Content-Type")).toMatch(/^text\/csv/);
+    expect(String(data)).toContain(`"'=cmd.exe"`); // never a formula
   });
 
   it("is for package editors only", async () => {

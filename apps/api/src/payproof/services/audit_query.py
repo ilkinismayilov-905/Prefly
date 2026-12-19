@@ -5,6 +5,7 @@ import datetime as dt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.paging import decode_cursor, encode_cursor
+from payproof.domain.format import csv_cell
 from payproof.repositories.audit_reads import SYSTEM_NAME, AuditFilter, AuditRow, search
 from payproof.schemas import audit as s
 from payproof.schemas.auth import UserRef
@@ -47,11 +48,7 @@ async def audit_page(
     )
 
 
-def _cell(value: object) -> str:
-    text = "" if value is None else str(value)
-    if text.startswith(("=", "+", "-", "@", "\t", "\r")):  # Excel would run it as a formula
-        text = "'" + text
-    return '"' + text.replace('"', '""') + '"'
+_cell = csv_cell  # quoted, never a formula — one rule for every CSV (B-40b)
 
 
 def _utc(at: dt.datetime) -> str:

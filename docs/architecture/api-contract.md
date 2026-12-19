@@ -57,6 +57,9 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `POST /v1/upload-sessions/{id}/import-batches` | Sessiyanın fayllarından batch (`customer_id`, `owner_id`) | sessiyanın sahibi | B-40a |
 | `GET /v1/import-batches` | Şirkətin batch-ləri (yenidən köhnəyə, `limit`/`cursor`), sayğaclar elementlərdən hesablanır | `EDIT_PACKAGE` | B-40a |
 | `GET /v1/import-batches/{id}` | Bir batch: sayğaclar + hər elementin statusu (`QUEUED`…`CANCELLED`) və səbəbi; idxal heç vaxt təsdiq/ixrac etmir | `EDIT_PACKAGE` | B-40a |
+| `POST /v1/import-batches/{id}/retry-failed` | Yalnız `FAILED` + `PROCESSING_ERROR`, faylı saxlanan (TTL 7 gün), < 3 cəhd elementləri yenidən `QUEUED`; uğurlu/dublikat/rədd edilmiş heç vaxt təkrarlanmır, ikinci paket yaranmır → `ImportBatch` (200) | `EDIT_PACKAGE` | B-40b |
+| `POST /v1/import-batches/{id}/cancel-unstarted` | `QUEUED` → `CANCELLED`; `PROCESSING` toxunulmur; idempotent → `ImportBatch` (200) | `EDIT_PACKAGE` | B-40b |
+| `GET /v1/import-batches/{id}/error-report` | Paket olmayan elementlər: kod, mesaj, cəhd, `retriable`, növə görə saylar (`ImportErrorReport`); `format=csv` — formula inyeksiyasına qarşı (`=`,`+`,`-`,`@`, tab, CR → `'`), sənəd mətni yoxdur | `EDIT_PACKAGE` | B-40b |
 | `GET /v1/documents/versions/{id}/file` | Qısa ömürlü (5 dəq) imzalı link | hamı | B-13 |
 | `GET /v1/jobs/{id}` | Emal vəziyyəti | hamı | B-14 |
 | `GET /v1/packages/{id}/match-candidates` | Sifariş namizədləri + səbəb | hamı | B-16 |

@@ -53,8 +53,9 @@ async def test_loose_files_and_a_safe_zip_are_scanned_one_by_one(
     assert sorted(storage.objects) == sorted(stored) and len(stored) == 2
     assert all("invoice" not in k for k in stored)  # keys never carry the client's names
     jobs = list(await db.scalars(select(Job).where(Job.company_id == a.company.id)))
-    assert [(j.kind, j.payload) for j in jobs] == [
-        ("process_import_batch", {"batch_id": str(batch.id)})
+    assert sorted((j.kind, j.payload) for j in jobs) == [
+        ("process_import_batch", {"batch_id": str(batch.id)}),
+        ("purge_import_batches", {}),  # B-40b: the batch TTL
     ]
     assert await db.scalar(select(InvoicePackage.id).limit(1)) is None  # nothing created yet
 

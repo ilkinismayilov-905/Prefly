@@ -8,19 +8,22 @@ duplicate check) → DUPLICATE, no package; otherwise one package through the ex
 `create_package` pipeline with a key derived from the item, so running an item again replays
 its package and never creates a second. Items of one (customer, file) take turns (advisory
 lock), so two copies in one batch cannot both pass the check. An import never approves or
-exports. Logs carry ids and codes only, never names or document text."""
+exports. Logs carry ids and codes only, never names or document text.
+
+B-40b: a claim carries its time. One older than CLAIM_LEASE (its run died or timed out) is taken
+over, at most MAX_ATTEMPTS runs per item; a late run whose claim was taken over writes nothing."""
 
 import datetime as dt
 import logging
 import uuid
 from collections.abc import Callable
 
-from sqlalchemy import select, text
+from sqlalchemy import ColumnElement, and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.domain.classification import DocKind, classify
 from payproof.domain.duplicates import Identity
-from payproof.domain.import_batch import OPEN, ItemReason, ItemStatus
+from payproof.domain.import_batch import CLAIM_LEASE, MAX_ATTEMPTS, ItemReason, ItemStatus
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models import ImportBatch, ImportBatchItem
 from payproof.services.duplicates import DuplicateInvoice, matches_for_new
@@ -38,19 +41,42 @@ def _end(item: ImportBatchItem, status: ItemStatus, reason: ItemReason | None = 
     item.finished_at = dt.datetime.now(dt.UTC)
 
 
-async def _claim(s: AsyncSession, item_id: uuid.UUID) -> bool:
-    """QUEUED, or PROCESSING left by a run that died (the batch job is claimed by one worker
-    at a time); a row another transaction holds is skipped."""
+def claimable(now: dt.datetime) -> ColumnElement[bool]:
+    """QUEUED, or a PROCESSING claim older than its lease: the run that took it died or timed
+    out (a claim from before B-40b has no time and counts as expired)."""
+    item = ImportBatchItem
+    stale = or_(item.claimed_at.is_(None), item.claimed_at < now - CLAIM_LEASE)
+    processing = and_(item.status == ItemStatus.PROCESSING, stale)
+    return or_(item.status == ItemStatus.QUEUED, processing)
+
+
+async def _claim(s: AsyncSession, item_id: uuid.UUID) -> dt.datetime | None:
+    """The claim time, or None: not claimable, or a row another transaction holds (skipped).
+    An item that already used every attempt fails instead of running once more."""
+    now = dt.datetime.now(dt.UTC)
     item = await s.scalar(
         select(ImportBatchItem)
-        .where(ImportBatchItem.id == item_id, ImportBatchItem.status.in_(list(OPEN)))
+        .where(ImportBatchItem.id == item_id, claimable(now))
         .with_for_update(skip_locked=True)
     )
     if item is None:
-        return False
+        return None
+    if item.attempts >= MAX_ATTEMPTS:  # e.g. a file that kills the worker every time
+        _end(item, ItemStatus.FAILED, ItemReason.PROCESSING_ERROR)
+        await s.commit()
+        return None
     item.status, item.attempts = ItemStatus.PROCESSING.value, item.attempts + 1
+    item.claimed_at = now
     await s.commit()
-    return True
+    return now
+
+
+async def _mine(s: AsyncSession, item_id: uuid.UUID, claim: dt.datetime) -> ImportBatchItem | None:
+    """Fence: the item, locked, if it is still PROCESSING under our claim — after a takeover
+    the late run writes nothing (the new owner does)."""
+    item = await s.get_one(ImportBatchItem, item_id, with_for_update=True, populate_existing=True)
+    ours = item.status == ItemStatus.PROCESSING and item.claimed_at == claim
+    return item if ours else None
 
 
 async def _is_duplicate(s: AsyncSession, batch: ImportBatch, sha: str) -> bool:
@@ -65,9 +91,9 @@ async def _is_duplicate(s: AsyncSession, batch: ImportBatch, sha: str) -> bool:
     return any(m["hard"] for m in await matches_for_new(s, new))
 
 
-async def _work(s: AsyncSession, storage: Storage, item_id: uuid.UUID) -> None:
-    item = await s.get_one(ImportBatchItem, item_id, with_for_update=True)
-    if item.status != ItemStatus.PROCESSING:
+async def _work(s: AsyncSession, storage: Storage, item_id: uuid.UUID, claim: dt.datetime) -> None:
+    item = await _mine(s, item_id, claim)
+    if item is None:
         return
     batch = await s.get_one(ImportBatch, item.batch_id)
     data = await storage.get(item.storage_key or "")
@@ -94,18 +120,18 @@ async def process_item(
     """Never raises (but for cancellation): a technical error ends the item FAILED."""
     async with sessions() as s:
         bind_tenant(s, company_id)
-        if not await _claim(s, item_id):
+        claim = await _claim(s, item_id)
+        if claim is None:
             return
     try:
         async with sessions() as s:
             bind_tenant(s, company_id)
-            await _work(s, storage, item_id)
+            await _work(s, storage, item_id, claim)
             await s.commit()
     except Exception as exc:
         log.warning("import item %s failed: %s", item_id, type(exc).__name__)
         async with sessions() as s:
             bind_tenant(s, company_id)
-            item = await s.get_one(ImportBatchItem, item_id, with_for_update=True)
-            if item.status == ItemStatus.PROCESSING:
+            if (item := await _mine(s, item_id, claim)) is not None:
                 _end(item, ItemStatus.FAILED, ItemReason.PROCESSING_ERROR)
             await s.commit()

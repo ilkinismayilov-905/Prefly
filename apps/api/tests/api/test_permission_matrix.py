@@ -71,6 +71,10 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/upload-sessions/{session_id}/import-batches"): P.EDIT_PACKAGE,
     ("GET", "/v1/import-batches"): P.EDIT_PACKAGE,
     ("GET", "/v1/import-batches/{batch_id}"): P.EDIT_PACKAGE,
+    # B-40b recovery: the same editors (the auditor sees no import, as in B-40a)
+    ("POST", "/v1/import-batches/{batch_id}/retry-failed"): P.EDIT_PACKAGE,
+    ("POST", "/v1/import-batches/{batch_id}/cancel-unstarted"): P.EDIT_PACKAGE,
+    ("GET", "/v1/import-batches/{batch_id}/error-report"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/matches"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/validate"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/signature-review"): P.EDIT_PACKAGE,

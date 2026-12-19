@@ -4,9 +4,12 @@ stable import key and the progress counters. Pure: no I/O.
 A batch holds the files of one bulk upload — loose files or the entries of a ZIP. Each item is
 one file (or one refused archive) and ends in exactly one terminal state. Counters are always
 computed from the items, never stored. An import creates packages only; it never approves or
-exports anything. Recovery (retry of failed items, cancel, resume, TTL) is B-40b: `attempts`
-and CANCELLED exist so it can be added without a new table."""
+exports anything. Recovery (B-40b): a technical failure may be retried while attempts are left,
+unstarted items may be cancelled, a claim that outlived its lease is taken over, and after the
+batch TTL its unstarted items are cancelled and its files purged. Error-report rows are the
+PROBLEMS, each grouped by `problem_kind` for its message."""
 
+import datetime as dt
 import hashlib
 import unicodedata
 from collections import Counter
@@ -22,7 +25,7 @@ class ItemStatus(StrEnum):
     DUPLICATE = "DUPLICATE"  # the same invoice already lives in a package: none created
     NEEDS_REVIEW = "NEEDS_REVIEW"  # not recognised as an invoice: a person decides
     FAILED = "FAILED"  # refused (scan, unsafe archive) or a technical error
-    CANCELLED = "CANCELLED"  # reserved for B-40b
+    CANCELLED = "CANCELLED"  # not started, then cancelled (by a person or the batch TTL)
 
 
 OPEN = frozenset({ItemStatus.QUEUED, ItemStatus.PROCESSING})
@@ -92,6 +95,42 @@ class Progress:
     @property
     def state(self) -> str:
         return "COMPLETED" if self.finished else "PROCESSING"
+
+
+# B-40b: recovery
+MAX_ATTEMPTS = 3  # processing runs of one item, retries and crash re-runs included
+# a PROCESSING claim older than this lost its worker; longer than one job run (job_timeout_s)
+CLAIM_LEASE = dt.timedelta(minutes=10)
+BATCH_TTL = dt.timedelta(days=7)  # then unstarted items are cancelled and the files purged
+RETRIABLE = frozenset({ItemReason.PROCESSING_ERROR})  # a refused file stays refused
+PROBLEMS = frozenset(ItemStatus) - OPEN - {ItemStatus.READY}  # rows of the error report
+ARCHIVE_REASONS = frozenset(ItemReason) - {
+    ItemReason.DUPLICATE_INVOICE, ItemReason.NOT_AN_INVOICE, ItemReason.PROCESSING_ERROR
+}  # fmt: skip
+
+
+def can_retry(status: str, reason: str | None, attempts: int, *, stored: bool) -> bool:
+    """Only a technical failure whose file is still stored, with attempts left; a success,
+    a duplicate, a refused file or an item someone has to look at is never processed again."""
+    return (
+        status == ItemStatus.FAILED and reason in RETRIABLE and attempts < MAX_ATTEMPTS and stored
+    )
+
+
+def expired(created_at: dt.datetime, now: dt.datetime) -> bool:
+    return created_at + BATCH_TTL <= now
+
+
+def problem_kind(status: str, reason: str | None) -> str:
+    """Groups a problem row for its message: ARCHIVE_REFUSED, FILE_REFUSED (intake scan),
+    DUPLICATE, NOT_AN_INVOICE, PROCESSING_ERROR or CANCELLED."""
+    if status == ItemStatus.CANCELLED:
+        return "CANCELLED"
+    if reason == ItemReason.DUPLICATE_INVOICE:
+        return "DUPLICATE"
+    if reason in (ItemReason.NOT_AN_INVOICE, ItemReason.PROCESSING_ERROR):
+        return str(reason)
+    return "ARCHIVE_REFUSED" if reason in ARCHIVE_REASONS else "FILE_REFUSED"
 
 
 def progress(statuses: Iterable[str]) -> Progress:

@@ -55,7 +55,7 @@ class ImportBatch(TenantEntity, Base):
 class ImportBatchItem(TenantEntity, Base):
     """One file of a batch (a loose file, an archive entry, or a refused archive). Only a
     scanned CLEAN file is stored; `import_key` makes adding the same file twice one item.
-    `attempts`: processing runs so far (B-40b retries failed items on top of it)."""
+    `attempts`: processing runs so far, retries included (B-40b caps them)."""
 
     __tablename__ = "import_batch_items"
     __table_args__ = (
@@ -96,3 +96,5 @@ class ImportBatchItem(TenantEntity, Base):
     package_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # B-40b: when the current PROCESSING claim was taken; older than CLAIM_LEASE → taken over
+    claimed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)

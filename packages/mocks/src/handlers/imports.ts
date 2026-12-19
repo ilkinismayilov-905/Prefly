@@ -3,8 +3,9 @@
 // (the batch stays PROCESSING), a ZIP is FAILED with ARCHIVE_NOT_SUPPORTED, anything else
 // UNSUPPORTED_TYPE; no package is created. The real API expands ZIPs under strict limits,
 // scans every file and processes the items in the background (W-40 builds on the real API).
-import { http } from "msw";
+import { HttpResponse, http } from "msw";
 import { MockError } from "../domain/audit";
+import { tr } from "../i18n";
 import { id } from "../ids";
 import type { MockDb } from "../store";
 import {
@@ -83,6 +84,11 @@ export const importHandlers = (ctx: Ctx) => {
     editor(db, request);
     return batches; // the mock has one company
   };
+  const find = (db: MockDb, request: Request, batchId: unknown) => {
+    const b = visible(db, request).find((x) => x.id === batchId);
+    if (!b) throw notFound();
+    return b;
+  };
   return [
     http.post(
       "*/v1/import-batches",
@@ -145,11 +151,77 @@ export const importHandlers = (ctx: Ctx) => {
     ),
     http.get(
       "*/v1/import-batches/:batch_id",
+      route(ctx, ({ request, params }, db) => json(full(find(db, request, params.batch_id)))),
+    ),
+    // B-40b. shortcut: mock items fail only by refusal (never PROCESSING_ERROR), so a retry
+    // changes nothing; cancel turns QUEUED into CANCELLED.
+    http.post(
+      "*/v1/import-batches/:batch_id/retry-failed",
+      route(ctx, ({ request, params }, db) => json(full(find(db, request, params.batch_id)))),
+    ),
+    http.post(
+      "*/v1/import-batches/:batch_id/cancel-unstarted",
       route(ctx, ({ request, params }, db) => {
-        const b = visible(db, request).find((x) => x.id === params.batch_id);
-        if (!b) throw notFound();
+        const b = find(db, request, params.batch_id);
+        for (const i of b.items) if (i.status === "QUEUED") i.status = "CANCELLED";
         return json(full(b));
       }),
     ),
+    http.get(
+      "*/v1/import-batches/:batch_id/error-report",
+      route(ctx, ({ request, params }, db) => {
+        const b = find(db, request, params.batch_id);
+        const rows = b.items.flatMap((i, position) => {
+          const kind = KIND[i.status];
+          if (!kind) return [];
+          const reason = i.reason;
+          const row = { item_id: i.id, position, file_name: i.file_name, archive_name: null };
+          const message = tr(MESSAGE[kind]);
+          return [
+            { ...row, status: i.status, reason, kind, message, attempts: 0, retriable: false },
+          ];
+        });
+        if (new URL(request.url).searchParams.get("format") !== "csv") {
+          const kinds = [...new Set(rows.map((r) => r.kind))];
+          const by_kind = kinds.map((kind) => ({
+            kind,
+            count: rows.filter((r) => r.kind === kind).length,
+          }));
+          return json({
+            batch_id: b.id,
+            progress: summary(b).progress,
+            retriable: 0,
+            by_kind,
+            items: rows,
+          });
+        }
+        const head =
+          "position,file_name,archive_name,status,reason,kind,message,attempts,retriable";
+        const cells = rows.map((r) =>
+          [r.position, r.file_name, r.archive_name, r.status, r.reason, r.kind, r.message, 0, false]
+            .map(safeCell)
+            .join(","),
+        );
+        return new HttpResponse(`\uFEFF${[head, ...cells].join("\r\n")}\r\n`, {
+          headers: { "Content-Type": "text/csv; charset=utf-8" },
+        });
+      }),
+    ),
   ];
+};
+
+// The mock's FAILED items are refused files (no archive is unpacked, nothing is processed).
+const KIND: Partial<Record<Status, "FILE_REFUSED" | "CANCELLED">> = {
+  FAILED: "FILE_REFUSED",
+  CANCELLED: "CANCELLED",
+};
+const MESSAGE = {
+  FILE_REFUSED: { az: "Fayl qəbul edilmədi.", en: "The file was refused." },
+  CANCELLED: { az: "Emal başlamadan ləğv edildi.", en: "Cancelled before processing." },
+};
+/** Quoted; a leading =, +, -, @, tab or CR gets a ' so a spreadsheet never runs it. */
+const safeCell = (v: unknown) => {
+  const s = String(v ?? "");
+  const t = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${t.replaceAll('"', '""')}"`;
 };

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from payproof.domain.enums import Currency
-from payproof.domain.format import format_money, format_qty
+from payproof.domain.format import csv_cell, format_money, format_qty
 from payproof.domain.money import Money
 
 
@@ -39,3 +39,23 @@ def test_quantity_like_the_prototype(qty: str, text: str) -> None:
 def test_english_grouping(amount: str, qty: str, money_text: str, qty_text: str) -> None:
     assert format_money(Money(amount, Currency.AZN), en=True) == money_text
     assert format_qty(Decimal(qty), en=True) == qty_text
+
+
+@pytest.mark.parametrize(
+    ("value", "cell"),
+    [
+        ('=HYPERLINK("x")', '"\'=HYPERLINK(""x"")"'),
+        ("+1+1", '"\'+1+1"'),
+        ("-2+3", '"\'-2+3"'),
+        ("@SUM(A1)", '"\'@SUM(A1)"'),
+        ("\tcmd", '"\'\tcmd"'),
+        ("\rcmd", '"\'\rcmd"'),
+        ("invoice-1.pdf", '"invoice-1.pdf"'),
+        ("a=b.pdf", '"a=b.pdf"'),  # only the first character matters
+        ('a "b", c', '"a ""b"", c"'),  # quotes doubled, commas stay inside the cell
+        (None, '""'),
+        (3, '"3"'),
+    ],
+)
+def test_csv_cells_are_quoted_and_never_a_formula(value: object, cell: str) -> None:
+    assert csv_cell(value) == cell  # B-40b; the audit CSV uses the same rule
