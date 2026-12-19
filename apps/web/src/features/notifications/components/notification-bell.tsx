@@ -1,17 +1,19 @@
 "use client";
 
 import { formatDateTime } from "@payproof/api-client/format";
-import { notificationsText, shellText } from "@payproof/api-client/i18n";
+import { commentsText, notificationsText, shellText } from "@payproof/api-client/i18n";
 import { Bell, BellOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { focusComment } from "@/features/comments";
 import { cn } from "@/lib/utils";
 import { useMarkAllRead, useMarkRead, useNotifications } from "../queries";
 
 /** Topbar bell (prototype `notifPop`): unread count, newest first, click → package. */
 export function NotificationBell({ className }: { className: string }) {
   const [open, setOpen] = useState(false);
+  const deep = useRef<string | null>(null);
   const router = useRouter();
   const list = useNotifications();
   const read = useMarkRead();
@@ -39,6 +41,15 @@ export function NotificationBell({ className }: { className: string }) {
           align="end"
           sideOffset={8}
           aria-label={shellText.notifications}
+          // closing hands focus back to the bell, unless a mention is taking the reader to a comment
+          onCloseAutoFocus={(e) => {
+            const anchor = deep.current;
+            deep.current = null;
+            if (anchor) {
+              e.preventDefault();
+              focusComment(anchor);
+            }
+          }}
           className="bg-surface border-border shadow-3 z-50 flex max-h-[min(480px,calc(100dvh-80px))] w-[min(380px,calc(100vw-32px))] flex-col rounded-lg border"
         >
           <div className="border-border flex items-center justify-between gap-2 border-b px-4 py-3">
@@ -68,7 +79,13 @@ export function NotificationBell({ className }: { className: string }) {
                   onClick={() => {
                     if (!n.read_at) read.mutate(n.id);
                     setOpen(false);
-                    if (n.package) router.push(`/packages/${n.package.id}`);
+                    // a mention links to the exact comment: focused when the popover closes
+                    // (this package already open) or by the comment panel on arrival
+                    const { link } = n;
+                    if (link) {
+                      router.push(`/packages/${link.package_id}#${link.anchor}`);
+                      deep.current = link.anchor;
+                    } else if (n.package) router.push(`/packages/${n.package.id}`);
                   }}
                   className={cn(
                     "hover:bg-surface-2 focus-visible:bg-surface-2 border-border flex w-full gap-2 border-b px-4 py-3 text-left text-sm outline-none last:border-b-0",
@@ -84,6 +101,11 @@ export function NotificationBell({ className }: { className: string }) {
                   />
                   <span>
                     {!n.read_at && <span className="sr-only">{notificationsText.unread}</span>}
+                    {n.kind === "MENTION" && (
+                      <span className="bg-brand-50 text-brand mr-1.5 rounded-sm px-1.5 py-px text-[11px] font-bold">
+                        {commentsText.mention}
+                      </span>
+                    )}
                     {n.text}
                     <span className="text-text-3 block text-xs">
                       {formatDateTime(n.created_at)}
