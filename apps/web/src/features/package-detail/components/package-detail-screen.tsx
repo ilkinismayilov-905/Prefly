@@ -22,6 +22,7 @@ import { usePackage } from "../queries";
 import { groupChecks } from "../review";
 import { useWide } from "../use-wide";
 import { useCan } from "@/features/auth";
+import { CommentPanel } from "@/features/comments";
 import { CreateTaskDialog } from "@/features/tasks";
 import { ActivityPanel } from "./activity-panel";
 import { useApprovalFlow } from "./approval-flow";
@@ -297,6 +298,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
           }}
         />
       )}
+      <CommentPanel packageId={id} />
       <ActivityPanel
         packageId={id}
         invoiceNumber={p.invoice_number ?? t.packageFallback}
