@@ -56,6 +56,11 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/packages"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/documents"): P.EDIT_PACKAGE,
     ("POST", "/v1/documents/{document_id}/versions"): P.EDIT_PACKAGE,
+    # Smart Upload intake (B-39a): package editors only, never the read-only auditor
+    ("POST", "/v1/upload-sessions"): P.EDIT_PACKAGE,
+    ("GET", "/v1/upload-sessions/{session_id}/files"): P.EDIT_PACKAGE,
+    ("POST", "/v1/upload-sessions/{session_id}/files"): P.EDIT_PACKAGE,
+    ("DELETE", "/v1/upload-sessions/{session_id}/files/{file_id}"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/matches"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/validate"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/signature-review"): P.EDIT_PACKAGE,
