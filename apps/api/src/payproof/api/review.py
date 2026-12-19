@@ -1,7 +1,7 @@
 """Review actions on a package: order link suggestions and confirmation."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,8 +11,9 @@ from payproof.api.deps import Member, Session, require
 from payproof.core.errors import NotFound
 from payproof.domain.permissions import Permission
 from payproof.repositories.models import InvoicePackage
-from payproof.schemas.detail import MatchCandidate, PackageDetail
+from payproof.schemas.detail import AllocationView, MatchCandidate, PackageDetail
 from payproof.services import corrections, review
+from payproof.services.allocation_view import allocation_view
 from payproof.services.linking import confirm_link
 from payproof.services.package_detail import match_candidates, package_detail
 
@@ -36,11 +37,18 @@ async def visible_package(session: Session, package_id: uuid.UUID) -> InvoicePac
     return pkg
 
 
+@router.get("/packages/{package_id}/allocations")
+async def package_allocations(package_id: uuid.UUID, session: Session, _: Viewer) -> AllocationView:
+    """S-37: per order line ordered / received / invoiced / allocated / remaining."""
+    return await allocation_view(session, await visible_package(session, package_id))
+
+
 class ConfirmMatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     order_id: uuid.UUID
     expected_version: int = Field(ge=1)
+    mode: Literal["replace", "add", "remove"] = "replace"  # S-37
 
 
 @router.post("/packages/{package_id}/matches")
@@ -53,6 +61,7 @@ async def confirm_match(
         package_id=package_id,
         order_id=body.order_id,
         expected_version=body.expected_version,
+        mode=body.mode,
     )
     return await package_detail(session, package_id, viewer_role=member.role)
 

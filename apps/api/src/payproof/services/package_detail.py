@@ -112,6 +112,7 @@ async def package_detail(
             method=p.link_method,
             confirmed_by=ref(p.link_confirmed_by) if p.link_confirmed_by else None,
             candidates=await match_candidates(session, p),
+            orders=await _linked_orders(session, p),
         ),
         documents=[parts.document(doc, versions, ref) for doc, versions in docs if versions],
         fields=fields,
@@ -170,6 +171,12 @@ async def package_detail(
             and st.status in _DELETABLE,
         ),
     )
+
+
+async def _linked_orders(session: AsyncSession, p: InvoicePackage) -> list[d.LinkedOrder]:
+    ids = await reads.linked_order_ids(session, p)
+    po = await reads.order_numbers(session, ids)
+    return [d.LinkedOrder(order_id=i, po_number=po[i]) for i in ids if i in po]
 
 
 async def match_candidates(session: AsyncSession, p: InvoicePackage) -> list[d.MatchCandidate]:
