@@ -411,6 +411,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/upload-sessions/{session_id}/classify": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify the session's CLEAN files and return the grouping proposal
+         * @description B-39b. Kind from deterministic signals (file name, heading of the text layer); the AI only
+         *     suggests. No signal or disagreement → `UNKNOWN` until a person sets it. Kinds are kept on repeat.
+         */
+        post: operations["classifyUploadSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-sessions/{session_id}/proposal": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        /** The grouping proposal of the session (proposals only — a person confirms each group) */
+        get: operations["getUploadProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-sessions/{session_id}/files/{file_id}/kind": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+                file_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a file's kind by hand (recorded in the audit)
+         * @description Not CLEAN → 422; already in a package → 409, `details.reason = ALREADY_CONFIRMED`.
+         */
+        put: operations["setUploadFileKind"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-sessions/{session_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm one group — the package is created by the createPackage pipeline
+         * @description One invoice + customer + responsible (`owner_id`), optionally one order and delivery note of
+         *     exactly those kinds (`UNKNOWN`/`ATTACHMENT` → 422); createPackage checks apply. Idempotent per
+         *     invoice file: a repeat replays; other choices → 409 `details.reason = ALREADY_CONFIRMED`.
+         */
+        post: operations["confirmUploadGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/match-candidates": {
         parameters: {
             query?: never;
@@ -2024,6 +2149,76 @@ export interface components {
         UploadSessionFileList: {
             items: components["schemas"]["UploadSessionFile"][];
         };
+        /**
+         * @description Kind of an intake file (B-39b). `UNKNOWN` — no deterministic signal or conflicting signals;
+         *     never passed into a package until a person sets the kind. `ATTACHMENT` — not a package document.
+         * @enum {string}
+         */
+        UploadDocumentKind: "INVOICE" | "ORDER" | "DELIVERY_NOTE" | "ATTACHMENT" | "UNKNOWN";
+        /** @description `kind` null: not classified; `suggested_kind`: the AI's, shown, never decisive */
+        UploadClassifiedFile: {
+            file_id: components["schemas"]["Uuid"];
+            file_name: string;
+            kind: null | components["schemas"]["UploadDocumentKind"];
+            /** @enum {string|null} */
+            kind_source: "FILE_NAME" | "TEXT" | "MANUAL" | null;
+            suggested_kind: null | components["schemas"]["UploadDocumentKind"];
+            /** @description null — no calibrated estimate (never invented) */
+            confidence: null | string;
+            package_id: null | components["schemas"]["Uuid"];
+        };
+        /** @description `reason` — evidence: the same PO number, or the AI places both in one set */
+        UploadGroupLink: {
+            file_id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            kind: "ORDER" | "DELIVERY_NOTE";
+            /** @enum {string} */
+            reason: "PO_NUMBER" | "AI_SUGGESTION";
+        };
+        UploadCustomerCandidate: {
+            customer_id: components["schemas"]["Uuid"];
+            name: string;
+            reasons: ("VOEN" | "NAME" | "AI_SUGGESTION")[];
+        };
+        /** @description `CREATE` — needed to create; `APPROVAL` — optional now, the rule set blocks approval */
+        UploadMissingItem: {
+            /** @enum {string} */
+            item: "CUSTOMER" | "RESPONSIBLE" | "ORDER" | "DELIVERY_NOTE";
+            /** @enum {string} */
+            stage: "CREATE" | "APPROVAL";
+        };
+        UploadProposedGroup: {
+            invoice_file_id: components["schemas"]["Uuid"];
+            links: components["schemas"]["UploadGroupLink"][];
+            invoice_number: string | null;
+            po_number: string | null;
+            invoice_date: null | string;
+            /** @description Proposed only when all evidence names the same customer */
+            customer_id: null | components["schemas"]["Uuid"];
+            customer_candidates: components["schemas"]["UploadCustomerCandidate"][];
+            /** @description null — customer or its rule set unknown, so approval needs are unknown */
+            rule_set_version: null | number;
+            missing: components["schemas"]["UploadMissingItem"][];
+            package_id: null | components["schemas"]["Uuid"];
+        };
+        UploadUnassignedFile: {
+            file_id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            reason: "NOT_CLASSIFIED" | "UNKNOWN_KIND" | "ATTACHMENT" | "NO_MATCH" | "AMBIGUOUS";
+        };
+        /** @description One group per invoice — several invoices are never merged into one package. */
+        UploadProposal: {
+            files: components["schemas"]["UploadClassifiedFile"][];
+            groups: components["schemas"]["UploadProposedGroup"][];
+            unassigned: components["schemas"]["UploadUnassignedFile"][];
+        };
+        ConfirmUploadGroup: {
+            invoice_file_id: components["schemas"]["Uuid"];
+            customer_id: components["schemas"]["Uuid"];
+            owner_id: components["schemas"]["Uuid"];
+            order_file_id?: components["schemas"]["Uuid"];
+            delivery_file_id?: components["schemas"]["Uuid"];
+        };
         Job: {
             id: components["schemas"]["Uuid"];
             /** @enum {string} */
@@ -3630,6 +3825,159 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["UploadSessionNotFound"];
+        };
+    };
+    classifyUploadSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposal after classification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadProposal"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+        };
+    };
+    getUploadProposal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadProposal"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+        };
+    };
+    setUploadFileKind: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+                file_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: components["schemas"]["UploadDocumentKind"];
+                };
+            };
+        };
+        responses: {
+            /** @description The proposal after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadProposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    confirmUploadGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmUploadGroup"];
+            };
+        };
+        responses: {
+            /** @description Package created; extraction job queued (same body as createPackage) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listMatchCandidates: {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -875,6 +875,96 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+  /v1/upload-sessions/{session_id}/classify:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+    post:
+      tags: [intake]
+      operationId: classifyUploadSession
+      summary: Classify the session's CLEAN files and return the grouping proposal
+      description: |
+        B-39b. Kind from deterministic signals (file name, heading of the text layer); the AI only
+        suggests. No signal or disagreement → `UNKNOWN` until a person sets it. Kinds are kept on repeat.
+      responses:
+        "200":
+          description: The proposal after classification
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadProposal" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+  /v1/upload-sessions/{session_id}/proposal:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+    get:
+      tags: [intake]
+      operationId: getUploadProposal
+      summary: The grouping proposal of the session (proposals only — a person confirms each group)
+      responses:
+        "200":
+          description: Current proposal
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadProposal" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+  /v1/upload-sessions/{session_id}/files/{file_id}/kind:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+      - { name: file_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    put:
+      tags: [intake]
+      operationId: setUploadFileKind
+      summary: Set a file's kind by hand (recorded in the audit)
+      description: Not CLEAN → 422; already in a package → 409, `details.reason = ALREADY_CONFIRMED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { $ref: "#/components/schemas/UploadDocumentKind" }
+      responses:
+        "200":
+          description: The proposal after the change
+          content: { application/json: { schema: { $ref: "#/components/schemas/UploadProposal" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/upload-sessions/{session_id}/groups:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+    post:
+      tags: [intake]
+      operationId: confirmUploadGroup
+      summary: Confirm one group — the package is created by the createPackage pipeline
+      description: |
+        One invoice + customer + responsible (`owner_id`), optionally one order and delivery note of
+        exactly those kinds (`UNKNOWN`/`ATTACHMENT` → 422); createPackage checks apply. Idempotent per
+        invoice file: a repeat replays; other choices → 409 `details.reason = ALREADY_CONFIRMED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmUploadGroup" }
+      responses:
+        "202":
+          description: Package created; extraction job queued (same body as createPackage)
+          content: { application/json: { schema: { $ref: "#/components/schemas/JobAccepted" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/packages/{package_id}/match-candidates:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3530,6 +3620,113 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/UploadSessionFile" } }
+    UploadDocumentKind:
+      type: string
+      description: |
+        Kind of an intake file (B-39b). `UNKNOWN` — no deterministic signal or conflicting signals;
+        never passed into a package until a person sets the kind. `ATTACHMENT` — not a package document.
+      enum: [INVOICE, ORDER, DELIVERY_NOTE, ATTACHMENT, UNKNOWN]
+    UploadClassifiedFile:
+      type: object
+      additionalProperties: false
+      description: "`kind` null: not classified; `suggested_kind`: the AI's, shown, never decisive"
+      required: [file_id, file_name, kind, kind_source, suggested_kind, confidence, package_id]
+      properties:
+        file_id: { $ref: "#/components/schemas/Uuid" }
+        file_name: { type: string }
+        kind: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UploadDocumentKind" }] }
+        kind_source: { type: ["string", "null"], enum: [FILE_NAME, TEXT, MANUAL, null] }
+        suggested_kind:
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UploadDocumentKind" }]
+        confidence:
+          oneOf: [{ type: "null" }, { type: string, pattern: "^(0(\\.\\d{1,2})?|1(\\.0{1,2})?)$" }]
+          description: null — no calibrated estimate (never invented)
+        package_id: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Uuid" }] }
+    UploadGroupLink:
+      type: object
+      additionalProperties: false
+      description: "`reason` — evidence: the same PO number, or the AI places both in one set"
+      required: [file_id, kind, reason]
+      properties:
+        file_id: { $ref: "#/components/schemas/Uuid" }
+        kind: { type: string, enum: [ORDER, DELIVERY_NOTE] }
+        reason: { type: string, enum: [PO_NUMBER, AI_SUGGESTION] }
+    UploadCustomerCandidate:
+      type: object
+      additionalProperties: false
+      required: [customer_id, name, reasons]
+      properties:
+        customer_id: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        reasons: { type: array, items: { type: string, enum: [VOEN, NAME, AI_SUGGESTION] } }
+    UploadMissingItem:
+      type: object
+      additionalProperties: false
+      description: "`CREATE` — needed to create; `APPROVAL` — optional now, the rule set blocks approval"
+      required: [item, stage]
+      properties:
+        item: { type: string, enum: [CUSTOMER, RESPONSIBLE, ORDER, DELIVERY_NOTE] }
+        stage: { type: string, enum: [CREATE, APPROVAL] }
+    UploadProposedGroup:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          invoice_file_id,
+          links,
+          invoice_number,
+          po_number,
+          invoice_date,
+          customer_id,
+          customer_candidates,
+          rule_set_version,
+          missing,
+          package_id,
+        ]
+      properties:
+        invoice_file_id: { $ref: "#/components/schemas/Uuid" }
+        links: { type: array, items: { $ref: "#/components/schemas/UploadGroupLink" } }
+        invoice_number: { type: ["string", "null"] }
+        po_number: { type: ["string", "null"] }
+        invoice_date: { oneOf: [{ type: "null" }, { type: string, format: date }] }
+        customer_id:
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Uuid" }]
+          description: Proposed only when all evidence names the same customer
+        customer_candidates:
+          type: array
+          items: { $ref: "#/components/schemas/UploadCustomerCandidate" }
+        rule_set_version:
+          oneOf: [{ type: "null" }, { type: integer, minimum: 1 }]
+          description: null — customer or its rule set unknown, so approval needs are unknown
+        missing: { type: array, items: { $ref: "#/components/schemas/UploadMissingItem" } }
+        package_id: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Uuid" }] }
+    UploadUnassignedFile:
+      type: object
+      additionalProperties: false
+      required: [file_id, reason]
+      properties:
+        file_id: { $ref: "#/components/schemas/Uuid" }
+        reason:
+          { type: string, enum: [NOT_CLASSIFIED, UNKNOWN_KIND, ATTACHMENT, NO_MATCH, AMBIGUOUS] }
+    UploadProposal:
+      type: object
+      additionalProperties: false
+      required: [files, groups, unassigned]
+      description: One group per invoice — several invoices are never merged into one package.
+      properties:
+        files: { type: array, items: { $ref: "#/components/schemas/UploadClassifiedFile" } }
+        groups: { type: array, items: { $ref: "#/components/schemas/UploadProposedGroup" } }
+        unassigned: { type: array, items: { $ref: "#/components/schemas/UploadUnassignedFile" } }
+    ConfirmUploadGroup:
+      type: object
+      additionalProperties: false
+      required: [invoice_file_id, customer_id, owner_id]
+      properties:
+        invoice_file_id: { $ref: "#/components/schemas/Uuid" }
+        customer_id: { $ref: "#/components/schemas/Uuid" }
+        owner_id: { $ref: "#/components/schemas/Uuid" }
+        order_file_id: { $ref: "#/components/schemas/Uuid" }
+        delivery_file_id: { $ref: "#/components/schemas/Uuid" }
     Job:
       type: object
       additionalProperties: false
