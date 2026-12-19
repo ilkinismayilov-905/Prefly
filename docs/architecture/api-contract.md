@@ -45,6 +45,10 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `DELETE /v1/packages/{id}` | Heç vaxt təsdiqlənməmiş paketi silmək | operator | B-24 |
 | `POST /v1/packages/{id}/documents` | Sənəd yükləmək (multipart) → job; `additional=true` paketə ikinci/üçüncü `order` və ya `delivery` sənədi əlavə edir (faktura üçün 422) | operator, approver | B-13, S-37 |
 | `POST /v1/documents/{id}/versions` | Yeni sənəd versiyası → job | operator, approver | B-13 |
+| `POST /v1/upload-sessions` | Müvəqqəti yükləmə sessiyası (çağıranın, 24 saat); hələ paket sənədi deyil | operator, approver (`EDIT_PACKAGE`) | B-39a |
+| `GET /v1/upload-sessions/{id}/files` | Sessiyanın faylları və skan vəziyyəti (yalnız metadata) | sessiyanın sahibi | B-39a |
+| `POST /v1/upload-sessions/{id}/files` | 1–20 fayl (multipart `files`); hər fayl `CLEAN` / `QUARANTINED` / `REJECTED` + `reason`; yalnız `CLEAN` saxlanılır | sessiyanın sahibi | B-39a |
+| `DELETE /v1/upload-sessions/{id}/files/{file_id}` | Faylı sessiyadan silmək (saxlanmış nüsxə də silinir) | sessiyanın sahibi | B-39a |
 | `GET /v1/documents/versions/{id}/file` | Qısa ömürlü (5 dəq) imzalı link | hamı | B-13 |
 | `GET /v1/jobs/{id}` | Emal vəziyyəti | hamı | B-14 |
 | `GET /v1/packages/{id}/match-candidates` | Sifariş namizədləri + səbəb | hamı | B-16 |

@@ -26,6 +26,7 @@ Kodda bir yerdə: `apps/api/src/payproof/domain/permissions.py` — `Permission`
 ## Fayllar
 - Ölçü limiti (20 MB), səhifə limiti (50), icazəli MIME: PDF, PNG, JPEG, CSV, XLSX — **məzmuna görə** yoxlanır (magic bytes), uzantıya görə yox.
 - Makro və sənəd daxili kod icra edilmir; XLSX yalnız data kimi oxunur.
+- Smart Upload qəbulu (B-39a, `services/intake_scan.py`): zədələnmiş, şifrəli, aktiv məzmunlu (PDF JavaScript/Launch/XFA, makro, ActiveX, skript), daxili fayllı, icra olunan və ya zip-bomba fayl `QUARANTINED` olur — saxlanılmır, təsnif edilmir, önizlənmir; dəstəklənməyən (ZIP daxil) `REJECTED` + səbəb kodu. Müvəqqəti sessiya üzvə və şirkətə bağlıdır, 24 saatdan sonra bağlanır, saxlanmış faylları daxili job silir. Loglara yalnız ID və səbəb kodu yazılır.
 - Storage özəldir; endirmə yalnız 5 dəqiqəlik imzalı link ilə, icazə yoxlamasından sonra.
 - `sha256` ilə paket daxilində dublikat aşkarlanır.
 
