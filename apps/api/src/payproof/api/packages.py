@@ -2,6 +2,7 @@
 
 import datetime as dt
 import uuid
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -15,6 +16,7 @@ from payproof.domain.permissions import Permission
 from payproof.schemas import packages as s
 from payproof.schemas.auth import UserRef
 from payproof.schemas.detail import PackageDetail
+from payproof.schemas.metrics import Dashboard
 from payproof.services import duplicates, package_list
 from payproof.services.dashboard import build_dashboard
 from payproof.services.package_detail import package_detail
@@ -34,9 +36,33 @@ def _statuses(raw: str | None) -> frozenset[PackageStatus]:
         raise DomainError(details={"fields": [{"loc": ["query", "status"]}]}) from None
 
 
-@router.get("/dashboard", response_model=s.Dashboard, tags=["dashboard"])
-async def get_dashboard(session: Session, _: Viewer) -> s.Dashboard:
-    return await build_dashboard(session, now=dt.datetime.now(dt.UTC))
+def _filters(
+    status: str | None = None,
+    customer_id: uuid.UUID | None = None,
+    owner_id: uuid.UUID | None = None,
+    issue: Annotated[str | None, Query(pattern=r"^R-0(0[1-9]|10)$")] = None,
+    date_from: Annotated[dt.date | None, Query(alias="from")] = None,
+    date_to: Annotated[dt.date | None, Query(alias="to")] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+) -> package_list.ListQuery:
+    """The list filters; the dashboard takes the same ones, so its counts match the list."""
+    return package_list.ListQuery(
+        statuses=_statuses(status),
+        customer_id=customer_id,
+        owner_id=owner_id,
+        issue=issue,
+        date_from=date_from,
+        date_to=date_to,
+        q=q,
+    )
+
+
+Filters = Annotated[package_list.ListQuery, Depends(_filters)]
+
+
+@router.get("/dashboard", response_model=Dashboard, tags=["dashboard"])
+async def get_dashboard(session: Session, _: Viewer, f: Filters) -> Dashboard:
+    return await build_dashboard(session, now=dt.datetime.now(dt.UTC), query=f)
 
 
 @router.get("/packages/{package_id}", response_model=PackageDetail)
@@ -48,29 +74,12 @@ async def get_package(package_id: uuid.UUID, session: Session, member: Viewer) -
 async def list_packages(
     session: Session,
     _: Viewer,
-    status: str | None = None,
-    customer_id: uuid.UUID | None = None,
-    owner_id: uuid.UUID | None = None,
-    issue: Annotated[str | None, Query(pattern=r"^R-0(0[1-9]|10)$")] = None,
-    date_from: Annotated[dt.date | None, Query(alias="from")] = None,
-    date_to: Annotated[dt.date | None, Query(alias="to")] = None,
-    q: Annotated[str | None, Query(max_length=100)] = None,
+    f: Filters,
     sort: Annotated[str, Query(pattern=SORT_PATTERN)] = "-updated_at",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     cursor: str | None = None,
 ) -> s.PackagePage:
-    query = package_list.ListQuery(
-        statuses=_statuses(status),
-        customer_id=customer_id,
-        owner_id=owner_id,
-        issue=issue,
-        date_from=date_from,
-        date_to=date_to,
-        q=q,
-        sort=sort,
-        limit=limit,
-        cursor=cursor,
-    )
+    query = replace(f, sort=sort, limit=limit, cursor=cursor)
     return package_list.page(await load_states(session), query)
 
 
