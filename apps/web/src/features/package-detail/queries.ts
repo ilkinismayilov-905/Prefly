@@ -39,3 +39,18 @@ export const useDocumentFile = (versionId: string) =>
       ),
     staleTime: 4 * 60_000, // refetch before the link expires
   });
+
+/** Per-line balances (ordered, received, previously invoiced, allocated, remaining); read-only. */
+export const allocationKey = (id: string) => ["packages", "allocations", id] as const;
+
+export const useAllocations = (id: string) =>
+  useQuery({
+    queryKey: allocationKey(id),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/packages/{package_id}/allocations", {
+          params: { path: { package_id: id } },
+          signal,
+        }),
+      ),
+  });
