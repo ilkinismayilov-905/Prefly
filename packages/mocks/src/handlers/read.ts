@@ -76,7 +76,16 @@ function sortKey(
 export const readHandlers = (ctx: Ctx) => [
   http.get(
     "*/v1/dashboard",
-    route(ctx, ({ request }, db) => (currentUser(db, request), json(dashboard(db)))),
+    route(ctx, ({ request }, db) => {
+      currentUser(db, request);
+      const rows = filterPackages(db, new URL(request.url).searchParams); // same filters as the list
+      return json(
+        dashboard(
+          db,
+          rows.map((r) => r.p),
+        ),
+      );
+    }),
   ),
   http.get(
     "*/v1/packages",

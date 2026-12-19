@@ -9,6 +9,15 @@ describe("read handlers", () => {
     assertSchema("Dashboard", await unwrap(api.GET("/v1/dashboard")));
   });
 
+  it("dashboard takes the list filters: counts match the filtered list (0.15.0)", async () => {
+    const api = await as("u1");
+    const query = { status: ["NEEDS_FIX" as const], issue: "R-005" as const };
+    const d = await unwrap(api.GET("/v1/dashboard", { params: { query } }));
+    const page = await unwrap(api.GET("/v1/packages", { params: { query } }));
+    expect(d.package_count).toBe(page.total_count);
+    expect(d.status_counts.NEEDS_FIX).toBe(1);
+  });
+
   it("lists packages filtered by several statuses, sorted by problem age", async () => {
     const api = await as("u1");
     const page = await unwrap(
