@@ -98,14 +98,18 @@ async def order_numbers(session: AsyncSession, order_ids: Ids) -> dict[uuid.UUID
 
 
 async def linked_order_ids(session: AsyncSession, pkg: InvoicePackage) -> list[uuid.UUID]:
-    """Primary order first, then the other linked orders by link time (S-37)."""
+    """Primary order first, then the other linked orders by link time (S-37). The package
+    row gates the link: without a primary order nothing is linked, so a `package_orders` row
+    alone (or a stale package object) can never turn an unconfirmed link into PASS."""
+    if pkg.order_id is None:
+        return []
     q = (
         select(PackageOrder.order_id)
         .where(PackageOrder.package_id == pkg.id)
         .order_by(PackageOrder.created_at, PackageOrder.id)
     )
     others = [o for o in await session.scalars(q) if o != pkg.order_id]
-    return [pkg.order_id, *others] if pkg.order_id else others
+    return [pkg.order_id, *others]
 
 
 async def latest_deliveries(session: AsyncSession, package_id: uuid.UUID) -> list[DeliveryNote]:

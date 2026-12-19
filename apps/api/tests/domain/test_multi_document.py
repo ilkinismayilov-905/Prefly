@@ -84,3 +84,11 @@ def test_note_problems_stay_visible_after_merging() -> None:
     assert unsure is not None and unsure.signed is None  # a person reviews it (R-008)
     unread = delivery(no="TS-9", lines=(DeliveryLine("GY-1L", None),))
     assert merge_deliveries([TS1, unread], POS, BUYER).lines[0].qty is None  # type: ignore[union-attr]
+
+
+def test_no_order_and_no_note_stay_unknown_never_pass() -> None:
+    """Regression: nothing linked merges to nothing, so the rules cannot PASS."""
+    order, note = merge_orders([], AZN, BUYER), merge_deliveries([], [], BUYER)
+    assert order is None and note is None
+    got = {c.rule_id: c.outcome for c in evaluate(snapshot(order=order, delivery=note))}
+    assert all(got[r] is O.UNKNOWN for r in ("R-002", "R-003", "R-004", "R-005", "R-006"))

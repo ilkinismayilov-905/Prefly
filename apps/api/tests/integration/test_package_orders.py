@@ -106,3 +106,17 @@ async def test_confirming_another_order_replaces_the_primary_row(
     rows = await db.scalars(select(PackageOrder).where(PackageOrder.package_id == m.package.id))
     assert [(r.order_id, r.linked_by) for r in rows] == [(other.id, a.user.id)]
     assert await linked_order_ids(db, m.package) == [other.id]
+
+
+async def test_without_a_primary_order_no_row_links_anything(db: AsyncSession, a: Tenant) -> None:
+    """Regression: the package row gates the link; a `package_orders` row alone (stale
+    package in memory, or a stray row) never makes the snapshot see an order."""
+    m = await make_matched_package(db, a)
+    stray = PackageOrder(
+        company_id=a.company.id, package_id=m.package.id, order_id=m.package.order_id
+    )
+    await add(db, stray)
+    m.package.order_id, m.package.link_method = None, None
+    await db.flush()
+    bind_tenant(db, a.company.id)
+    assert await linked_order_ids(db, m.package) == []
