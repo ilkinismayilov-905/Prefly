@@ -33,6 +33,13 @@ class ResolutionTask(TenantEntity, Base):
             unique=True,
             postgresql_where=text("status <> 'RESOLVED' AND deleted_at IS NULL"),
         ),
+        # B-41: tasks of a filtered package set (dashboard metrics, task progress); tenant first
+        Index(
+            "ix_resolution_tasks_company_id_package_id",
+            "company_id",
+            "package_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
     )
 
     number: Mapped[str] = mapped_column(Text)  # human-facing "T-124"
