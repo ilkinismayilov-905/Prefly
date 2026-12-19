@@ -246,6 +246,7 @@ export const shellText: En<"shellText"> = {
   nav: {
     overview: "Overview",
     packages: "Invoice packages",
+    imports: "Bulk import",
     tasks: "Tasks",
     customers: "Customers",
     rules: "Customer rules",

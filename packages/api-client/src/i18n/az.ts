@@ -259,6 +259,7 @@ export const shellText = {
   nav: {
     overview: "İcmal",
     packages: "Faktura paketləri",
+    imports: "Kütləvi idxal",
     tasks: "Tapşırıqlar",
     customers: "Müştərilər",
     rules: "Müştəri qaydaları",

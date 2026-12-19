@@ -1,5 +1,5 @@
 import { mockIds } from "@payproof/mocks";
-import { screen, within, waitFor } from "@testing-library/react";
+import { cleanup, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { setToken } from "@/lib/auth";
@@ -24,6 +24,19 @@ test("marks the current section, including its detail pages", () => {
     "href",
     "/audit",
   );
+});
+
+test("bulk import is offered to who may edit packages, not to the auditor", async () => {
+  renderWithQuery(<Sidebar collapsed={false} />);
+  expect(await screen.findByRole("link", { name: "Kütləvi idxal" })).toHaveAttribute(
+    "href",
+    "/imports",
+  );
+  cleanup();
+  setToken(`mock.${mockIds.user("u5")}`);
+  renderWithQuery(<Sidebar collapsed={false} />);
+  await screen.findByText("A Distribusiya MMC");
+  expect(screen.queryByRole("link", { name: "Kütləvi idxal" })).not.toBeInTheDocument();
 });
 
 test("shows the open task count and the company from /v1/me", async () => {

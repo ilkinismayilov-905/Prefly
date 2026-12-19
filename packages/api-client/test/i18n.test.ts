@@ -120,6 +120,7 @@ describe("login, shell and action texts", () => {
     "Yığ",
     "Genişləndir",
     "Paket axtar",
+    "Kütləvi idxal",
     "Bildirişlər tezliklə",
     "Çıxış",
     "Sil",
