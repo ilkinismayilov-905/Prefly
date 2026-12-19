@@ -46,7 +46,7 @@ test("discrepancies come first, then the full comparison and the documents", asy
   const regions = within(docs.parentElement!).getAllByRole("region");
   expect(
     regions.map((r) => r.getAttribute("aria-labelledby") && r.querySelector("h2")?.textContent),
-  ).toEqual(["Uyğunsuzluqlar", "Müqayisə", "Sənədlər və versiyalar"]);
+  ).toEqual(["Uyğunsuzluqlar", "Müqayisə", "Bölgü: sətir üzrə qalıq", "Sənədlər və versiyalar"]);
 });
 
 test("PROCESSING: only the banner and history, no results yet", async () => {

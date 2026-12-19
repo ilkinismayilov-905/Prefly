@@ -27,20 +27,29 @@ import { UploadRefusal, type Refusal } from "./upload-refusal";
 import { UploadStages } from "./upload-stages";
 
 type Pkg = Schemas["PackageDetail"];
-type UploadType = "invoice" | "delivery";
+type UploadType = "invoice" | "delivery" | "order";
 
 interface Props {
   pkg: Pkg;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialType: UploadType;
+  /** Start as another order/delivery note of the package instead of a new version. */
+  initialAdditional?: boolean;
 }
 
 const newKey = () => crypto.randomUUID();
 
 /** Upload a document (a new version when the package has one): accepted → processed → extracted → checked. */
-export function UploadDialog({ pkg, open, onOpenChange, initialType }: Props) {
+export function UploadDialog({
+  pkg,
+  open,
+  onOpenChange,
+  initialType,
+  initialAdditional = false,
+}: Props) {
   const [type, setType] = useState<UploadType>(initialType);
+  const [extra, setExtra] = useState(initialAdditional);
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState(newKey); // one per intent: a retry of the same file reuses it
   const [missing, setMissing] = useState(false);
@@ -54,9 +63,12 @@ export function UploadDialog({ pkg, open, onOpenChange, initialType }: Props) {
   const typeId = useId();
   const changed = usePackageChangedSince(pkg.id, pkg.version);
   const mock = demoFiles();
-  const doc = pkg.documents.find((d) => d.type === type);
+  // an order is only ever added (several POs); a delivery note is a version unless "additional"
+  const additional = type === "order" || (type === "delivery" && extra);
+  const doc = additional ? undefined : pkg.documents.find((d) => d.type === type);
   const existing = pkg.documents.flatMap((d) => [d.current, ...d.history].map((v) => v.file_name));
-  const samples = mock ? samplesFor(pkg.invoice_number ?? "", type, existing) : [];
+  const samples =
+    mock && type !== "order" ? samplesFor(pkg.invoice_number ?? "", type, existing) : [];
   const status = job.data?.status;
   // polling that cannot reach the job is final too: the dialog must stay closable
   const ended = status === "FAILED" || job.isError;
@@ -101,6 +113,7 @@ export function UploadDialog({ pkg, open, onOpenChange, initialType }: Props) {
         expectedVersion: pkg.version,
         idempotencyKey: key,
         documentId: doc?.id,
+        additional,
       },
       {
         onSuccess: (accepted) => setJobId(accepted.job_id),
@@ -170,7 +183,18 @@ export function UploadDialog({ pkg, open, onOpenChange, initialType }: Props) {
                           : documentTypeLabel[t]}
                       </option>
                     ))}
+                    <option value="order">{uploadText.addOrderOption}</option>
                   </select>
+                  {type === "delivery" && pkg.documents.some((d) => d.type === "delivery") && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={extra}
+                        onChange={(e) => setExtra(e.target.checked)}
+                      />
+                      {uploadText.additional}
+                    </label>
+                  )}
                   <FilePicker
                     samples={samples}
                     mock={mock}

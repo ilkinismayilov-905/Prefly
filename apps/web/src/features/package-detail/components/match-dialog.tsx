@@ -32,6 +32,7 @@ export function MatchDialog({
 }) {
   const { candidates } = pkg.link;
   const [picked, setPicked] = useState(candidates.length === 1 ? candidates[0]!.order_id : "");
+  const [mode, setMode] = useState<"replace" | "add">("replace");
   const [missing, setMissing] = useState(false);
   const confirm = useConfirmMatch(pkg.id);
   const focus = useRestoreFocus();
@@ -42,7 +43,7 @@ export function MatchDialog({
     if (!picked) return setMissing(true);
     const po = candidates.find((c) => c.order_id === picked)?.po_number;
     confirm.mutate(
-      { order_id: picked, expected_version: pkg.version },
+      { order_id: picked, expected_version: pkg.version, mode },
       {
         onSuccess: (next) => {
           onOpenChange(false);
@@ -116,6 +117,22 @@ export function MatchDialog({
                 <CircleAlert aria-hidden className="size-4" />
                 {t.pickOne}
               </p>
+            )}
+            {candidates.length > 0 && pkg.link.order_id && (
+              <fieldset className="flex flex-wrap gap-4 text-sm">
+                <legend className="mb-1 font-semibold">{t.mode}</legend>
+                {(["replace", "add"] as const).map((m) => (
+                  <label key={m} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="match-mode"
+                      checked={mode === m}
+                      onChange={() => setMode(m)}
+                    />
+                    {m === "add" ? t.modeAdd : t.modeReplace}
+                  </label>
+                ))}
+              </fieldset>
             )}
             <p className="text-text-3 text-xs">{detailText.matchDisclaimer}</p>
             {process.env.NEXT_PUBLIC_API_MOCK === "1" && invoice && poField?.evidence && (

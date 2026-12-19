@@ -27,7 +27,8 @@ import type { SourceSelection } from "./evidence-pane";
 type Pkg = Schemas["PackageDetail"];
 type DocType = Schemas["DocumentType"];
 /** Absent: the role may not upload (the server checks it again). */
-type OnUpload = ((type: "invoice" | "delivery") => void) | undefined;
+type OnUpload =
+  ((type: "invoice" | "delivery" | "order", additional?: boolean) => void) | undefined;
 
 // absent for a role that may not upload: nothing to offer, the server checks again anyway
 const UploadButton = ({ label, onClick }: { label: string; onClick?: () => void }) =>
@@ -51,6 +52,24 @@ const Tag = ({ children }: { children: ReactNode }) => (
     {children}
   </span>
 );
+
+/** Every order linked to the package (several POs), the primary first. */
+function LinkedOrders({ pkg }: { pkg: Pkg }) {
+  const orders = pkg.link.orders ?? [];
+  if (orders.length < 2) return null;
+  return (
+    <section aria-label={d.linkedOrders} className="text-sm">
+      <h3 className="mb-1 font-bold">{d.linkedOrders}</h3>
+      <ul className="flex flex-wrap gap-1.5">
+        {orders.map((o, i) => (
+          <li key={o.order_id}>
+            <Tag>{i === 0 ? `${o.po_number} (${d.primary})` : o.po_number}</Tag>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function Missing({ type, pkg, onUpload }: { type: DocType; pkg: Pkg; onUpload: OnUpload }) {
   // R-007 is the only document rule; "no document" must never read as "document unreadable"
@@ -86,17 +105,21 @@ function Missing({ type, pkg, onUpload }: { type: DocType; pkg: Pkg; onUpload: O
 function DocumentCard({
   doc,
   pkg,
+  index,
   onUpload,
   onView,
 }: {
   doc: Schemas["Document"];
+  /** 1-based position among documents of the same type. */
+  index: number;
   pkg: Pkg;
   onUpload: OnUpload;
   onView: (selection: SourceSelection) => void;
 }) {
   const v = doc.current;
   const Icon = ICON[doc.type];
-  const label = documentTypeLabel[doc.type];
+  const typeLabel = documentTypeLabel[doc.type];
+  const label = index > 1 ? d.additionalOf(typeLabel, index) : typeLabel;
   const awaitingLink = doc.type === "order" && !pkg.link.confirmed;
   return (
     <article aria-label={label} className="border-border bg-surface rounded-md border p-3">
@@ -138,7 +161,7 @@ function DocumentCard({
         {doc.type !== "order" && onUpload && (
           <UploadButton
             label={d.newVersion}
-            onClick={onUpload && (() => onUpload(doc.type as "invoice" | "delivery"))}
+            onClick={() => onUpload(doc.type as "invoice" | "delivery")}
           />
         )}
       </div>
@@ -180,14 +203,30 @@ export function DocumentsPanel({
 }) {
   return (
     <Panel title={t.documents} className="flex flex-col gap-3 [grid-area:docs]">
-      {TYPES.map((type) => {
-        const doc = pkg.documents.find((x) => x.type === type);
-        return doc ? (
-          <DocumentCard key={type} doc={doc} pkg={pkg} onUpload={onUpload} onView={onView} />
+      {TYPES.flatMap((type) => {
+        const docs = pkg.documents.filter((x) => x.type === type);
+        return docs.length ? (
+          docs.map((doc, i) => (
+            <DocumentCard
+              key={doc.id}
+              doc={doc}
+              pkg={pkg}
+              index={i + 1}
+              onUpload={onUpload}
+              onView={onView}
+            />
+          ))
         ) : (
           <Missing key={type} type={type} pkg={pkg} onUpload={onUpload} />
         );
       })}
+      <LinkedOrders pkg={pkg} />
+      {onUpload && (
+        <div className="flex flex-wrap gap-1.5">
+          <UploadButton label={d.addOrder} onClick={() => onUpload("order", true)} />
+          <UploadButton label={d.addDelivery} onClick={() => onUpload("delivery", true)} />
+        </div>
+      )}
       {/* AI does extraction only; a prepared mock result must never pass for live AI analysis */}
       {process.env.NEXT_PUBLIC_API_MOCK === "1" && (
         <p className="text-text-3 flex gap-1.5 text-xs">
