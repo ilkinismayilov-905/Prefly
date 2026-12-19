@@ -5,6 +5,7 @@ from payproof.repositories import base as _tenant_guard  # noqa: F401
 from payproof.repositories.models.allocations import Allocation
 from payproof.repositories.models.approvals import ApprovalRecord, ExportRecord
 from payproof.repositories.models.audit import AuditEvent
+from payproof.repositories.models.comments import Comment, CommentRevision
 from payproof.repositories.models.customers import Customer, RequirementSet
 from payproof.repositories.models.decisions import PackageDecision
 from payproof.repositories.models.documents import Document, DocumentVersion
@@ -30,6 +31,8 @@ __all__ = [
     "ApprovalRecord",
     "AuditEvent",
     "CheckResult",
+    "Comment",
+    "CommentRevision",
     "Company",
     "Customer",
     "DeliveryNote",
