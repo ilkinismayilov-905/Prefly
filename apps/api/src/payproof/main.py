@@ -10,6 +10,7 @@ from payproof.api import (
     audit,
     auth,
     customers,
+    decisions,
     demo,
     documents,
     events,
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(review.router, prefix="/v1")
     app.include_router(tasks.router, prefix="/v1")
     app.include_router(approval.router, prefix="/v1")
+    app.include_router(decisions.router, prefix="/v1")
     app.include_router(export.router, prefix="/v1")
     app.include_router(customers.router, prefix="/v1")
     app.include_router(notifications.router, prefix="/v1")

@@ -69,6 +69,10 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/customers/{customer_id}/archive"): P.MANAGE_CUSTOMERS,
     ("POST", "/v1/customers/{customer_id}/restore"): P.MANAGE_CUSTOMERS,
     ("POST", "/v1/packages/{package_id}/approve"): P.APPROVE_PACKAGE,
+    ("GET", "/v1/packages/{package_id}/decisions"): P.VIEW,
+    ("POST", "/v1/packages/{package_id}/return-for-revision"): P.APPROVE_PACKAGE,
+    ("POST", "/v1/packages/{package_id}/reject"): P.APPROVE_PACKAGE,
+    ("POST", "/v1/packages/{package_id}/resubmit"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/export"): P.EXPORT_PACKAGE,
     ("DELETE", "/v1/packages/{package_id}"): P.DELETE_PACKAGE,
 }
