@@ -536,6 +536,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/upload-sessions/{session_id}/import-batches": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import the session's files not yet in a package as a batch (as createImportBatch) */
+        post: operations["createImportBatchFromSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-batches": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** The company's import batches, newest first, with progress counters (EDIT_PACKAGE) */
+        get: operations["listImportBatches"];
+        put?: never;
+        /**
+         * Import 1–20 files (PDF, image, CSV, XLSX or ZIP) as a batch of invoices (EDIT_PACKAGE)
+         * @description B-40a. A ZIP is expanded under strict limits (security.md); an unsafe one is ONE `FAILED` item,
+         *     never partly trusted. Every file passes the intake scan; the same name + content is one item.
+         *     Quotas → 422 `details.reason` = `BATCH_TOO_LARGE` | `TENANT_QUOTA`, `details.limit`. A worker
+         *     creates one package per invoice via createPackage; it never approves or exports.
+         */
+        post: operations["createImportBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** One batch with progress counters and every item's status and reason (EDIT_PACKAGE) */
+        get: operations["getImportBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/match-candidates": {
         parameters: {
             query?: never;
@@ -2218,6 +2307,67 @@ export interface components {
             owner_id: components["schemas"]["Uuid"];
             order_file_id?: components["schemas"]["Uuid"];
             delivery_file_id?: components["schemas"]["Uuid"];
+        };
+        /**
+         * @description READY — package created; DUPLICATE — none created; CANCELLED — reserved (B-40b)
+         * @enum {string}
+         */
+        ImportItemStatus: "QUEUED" | "PROCESSING" | "READY" | "DUPLICATE" | "NEEDS_REVIEW" | "FAILED" | "CANCELLED";
+        /** @description An archive, processing or intake scan reason */
+        ImportItemReason: components["schemas"]["UploadScanReason"] | ("ARCHIVE_CORRUPT" | "ARCHIVE_TOO_LARGE" | "EMPTY_ARCHIVE" | "PATH_TRAVERSAL" | "SYMLINK" | "NESTED_ARCHIVE" | "TOO_MANY_FILES" | "TOTAL_TOO_LARGE" | "ENTRY_TOO_LARGE" | "COMPRESSION_RATIO" | "TIME_BUDGET" | "DUPLICATE_NAME" | "ENCRYPTED_ENTRY" | "DUPLICATE_INVOICE" | "NOT_AN_INVOICE" | "PROCESSING_ERROR");
+        /** @description Metadata and outcome only; `reason` set for DUPLICATE, NEEDS_REVIEW, FAILED */
+        ImportBatchItem: {
+            id: components["schemas"]["Uuid"];
+            /** @description Sanitized base name (no path) */
+            file_name: string;
+            archive_name: null | string;
+            size_bytes: number;
+            sha256: string;
+            status: components["schemas"]["ImportItemStatus"];
+            reason: null | components["schemas"]["ImportItemReason"];
+            package_id: null | components["schemas"]["Uuid"];
+        };
+        /** @description Computed from the items when read, never stored */
+        ImportBatchProgress: {
+            total: number;
+            queued: number;
+            processing: number;
+            ready: number;
+            duplicate: number;
+            needs_review: number;
+            failed: number;
+            cancelled: number;
+            done: number;
+        };
+        ImportBatchSummary: {
+            id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            source: "UPLOAD" | "SESSION";
+            customer_id: components["schemas"]["Uuid"];
+            owner_id: components["schemas"]["Uuid"];
+            created_by: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description COMPLETED — none open
+             * @enum {string}
+             */
+            state: "PROCESSING" | "COMPLETED";
+            progress: components["schemas"]["ImportBatchProgress"];
+        };
+        /** @description The batch, the session it came from and every item in arrival order */
+        ImportBatch: {
+            batch: components["schemas"]["ImportBatchSummary"];
+            upload_session_id: null | components["schemas"]["Uuid"];
+            items: components["schemas"]["ImportBatchItem"][];
+        };
+        ImportBatchList: {
+            items: components["schemas"]["ImportBatchSummary"][];
+            next_cursor: string | null;
+        };
+        CreateImportBatchFromSession: {
+            customer_id: components["schemas"]["Uuid"];
+            owner_id: components["schemas"]["Uuid"];
         };
         Job: {
             id: components["schemas"]["Uuid"];
@@ -3978,6 +4128,162 @@ export interface operations {
             404: components["responses"]["UploadSessionNotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    createImportBatchFromSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateImportBatchFromSession"];
+            };
+        };
+        responses: {
+            /** @description The batch with its items (processing runs in the background) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listImportBatches: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createImportBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    customer_id: components["schemas"]["Uuid"];
+                    owner_id: components["schemas"]["Uuid"];
+                    files: Blob[];
+                };
+            };
+        };
+        responses: {
+            /** @description The batch with its items (processing runs in the background) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["FileTooLarge"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getImportBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatch"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listMatchCandidates: {

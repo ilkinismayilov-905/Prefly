@@ -53,6 +53,10 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `GET /v1/upload-sessions/{id}/proposal` | Qruplaşdırma təklifi: hər faktura ayrı qrup, sübut (PO, VÖEN, ad, AI), çatışmayanlar (`CREATE` / `APPROVAL`) | sessiyanın sahibi | B-39b |
 | `PUT /v1/upload-sessions/{id}/files/{file_id}/kind` | Növü əl ilə təyin et (audit); paketə ötürülmüş fayl → 409 `ALREADY_CONFIRMED` | sessiyanın sahibi | B-39b |
 | `POST /v1/upload-sessions/{id}/groups` | Bir qrupu təsdiqlə → mövcud `createPackage` xətti (202 `JobAccepted`); faktura faylı üzrə idempotent | sessiyanın sahibi | B-39b |
+| `POST /v1/import-batches` | Kütləvi idxal: 1–20 fayl/ZIP (multipart `customer_id`, `owner_id`, `files`) → `ImportBatch` (201); təhlükəli ZIP bütövlükdə bir `FAILED` element; kvota → 422 `BATCH_TOO_LARGE` \| `TENANT_QUOTA` | operator, approver, admin (`EDIT_PACKAGE`) | B-40a |
+| `POST /v1/upload-sessions/{id}/import-batches` | Sessiyanın fayllarından batch (`customer_id`, `owner_id`) | sessiyanın sahibi | B-40a |
+| `GET /v1/import-batches` | Şirkətin batch-ləri (yenidən köhnəyə, `limit`/`cursor`), sayğaclar elementlərdən hesablanır | `EDIT_PACKAGE` | B-40a |
+| `GET /v1/import-batches/{id}` | Bir batch: sayğaclar + hər elementin statusu (`QUEUED`…`CANCELLED`) və səbəbi; idxal heç vaxt təsdiq/ixrac etmir | `EDIT_PACKAGE` | B-40a |
 | `GET /v1/documents/versions/{id}/file` | Qısa ömürlü (5 dəq) imzalı link | hamı | B-13 |
 | `GET /v1/jobs/{id}` | Emal vəziyyəti | hamı | B-14 |
 | `GET /v1/packages/{id}/match-candidates` | Sifariş namizədləri + səbəb | hamı | B-16 |
