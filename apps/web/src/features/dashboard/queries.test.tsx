@@ -2,7 +2,7 @@ import { formatMoney } from "@payproof/api-client/format";
 import { mockIds } from "@payproof/mocks";
 import { waitFor } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
-import { useAttentionPackages } from "@/features/packages";
+import { useAttentionPackages, usePackageList } from "@/features/packages";
 import { setToken } from "@/lib/auth";
 import { renderHookWithQuery } from "@/test/render";
 import { useDashboard } from "./queries";
@@ -18,6 +18,22 @@ test("dashboard figures from the mock API (acceptance values)", async () => {
     "1.800,00 USD",
   ]);
   expect(d.problem_age.average_days).toBe("3.0");
+});
+
+test("filters reach the API: the counts equal the filtered list, unfiltered stays whole", async () => {
+  const filters = { customer_id: mockIds.customer("c1") };
+  const { result } = renderHookWithQuery(() => ({
+    all: useDashboard(),
+    filtered: useDashboard(filters),
+    list: usePackageList({ ...filters, limit: 1 }),
+  }));
+  await waitFor(() => {
+    expect(result.current.all.isSuccess && result.current.filtered.isSuccess).toBe(true);
+    expect(result.current.list.isSuccess).toBe(true);
+  });
+  const { all, filtered, list } = result.current;
+  expect(filtered.data!.package_count).toBe(list.data!.total_count);
+  expect(filtered.data!.package_count).toBeLessThan(all.data!.package_count);
 });
 
 test("attention list: open problems only, longest first, at most 5", async () => {
