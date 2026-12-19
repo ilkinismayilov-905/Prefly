@@ -1,6 +1,7 @@
 import type { Schemas } from "@payproof/api-client";
 import { documentTypeLabel, reviewText as t } from "@payproof/api-client/i18n";
 import { FileText } from "lucide-react";
+import { documentRef } from "../document-ref";
 import { sourceOf } from "../review";
 import type { SourceSelection } from "./evidence-pane";
 
@@ -22,7 +23,10 @@ export function Sources({
     <ul className="flex flex-col gap-1">
       {check.evidence.map((e, i) => {
         const src = sourceOf(pkg, e.document_version_id);
-        const doc = src ? documentTypeLabel[src.doc.type] : t.sources;
+        const type = src ? documentTypeLabel[src.doc.type] : t.sources;
+        // the concrete PO / delivery note, not just the document kind
+        const ref = documentRef(pkg, e.document_version_id);
+        const doc = ref ? `${type} ${ref}` : type;
         return (
           <li key={i}>
             <button
