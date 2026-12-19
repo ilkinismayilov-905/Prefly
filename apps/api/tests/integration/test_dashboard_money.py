@@ -56,4 +56,5 @@ async def test_package_with_two_failing_rules_counts_once(db: AsyncSession) -> N
 def test_empty_period_has_no_money_and_no_gap() -> None:
     b = blocked_value([])
     assert (b.package_count, b.unmeasured_package_count, b.data_gap) == (0, 0, False)
-    assert b.invoice_value == b.measurable_mismatch == per_currency([]) == []
+    assert b.invoice_value == per_currency([]) == []
+    assert b.measurable_mismatch == []
