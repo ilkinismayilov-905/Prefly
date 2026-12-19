@@ -33,6 +33,7 @@ JOB_KINDS = (
     "create_package",
     "purge_upload_sessions",
     "process_import_batch",  # B-40a bulk import
+    "purge_import_batches",  # B-40b batch TTL
 )
 JOB_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")
 
