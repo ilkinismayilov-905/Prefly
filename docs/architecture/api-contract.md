@@ -35,6 +35,8 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `GET /v1/auth/dev-users` | Dev-login seçimi üçün demo istifadəçilər (yalnız `ENV=dev`) | — | B-10 |
 | `POST /v1/auth/dev-login` | Demo istifadəçi üçün JWT (yalnız `ENV=dev`) | — | B-10 |
 | `GET /v1/me` | Cari istifadəçi, rol, səlahiyyətlər | hamı | B-10 |
+| `GET /v1/company/policy` | Şirkətin nəzarət siyasəti (`maker_checker`, default `false`) | hamı | B-38b |
+| `PATCH /v1/company/policy` | Siyasəti dəyişmək; hər dəyişiklik `company.policy_changed` auditi | admin (`MANAGE_COMPANY_POLICY`) | B-38b |
 | `GET /v1/users` | Şirkət üzvləri (məsul / sahib / filtr seçimi; `?assignable=true`) | hamı | B-10 |
 | `GET /v1/dashboard` | KPI-lər, valyuta üzrə məbləğ, problem növləri, yaş | hamı | B-11 |
 | `GET /v1/packages` | Siyahı + filtr + sıralama | hamı | B-11 |

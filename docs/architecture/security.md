@@ -10,6 +10,9 @@
 | **Hazır paketi təsdiqləmək** | ✕ | ✓ | ✕ | ✕ (P0) | ✕ |
 | İxrac | ✓ | ✓ | ✕ | ✓ | ✕ |
 | Təsdiqlənməmiş paketi silmək | ✓ | ✕ | ✕ | ✓ | ✕ |
+| Şirkətin nəzarət siyasətini (maker-checker) dəyişmək | ✕ | ✕ | ✕ | ✓ | ✕ |
+
+Maker-checker (B-38b, default deaktiv): aktiv olanda təsdiqçi öz hazırladığı və ya cari versiyasında kritik dəyişiklik etdiyi paketi təsdiqləyə bilmir — serverdə `403 FORBIDDEN`, `details.reason = SEPARATION_OF_DUTIES` (ətraflı: `state-machines.md`).
 
 `assignee` (ADR-0008) — tapşırıq icraçısıdır, sistemə daxil olmur: icazəsi yoxdur, `/me.permissions` boşdur, dev-login siyahısında deyil. Onun sənədini operator yükləyir, tapşırıq statusunu operator dəyişir; auditdə actor operatordur. Bu sütun §20 matrisini dəyişmir.
 

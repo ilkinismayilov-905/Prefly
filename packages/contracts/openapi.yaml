@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -145,6 +145,49 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
               example: *me_u1
         "401": { $ref: "#/components/responses/Unauthenticated" }
+  /v1/company/policy:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [auth]
+      operationId: getCompanyPolicy
+      summary: The company's control policy (any signed-in member)
+      description: |
+        `maker_checker` off (default) keeps the role matrix only. On: an approver cannot approve a package they
+        prepared (owner) or whose current version they changed critically — 403 FORBIDDEN with
+        `details.reason = SEPARATION_OF_DUTIES` on approvePackage. Since 0.10.0.
+      responses:
+        "200":
+          description: Current policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyPolicy" }
+              example: { maker_checker: false }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    patch:
+      tags: [auth]
+      operationId: updateCompanyPolicy
+      summary: Change the control policy (admin only, MANAGE_COMPANY_POLICY)
+      description: |
+        Every change is one append-only audit event `company.policy_changed` (actor, old → new). Sending the
+        current value changes nothing and writes no event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompanyPolicy" }
+            example: { maker_checker: true }
+      responses:
+        "200":
+          description: Policy after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyPolicy" }
+              example: { maker_checker: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/dashboard:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -1102,7 +1145,10 @@ paths:
         Checks in this order: 403 (role is not approver) → 409 VERSION_CONFLICT (`expected_version` or
         `expected_requirement_set_version` is not current) → 200 with the existing approval if the current version
         is already validly approved under the current rule set (no new audit event, whatever the Idempotency-Key)
-        → 409 PACKAGE_NOT_READY if the status is not READY_FOR_APPROVAL → 200 with a new approval.
+        → 403 FORBIDDEN `details.reason = SEPARATION_OF_DUTIES` when the company's `maker_checker` policy is on
+        and the caller prepared the package or made a critical change of its current version (`details.involvement`:
+        `PREPARER`, `CRITICAL_CHANGE`) → 409 PACKAGE_NOT_READY if the status is not READY_FOR_APPROVAL → 200 with a
+        new approval.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1148,7 +1194,16 @@ paths:
                 invalidated_at: null
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403":
+          description: Role is not approver, or the maker-checker policy forbids this approver (SEPARATION_OF_DUTIES)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Ayrılıq siyasəti — hazırladığınız və ya dəyişdiyiniz paketi başqa təsdiqçi təsdiqləməlidir.
+                  details: { reason: SEPARATION_OF_DUTIES, involvement: [CRITICAL_CHANGE] }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: PACKAGE_NOT_READY (status is not READY_FOR_APPROVAL), VERSION_CONFLICT or IDEMPOTENCY_IN_PROGRESS
@@ -2440,8 +2495,19 @@ components:
           APPROVE_PACKAGE,
           EXPORT_PACKAGE,
           DELETE_PACKAGE,
+          MANAGE_COMPANY_POLICY,
         ]
       description: Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
+    CompanyPolicy:
+      type: object
+      additionalProperties: false
+      required: [maker_checker]
+      properties:
+        maker_checker:
+          {
+            type: boolean,
+            description: "Separation of duties: the preparer and the current critical changer cannot approve",
+          }
     UserRef:
       type: object
       additionalProperties: false

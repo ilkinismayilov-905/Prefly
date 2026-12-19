@@ -108,6 +108,24 @@ export const settingsHandlers = (ctx: Ctx) => [
       return noContent();
     }),
   ),
+  http.get(
+    "*/v1/company/policy",
+    route(ctx, ({ request }, db) => {
+      currentUser(db, request);
+      return json({ ...db.policy });
+    }),
+  ),
+  http.patch(
+    "*/v1/company/policy",
+    route(ctx, async ({ request }, db) => {
+      requirePermission(currentUser(db, request), "MANAGE_COMPANY_POLICY");
+      const b = await body(request);
+      if (typeof b.maker_checker !== "boolean")
+        throw new MockError("VALIDATION_ERROR", badRequest("maker_checker məcburidir."), 422);
+      db.policy.maker_checker = b.maker_checker;
+      return json({ ...db.policy });
+    }),
+  ),
   http.post(
     "*/v1/demo/reset",
     route(ctx, ({ request }, db) => {

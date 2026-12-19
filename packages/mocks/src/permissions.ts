@@ -25,7 +25,7 @@ export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
     "EXPORT_PACKAGE",
   ],
   readonly: ["VIEW"],
-  admin: [...OPERATOR, "MANAGE_REQUIREMENTS"],
+  admin: [...OPERATOR, "MANAGE_REQUIREMENTS", "MANAGE_COMPANY_POLICY"],
   assignee: [],
 };
 

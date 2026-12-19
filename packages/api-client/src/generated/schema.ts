@@ -82,6 +82,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/company/policy": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's control policy (any signed-in member)
+         * @description `maker_checker` off (default) keeps the role matrix only. On: an approver cannot approve a package they
+         *     prepared (owner) or whose current version they changed critically — 403 FORBIDDEN with
+         *     `details.reason = SEPARATION_OF_DUTIES` on approvePackage. Since 0.10.0.
+         */
+        get: operations["getCompanyPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the control policy (admin only, MANAGE_COMPANY_POLICY)
+         * @description Every change is one append-only audit event `company.policy_changed` (actor, old → new). Sending the
+         *     current value changes nothing and writes no event.
+         */
+        patch: operations["updateCompanyPolicy"];
+        trace?: never;
+    };
     "/v1/dashboard": {
         parameters: {
             query?: never;
@@ -559,7 +595,10 @@ export interface paths {
          * @description Checks in this order: 403 (role is not approver) → 409 VERSION_CONFLICT (`expected_version` or
          *     `expected_requirement_set_version` is not current) → 200 with the existing approval if the current version
          *     is already validly approved under the current rule set (no new audit event, whatever the Idempotency-Key)
-         *     → 409 PACKAGE_NOT_READY if the status is not READY_FOR_APPROVAL → 200 with a new approval.
+         *     → 403 FORBIDDEN `details.reason = SEPARATION_OF_DUTIES` when the company's `maker_checker` policy is on
+         *     and the caller prepared the package or made a critical change of its current version (`details.involvement`:
+         *     `PREPARER`, `CRITICAL_CHANGE`) → 409 PACKAGE_NOT_READY if the status is not READY_FOR_APPROVAL → 200 with a
+         *     new approval.
          */
         post: operations["approvePackage"];
         delete?: never;
@@ -1332,7 +1371,11 @@ export interface components {
          * @description Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
          * @enum {string}
          */
-        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE";
+        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE" | "MANAGE_COMPANY_POLICY";
+        CompanyPolicy: {
+            /** @description Separation of duties: the preparer and the current critical changer cannot approve */
+            maker_checker: boolean;
+        };
         UserRef: {
             id: components["schemas"]["Uuid"];
             full_name: string;
@@ -2359,6 +2402,88 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getCompanyPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maker_checker": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CompanyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    updateCompanyPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "maker_checker": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CompanyPolicy"];
+            };
+        };
+        responses: {
+            /** @description Policy after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maker_checker": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CompanyPolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
         };
     };
     getDashboard: {
@@ -3881,7 +4006,29 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
+            /** @description Role is not approver, or the maker-checker policy forbids this approver (SEPARATION_OF_DUTIES) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "FORBIDDEN",
+                     *         "message": "Ayrılıq siyasəti — hazırladığınız və ya dəyişdiyiniz paketi başqa təsdiqçi təsdiqləməlidir.",
+                     *         "details": {
+                     *           "reason": "SEPARATION_OF_DUTIES",
+                     *           "involvement": [
+                     *             "CRITICAL_CHANGE"
+                     *           ]
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description PACKAGE_NOT_READY (status is not READY_FOR_APPROVAL), VERSION_CONFLICT or IDEMPOTENCY_IN_PROGRESS */
             409: {

@@ -66,4 +66,13 @@ describe("settings handlers", () => {
     await api.POST("/v1/demo/reset");
     expect(mock.db.pkg("pkg_1042").version).toBe(1);
   });
+
+  it("company policy: anyone reads it (off by default); only an admin changes it", async () => {
+    const policy = await unwrap((await as("u5")).GET("/v1/company/policy"));
+    assertSchema("CompanyPolicy", policy);
+    expect(policy).toEqual({ maker_checker: false });
+    const send = (await as("u2")).PATCH("/v1/company/policy", { body: { maker_checker: true } });
+    await expect(send).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mock.db.policy.maker_checker).toBe(false);
+  });
 });
