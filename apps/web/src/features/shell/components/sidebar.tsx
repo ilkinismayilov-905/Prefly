@@ -3,6 +3,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  FileUp,
   History,
   LayoutGrid,
   ListChecks,
@@ -18,7 +19,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { PreflyLogo } from "@/components/prefly-logo";
-import { useMe } from "@/features/auth";
+import { useCan, useMe } from "@/features/auth";
 import { useOpenTaskCount } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ import { cn } from "@/lib/utils";
 const nav = (): { href: string; label: string; icon: LucideIcon }[] => [
   { href: "/overview", label: shellText.nav.overview, icon: LayoutGrid },
   { href: "/packages", label: shellText.nav.packages, icon: Package },
+  { href: "/imports", label: shellText.nav.imports, icon: FileUp },
   { href: "/tasks", label: shellText.nav.tasks, icon: ListChecks },
   { href: "/customers", label: shellText.nav.customers, icon: Users },
   { href: "/rules", label: shellText.nav.rules, icon: Scale },
@@ -57,6 +59,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
   const pathname = usePathname();
   const openTasks = useOpenTaskCount().data;
   const company = useMe().data?.company.name;
+  const canImport = useCan("EDIT_PACKAGE"); // the auditor does not see imports (server: 403)
 
   return (
     <nav
@@ -74,39 +77,41 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: Props) {
           <span className={label(collapsed)}>{loginText.brand}</span>
         </Link>
       )}
-      {nav().map(({ href, label: text, icon: Icon }) => {
-        const current = pathname === href || pathname.startsWith(`${href}/`);
-        const count = href === "/tasks" ? openTasks : undefined;
-        return (
-          <Link
-            key={href}
-            href={href}
-            title={text}
-            aria-current={current ? "page" : undefined}
-            onClick={onNavigate}
-            className={item(collapsed)}
-          >
-            <Icon aria-hidden className="size-4 shrink-0" />
-            <span className={label(collapsed)}>{text}</span>
-            {/* part of the name ("Tapşırıqlar 6 açıq"): the visible text stays inside it (WCAG 2.5.3) */}
-            {!!count && (
-              <>
-                {" "}
-                <span
-                  className={
-                    collapsed
-                      ? "sr-only"
-                      : "bg-nav-text/15 ml-auto rounded-sm px-1.5 text-[11px] font-semibold tabular-nums"
-                  }
-                >
-                  {count}
-                </span>{" "}
-                <span className="sr-only">{navText.open}</span>
-              </>
-            )}
-          </Link>
-        );
-      })}
+      {nav()
+        .filter(({ href }) => href !== "/imports" || canImport)
+        .map(({ href, label: text, icon: Icon }) => {
+          const current = pathname === href || pathname.startsWith(`${href}/`);
+          const count = href === "/tasks" ? openTasks : undefined;
+          return (
+            <Link
+              key={href}
+              href={href}
+              title={text}
+              aria-current={current ? "page" : undefined}
+              onClick={onNavigate}
+              className={item(collapsed)}
+            >
+              <Icon aria-hidden className="size-4 shrink-0" />
+              <span className={label(collapsed)}>{text}</span>
+              {/* part of the name ("Tapşırıqlar 6 açıq"): the visible text stays inside it (WCAG 2.5.3) */}
+              {!!count && (
+                <>
+                  {" "}
+                  <span
+                    className={
+                      collapsed
+                        ? "sr-only"
+                        : "bg-nav-text/15 ml-auto rounded-sm px-1.5 text-[11px] font-semibold tabular-nums"
+                    }
+                  >
+                    {count}
+                  </span>{" "}
+                  <span className="sr-only">{navText.open}</span>
+                </>
+              )}
+            </Link>
+          );
+        })}
 
       <div
         className={cn(
