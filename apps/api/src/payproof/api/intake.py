@@ -6,15 +6,23 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi.responses import JSONResponse
 
 from payproof.api.deps import Member, Session, require
+from payproof.api.package_writes import ACCEPTED
 from payproof.api.ratelimit import UPLOADS
 from payproof.core.errors import InvalidInput
 from payproof.core.i18n import Msg
 from payproof.domain.intake import MAX_FILES_PER_REQUEST
 from payproof.domain.permissions import Permission
-from payproof.schemas.intake import UploadSession, UploadSessionFileList
-from payproof.services import intake
+from payproof.schemas.intake import (
+    ConfirmUploadGroup,
+    SetUploadFileKind,
+    UploadProposal,
+    UploadSession,
+    UploadSessionFileList,
+)
+from payproof.services import intake, intake_classify, intake_groups
 from payproof.services.files import MAX_BYTES
 from payproof.storage.s3 import Storage, get_storage
 
@@ -73,3 +81,49 @@ async def delete_upload_session_file(
     upload = await intake.owned(session, session_id, member.user_id)
     await intake.delete_file(session, storage, upload, file_id)
     return Response(status_code=204)
+
+
+# B-39b classification and grouping: proposals only; a person confirms each group
+@router.post("/upload-sessions/{session_id}/classify")
+async def classify_upload_session(
+    session_id: uuid.UUID, session: Session, member: Editor, storage: Store
+) -> UploadProposal:
+    upload = await intake.owned(session, session_id, member.user_id, lock=True)
+    await intake_classify.classify_session(session, storage, upload)
+    return UploadProposal.of(await intake_groups.proposal(session, upload))
+
+
+@router.get("/upload-sessions/{session_id}/proposal")
+async def get_upload_proposal(
+    session_id: uuid.UUID, session: Session, member: Editor
+) -> UploadProposal:
+    upload = await intake.owned(session, session_id, member.user_id)
+    return UploadProposal.of(await intake_groups.proposal(session, upload))
+
+
+@router.put("/upload-sessions/{session_id}/files/{file_id}/kind")
+async def set_upload_file_kind(
+    session_id: uuid.UUID, file_id: uuid.UUID, body: SetUploadFileKind, session: Session,
+    member: Editor,
+) -> UploadProposal:  # fmt: skip
+    upload = await intake.owned(session, session_id, member.user_id, lock=True)
+    await intake_classify.set_kind(
+        session, actor_id=member.user_id, upload=upload, file_id=file_id, kind=body.kind
+    )
+    return UploadProposal.of(await intake_groups.proposal(session, upload))
+
+
+@router.post("/upload-sessions/{session_id}/groups", status_code=202, responses=ACCEPTED)
+async def confirm_upload_group(
+    session_id: uuid.UUID, body: ConfirmUploadGroup, session: Session, member: Editor,
+    storage: Store,
+) -> JSONResponse:  # fmt: skip
+    upload = await intake.owned(session, session_id, member.user_id, lock=True)
+    choice = intake_groups.Confirmation(
+        body.invoice_file_id, body.customer_id, body.owner_id,
+        body.order_file_id, body.delivery_file_id,
+    )  # fmt: skip
+    status, out = await intake_groups.confirm(
+        session, storage, actor_id=member.user_id, upload=upload, c=choice
+    )
+    return JSONResponse(out, status_code=status)
