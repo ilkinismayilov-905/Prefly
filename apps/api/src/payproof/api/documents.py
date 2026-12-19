@@ -9,12 +9,13 @@ from sqlalchemy import select
 
 from payproof.api.deps import Member, Session, require
 from payproof.api.ratelimit import UPLOADS
-from payproof.core.errors import NotFound
+from payproof.core.errors import InvalidInput, NotFound
+from payproof.core.i18n import Msg
 from payproof.domain.permissions import Permission
 from payproof.repositories.models import Document, DocumentVersion, InvoicePackage
 from payproof.schemas.documents import JobAccepted, SignedUrl
 from payproof.services.files import MAX_BYTES
-from payproof.services.upload import Upload, upload
+from payproof.services.upload import NEW, Upload, upload
 from payproof.storage.s3 import Storage, get_storage
 
 router = APIRouter(tags=["documents"])
@@ -46,7 +47,13 @@ async def upload_document(
     type: Annotated[Literal["invoice", "order", "delivery"], Form()],
     file: Annotated[UploadFile, File()],
     expected_version: Version,
+    additional: Annotated[bool, Form()] = False,
 ) -> JSONResponse:
+    if additional and type == "invoice":
+        raise InvalidInput(
+            Msg("Paketdə yalnız bir faktura ola bilər.", "A package holds a single invoice."),
+            {"fields": {"additional": "faktura üçün deyil"}},
+        )
     out = await upload(
         session,
         storage,
@@ -56,6 +63,7 @@ async def upload_document(
         up=await _read(file, expected_version),
         endpoint="uploadDocument",
         key=key,
+        target=NEW if additional else None,  # S-37: another order / delivery document
     )
     return JSONResponse(out.body, status_code=out.status_code)  # 202, or the replayed 409
 
@@ -87,6 +95,7 @@ async def upload_document_version(
         up=await _read(file, expected_version),
         endpoint="uploadDocumentVersion",
         key=key,
+        target=doc.id,
     )
     return JSONResponse(out.body, status_code=out.status_code)
 
