@@ -8,6 +8,7 @@ import { approvalHandlers } from "./approval";
 import { auditHandlers } from "./audit";
 import { authHandlers } from "./auth";
 import { customerHandlers } from "./customers";
+import { decisionHandlers } from "./decisions";
 import { duplicateHandlers } from "./duplicates";
 import { documentHandlers } from "./documents";
 import { eventHandlers } from "./events";
@@ -56,6 +57,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ...jobHandlers(ctx),
     ...taskHandlers(ctx),
     ...approvalHandlers(ctx),
+    ...decisionHandlers(ctx),
     ...reportHandlers(ctx),
     ...adminHandlers(ctx),
     ...settingsHandlers(ctx),
