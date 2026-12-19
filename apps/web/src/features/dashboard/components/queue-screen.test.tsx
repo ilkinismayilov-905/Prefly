@@ -74,6 +74,31 @@ test("a view from the URL filters the queue; filters keep the view", async () =>
   );
 });
 
+test("period, owner and customer from the URL reach the counters, the queue links and the list", async () => {
+  const owner = mockIds.user("u1");
+  nav.search = `view=fix&owner_id=${owner}&from=2026-01-01&to=2026-12-31`;
+  renderWithQuery(<OverviewScreen />);
+  const views = screen.getByRole("navigation", { name: "Növbə görünüşü" });
+  expect(await within(views).findByRole("link", { name: /Təsdiq gözləyir/ })).toHaveAttribute(
+    "href",
+    `/overview?view=approval&owner_id=${owner}&from=2026-01-01&to=2026-12-31`,
+  );
+  expect(screen.getByLabelText("Tarixdən")).toHaveValue("2026-01-01");
+  expect(screen.getByRole("link", { name: "Bütün filtrlər" })).toHaveAttribute(
+    "href",
+    `/packages?status=NEEDS_FIX&owner_id=${owner}&from=2026-01-01&to=2026-12-31`,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Təmizlə" }));
+  expect(nav.push).toHaveBeenCalledWith("/overview?view=fix", { scroll: false });
+});
+
+test("a period without packages is an empty state, not zero-filled panels", async () => {
+  nav.search = "from=2020-01-01&to=2020-01-31";
+  renderWithQuery(<OverviewScreen />);
+  expect(await screen.findByText("Seçilmiş dövrdə paket yoxdur")).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Mənim işim" })).toBeNull();
+});
+
 test("the approver starts on what awaits their decision", async () => {
   setToken(`mock.${mockIds.user("u2")}`);
   renderWithQuery(<OverviewScreen />);

@@ -4,8 +4,8 @@ import { packagesText, queueText as t, ruleShort } from "@payproof/api-client/i1
 import { ListFilter, X } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useCustomers } from "@/features/customers";
 import { cn } from "@/lib/utils";
+import { pickFilters } from "../filters";
 import {
   fullListHref,
   hasProblems,
@@ -39,7 +39,7 @@ export function QueueViews({
         return (
           <Link
             key={v}
-            href={`/overview${queueSearch({ view: v, customer_id: state.customer_id })}`}
+            href={`/overview${queueSearch({ view: v, ...pickFilters(state) })}`}
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(
@@ -70,8 +70,7 @@ export function Filters({
   state: QueueState;
   onChange: (next: QueueState) => void;
 }) {
-  const customers = useCustomers().data ?? [];
-  const filtered = Boolean(state.customer_id || state.issue);
+  const filtered = Boolean(state.issue);
   const set = (patch: Partial<QueueState>) => {
     const next: QueueState = { ...state, ...patch, cursor: undefined };
     onChange(next);
@@ -79,19 +78,6 @@ export function Filters({
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2">
       <p className="text-text-3 mr-auto text-xs max-md:w-full">{t.viewHint[state.view]}</p>
-      <select
-        aria-label={packagesText.filters.customer}
-        value={state.customer_id ?? ""}
-        onChange={(e) => set({ customer_id: e.target.value || undefined })}
-        className={select}
-      >
-        <option value="">{t.customerAll}</option>
-        {customers.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
       {hasProblems(state.view) && (
         <select
           aria-label={packagesText.filters.issue}
@@ -109,7 +95,7 @@ export function Filters({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => onChange({ view: state.view, sort: state.sort })}
+          onClick={() => onChange({ ...pickFilters(state), view: state.view, sort: state.sort })}
         >
           <X aria-hidden />
           {packagesText.filters.clear}
