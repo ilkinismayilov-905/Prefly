@@ -41,12 +41,13 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `POST /v1/packages` | Yeni paket (sənəd dəsti ilə) | operator, approver | B-24 |
 | `GET /v1/packages/{id}` | Detal: versiya, sənədlər, müqayisə, yoxlamalar, tapşırıqlar | hamı | B-11 |
 | `DELETE /v1/packages/{id}` | Heç vaxt təsdiqlənməmiş paketi silmək | operator | B-24 |
-| `POST /v1/packages/{id}/documents` | Sənəd yükləmək (multipart) → job | operator, approver | B-13 |
+| `POST /v1/packages/{id}/documents` | Sənəd yükləmək (multipart) → job; `additional=true` paketə ikinci/üçüncü `order` və ya `delivery` sənədi əlavə edir (faktura üçün 422) | operator, approver | B-13, S-37 |
 | `POST /v1/documents/{id}/versions` | Yeni sənəd versiyası → job | operator, approver | B-13 |
 | `GET /v1/documents/versions/{id}/file` | Qısa ömürlü (5 dəq) imzalı link | hamı | B-13 |
 | `GET /v1/jobs/{id}` | Emal vəziyyəti | hamı | B-14 |
 | `GET /v1/packages/{id}/match-candidates` | Sifariş namizədləri + səbəb | hamı | B-16 |
-| `POST /v1/packages/{id}/matches` | Sifariş əlaqəsini təsdiqləmək | operator, approver | B-16 |
+| `POST /v1/packages/{id}/matches` | Sifariş əlaqəsini təsdiqləmək; `mode` = `replace` (default, əsas sifariş) · `add` (əlavə sifariş) · `remove` (əlavə sifarişi çıxarmaq; əsas sifariş → 422) | operator, approver | B-16, S-37 |
+| `GET /v1/packages/{id}/allocations` | Bağlı sifarişlərin hər sətri üzrə sifariş / qəbul / əvvəl fakturalanmış / cari ayrılmış / qalıq miqdar (string, 3 onluq) — yalnız oxu | hamı | S-37 |
 | `PATCH /v1/fields/{id}` | Çıxarışı mənbəyə əsasən düzəltmək (səbəb məcburi) | operator, approver | B-18 |
 | `POST /v1/packages/{id}/signature-review` | İmzanın vizual mövcudluğunu qeyd etmək | operator, approver | B-17 |
 | `POST /v1/packages/{id}/validate` | Cari versiya üzrə yoxlama | operator, approver | B-17 |
@@ -80,6 +81,8 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 }
 ```
 `permissions` UI üçün ipucudur; server hər sorğuda yenidən yoxlayır.
+
+**Çoxsənədli paket (S-37, 0.8.0).** `link.order_id` əsas sifarişdir (köhnə istehlakçılar üçün dəyişmir); `link.orders` bütün bağlı sifarişləri əsas sifariş birinci olmaqla verir (optional — köhnə server göndərmir). Bir paketdə bir faktura, bir neçə sifariş və təhvil sənədi ola bilər; `documents` siyahısı onsuz da massivdir. Qaydalar (R-002…R-009) bütün bağlı sifarişləri və hər təhvil sənədinin cari versiyasını birləşmiş snapshot kimi oxuyur; uyğunsuzluq (fərqli valyuta, vahid, qiymət, alıcı, oxunmamış PO) yalnız `UNKNOWN`/`FAIL` verə bilər. Təsdiq anında rezerv yenidən yoxlanır; artıq sığmırsa mövcud `409 PACKAGE_NOT_READY` (`details.allocation`) qaytarılır — yeni xəta kodu yoxdur. Bölgü redaktəsi (`PUT …/allocations`) bu versiyada yoxdur: bölgü sənədlərdən və sifariş əlaqələrindən yaranır; split redaktoru (W-37) üçün ayrıca kontrakt dəyişikliyi ediləcək.
 
 ## Canlı hadisələr — `GET /v1/events` (ADR-0010)
 - `Authorization: Bearer` header-i ilə (fetch əsaslı klient; token query string-də qəbul edilmir). Tenant yalnız JWT-dən.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -666,6 +666,12 @@ paths:
                     description: "PDF, PNG, JPEG, CSV or XLSX (checked by content); ≤ 20 MB, ≤ 50 pages",
                   }
                 expected_version: { type: integer, minimum: 1 }
+                additional:
+                  type: boolean
+                  default: false
+                  description: |
+                    S-37: `true` adds another `order` or `delivery` document to the package (several POs or
+                    delivery notes) instead of a new version of the first one. Not allowed for `invoice` (422).
       responses:
         "202": &job_accepted
           description: Accepted — poll the job
@@ -784,6 +790,14 @@ paths:
               properties:
                 order_id: { $ref: "#/components/schemas/Uuid" }
                 expected_version: { type: integer, minimum: 1 }
+                mode:
+                  type: string
+                  enum: [replace, add, remove]
+                  default: replace
+                  description: |
+                    S-37: `replace` sets the primary order (`link.order_id`); `add` links one more order of the
+                    same customer (the first one becomes primary); `remove` unlinks a non-primary order (the
+                    primary is replaced, never removed — 422). A request that is already true changes nothing.
             example: { order_id: 0193a000-0000-7000-8003-000000000381, expected_version: 1 }
       responses: &package_mutation_responses
         "200":
@@ -799,6 +813,41 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/allocations:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [review]
+      operationId: getPackageAllocations
+      summary: Per order line quantities of the package's linked orders (S-37 read model)
+      description: |
+        One row per line of every linked order (primary first). `ordered`, `received`,
+        `previously_invoiced` (other packages' counting allocations), `currently_allocated` (this
+        package's current version) are kept apart; `remaining` = min(ordered, received) −
+        previously_invoiced − currently_allocated, never below 0. An unread delivery quantity counts as
+        0. Read-only: allocations change through the package's documents and order links.
+      responses:
+        "200":
+          description: Line balances
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AllocationView" }
+              example:
+                package_version: 3
+                lines:
+                  - order_id: 0193a000-0000-7000-8003-000000000381
+                    po_number: PO-381
+                    order_line_id: 0193a000-0000-7000-8003-000000003811
+                    product_code: GY-1L
+                    unit: ədəd
+                    ordered: "1000.000"
+                    received: "450.000"
+                    previously_invoiced: "0.000"
+                    currently_allocated: "450.000"
+                    remaining: "0.000"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/fields/{field_id}:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2727,6 +2776,56 @@ components:
           description: null for an automatic exact-ID link or when not confirmed.
           oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UserRef" }]
         candidates: { type: array, items: { $ref: "#/components/schemas/MatchCandidate" } }
+        orders:
+          type: array
+          description: S-37 — every linked order, the primary (`order_id`) first. Absent from older servers.
+          items: { $ref: "#/components/schemas/LinkedOrder" }
+    Quantity:
+      type: string
+      description: Quantity as a string with exactly 3 fraction digits — never a float.
+      pattern: "^(0|[1-9][0-9]*)\\.[0-9]{3}$"
+      examples: ["450.000"]
+    AllocationLine:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          order_id,
+          po_number,
+          order_line_id,
+          product_code,
+          unit,
+          ordered,
+          received,
+          previously_invoiced,
+          currently_allocated,
+          remaining,
+        ]
+      properties:
+        order_id: { $ref: "#/components/schemas/Uuid" }
+        po_number: { type: string }
+        order_line_id: { $ref: "#/components/schemas/Uuid" }
+        product_code: { type: string }
+        unit: { type: ["string", "null"], description: null = the order does not state it }
+        ordered: { $ref: "#/components/schemas/Quantity" }
+        received: { $ref: "#/components/schemas/Quantity" }
+        previously_invoiced: { $ref: "#/components/schemas/Quantity" }
+        currently_allocated: { $ref: "#/components/schemas/Quantity" }
+        remaining: { $ref: "#/components/schemas/Quantity" }
+    AllocationView:
+      type: object
+      additionalProperties: false
+      required: [package_version, lines]
+      properties:
+        package_version: { type: integer, minimum: 1 }
+        lines: { type: array, items: { $ref: "#/components/schemas/AllocationLine" } }
+    LinkedOrder:
+      type: object
+      additionalProperties: false
+      required: [order_id, po_number]
+      properties:
+        order_id: { $ref: "#/components/schemas/Uuid" }
+        po_number: { type: string, examples: ["PO-381"] }
     CheckResult:
       type: object
       additionalProperties: false

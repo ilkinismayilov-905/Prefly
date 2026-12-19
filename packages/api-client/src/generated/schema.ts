@@ -332,6 +332,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/allocations": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Per order line quantities of the package's linked orders (S-37 read model)
+         * @description One row per line of every linked order (primary first). `ordered`, `received`,
+         *     `previously_invoiced` (other packages' counting allocations), `currently_allocated` (this
+         *     package's current version) are kept apart; `remaining` = min(ordered, received) −
+         *     previously_invoiced − currently_allocated, never below 0. An unread delivery quantity counts as
+         *     0. Read-only: allocations change through the package's documents and order links.
+         */
+        get: operations["getPackageAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/fields/{field_id}": {
         parameters: {
             query?: never;
@@ -1443,6 +1478,35 @@ export interface components {
             /** @description null for an automatic exact-ID link or when not confirmed. */
             confirmed_by: null | components["schemas"]["UserRef"];
             candidates: components["schemas"]["MatchCandidate"][];
+            /** @description S-37 — every linked order, the primary (`order_id`) first. Absent from older servers. */
+            orders?: components["schemas"]["LinkedOrder"][];
+        };
+        /**
+         * @description Quantity as a string with exactly 3 fraction digits — never a float.
+         * @example 450.000
+         */
+        Quantity: string;
+        AllocationLine: {
+            order_id: components["schemas"]["Uuid"];
+            po_number: string;
+            order_line_id: components["schemas"]["Uuid"];
+            product_code: string;
+            /** @description null = the order does not state it */
+            unit: string | null;
+            ordered: components["schemas"]["Quantity"];
+            received: components["schemas"]["Quantity"];
+            previously_invoiced: components["schemas"]["Quantity"];
+            currently_allocated: components["schemas"]["Quantity"];
+            remaining: components["schemas"]["Quantity"];
+        };
+        AllocationView: {
+            package_version: number;
+            lines: components["schemas"]["AllocationLine"][];
+        };
+        LinkedOrder: {
+            order_id: components["schemas"]["Uuid"];
+            /** @example PO-381 */
+            po_number: string;
         };
         /** @description Deterministic rule engine result (docs/architecture/rules-engine.md); every rule blocks when FAIL or UNKNOWN. */
         CheckResult: {
@@ -2848,6 +2912,12 @@ export interface operations {
                     /** @description PDF, PNG, JPEG, CSV or XLSX (checked by content); ≤ 20 MB, ≤ 50 pages */
                     file: Blob;
                     expected_version: number;
+                    /**
+                     * @description S-37: `true` adds another `order` or `delivery` document to the package (several POs or
+                     *     delivery notes) instead of a new version of the first one. Not allowed for `invoice` (422).
+                     * @default false
+                     */
+                    additional?: boolean;
                 };
             };
         };
@@ -3051,6 +3121,14 @@ export interface operations {
                 "application/json": {
                     order_id: components["schemas"]["Uuid"];
                     expected_version: number;
+                    /**
+                     * @description S-37: `replace` sets the primary order (`link.order_id`); `add` links one more order of the
+                     *     same customer (the first one becomes primary); `remove` unlinks a non-primary order (the
+                     *     primary is replaced, never removed — 422). A request that is already true changes nothing.
+                     * @default replace
+                     * @enum {string}
+                     */
+                    mode?: "replace" | "add" | "remove";
                 };
             };
         };
@@ -3070,6 +3148,58 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    getPackageAllocations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Line balances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "package_version": 3,
+                     *       "lines": [
+                     *         {
+                     *           "order_id": "0193a000-0000-7000-8003-000000000381",
+                     *           "po_number": "PO-381",
+                     *           "order_line_id": "0193a000-0000-7000-8003-000000003811",
+                     *           "product_code": "GY-1L",
+                     *           "unit": "ədəd",
+                     *           "ordered": "1000.000",
+                     *           "received": "450.000",
+                     *           "previously_invoiced": "0.000",
+                     *           "currently_allocated": "450.000",
+                     *           "remaining": "0.000"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AllocationView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     correctField: {
