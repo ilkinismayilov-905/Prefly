@@ -12,11 +12,13 @@ import { Check, Info } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { CheckOutcomeBadge } from "@/components/status/status-badges";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/layout";
 import { useRestoreFocus } from "@/components/ui/restore-focus";
 import { StaleBanner } from "@/lib/stale";
 import { useApprove, useBoundVersion } from "../approval";
+import { DecisionError } from "./decision-shell";
 
 type Pkg = Schemas["PackageDetail"];
 
@@ -116,6 +118,21 @@ export function ApproveDialog({ pkg, open, onOpenChange, onConflict }: Props) {
                     .join(" · ")}
                 />
               </div>
+              <ul
+                aria-label={detailText.checks}
+                className="border-border max-h-48 overflow-auto rounded-md border px-4 py-1"
+              >
+                {pkg.checks.map((c) => (
+                  <li
+                    key={c.rule_id}
+                    className="border-border flex items-center justify-between gap-3 border-b py-1.5 text-sm last:border-b-0"
+                  >
+                    <span>{`${c.rule_id} ${c.title}`}</span>
+                    <CheckOutcomeBadge status={c.outcome} />
+                  </li>
+                ))}
+              </ul>
+              <DecisionError error={approve.error} />
               <label className="has-focus-visible:ring-ring flex cursor-pointer items-start gap-2 rounded-md text-sm has-focus-visible:ring-2">
                 <input
                   type="checkbox"

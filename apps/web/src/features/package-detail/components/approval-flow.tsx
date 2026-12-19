@@ -10,6 +10,8 @@ import { packageKeys } from "@/features/packages";
 import { exportDownload, internalReport, saveFile } from "../approval";
 import { ApproveDialog } from "./approve-dialog";
 import { ExportDialog } from "./export-dialog";
+import { RejectDialog } from "./reject-dialog";
+import { ReturnDialog } from "./return-dialog";
 import type { ApprovalActions } from "./package-actions";
 
 type Pkg = Schemas["PackageDetail"];
@@ -20,7 +22,9 @@ type Pkg = Schemas["PackageDetail"];
  */
 export function useApprovalFlow(pkg: Pkg | undefined) {
   const client = useQueryClient();
-  const [open, setOpen] = useState<"approve" | "export" | "conflict" | null>(null);
+  const [open, setOpen] = useState<"approve" | "return" | "reject" | "export" | "conflict" | null>(
+    null,
+  );
   // one-off downloads: errors go through the global toast like any mutation
   const download = useMutation({
     mutationFn: async (kind: "manifest" | "report") => {
@@ -39,6 +43,8 @@ export function useApprovalFlow(pkg: Pkg | undefined) {
 
   const actions: ApprovalActions = {
     onApprove: pkg?.permissions.can_approve ? () => setOpen("approve") : undefined,
+    onReturn: pkg?.permissions.can_approve ? () => setOpen("return") : undefined,
+    onReject: pkg?.permissions.can_approve ? () => setOpen("reject") : undefined,
     onExport: pkg?.permissions.can_export ? () => setOpen("export") : undefined,
     onReExport: () => download.mutate("manifest"),
     onReport: () => download.mutate("report"),
@@ -52,6 +58,8 @@ export function useApprovalFlow(pkg: Pkg | undefined) {
       {open === "approve" && (
         <ApproveDialog pkg={pkg} open onOpenChange={close} onConflict={conflict} />
       )}
+      {open === "return" && <ReturnDialog pkg={pkg} open onOpenChange={close} />}
+      {open === "reject" && <RejectDialog pkg={pkg} open onOpenChange={close} />}
       {open === "export" && (
         <ExportDialog pkg={pkg} open onOpenChange={close} onConflict={conflict} />
       )}
