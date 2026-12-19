@@ -30,3 +30,15 @@ def format_qty(qty: Decimal, *, en: bool = False) -> str:
     frac = frac.rstrip("0")
     group, point = _seps(en)
     return _group(integer, group) + (f"{point}{frac}" if frac else "")
+
+
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_cell(value: object) -> str:
+    """One quoted CSV cell that a spreadsheet never runs as a formula: a leading =, +, -, @, tab
+    or CR gets a ' in front (names and messages can come from clients); None is empty."""
+    text = "" if value is None else str(value)
+    if text.startswith(_FORMULA_START):
+        text = "'" + text
+    return '"' + text.replace('"', '""') + '"'
