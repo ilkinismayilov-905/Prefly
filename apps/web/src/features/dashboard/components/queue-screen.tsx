@@ -15,6 +15,7 @@ import { useDashboard } from "../queries";
 import { QUEUE_VIEWS, queueQuery, queueSearch, queueState, type QueueState } from "../queue";
 import { Filters, QueueViews } from "./queue-controls";
 import { QueueTable } from "./queue-table";
+import { RolePanel } from "./role-panel";
 
 const Frame = ({ children }: { children: ReactNode }) => (
   <section className="bg-surface border-border min-w-0 rounded-md border">{children}</section>
@@ -27,8 +28,10 @@ const Frame = ({ children }: { children: ReactNode }) => (
 export function OverviewScreen() {
   const router = useRouter();
   const dashboard = useDashboard();
-  const company = useMe().data?.company.name ?? "";
+  const me = useMe().data;
+  const company = me?.company.name ?? "";
   const canApprove = useCan("APPROVE_PACKAGE");
+  const canEdit = useCan("EDIT_PACKAGE");
   const state = queueState(new URLSearchParams(useSearchParams().toString()), canApprove);
   const list = usePackageList(queueQuery(state));
   const d = dashboard.data;
@@ -56,6 +59,13 @@ export function OverviewScreen() {
         >
           {dashboard.error.message}
         </Banner>
+      )}
+      {d && me && (
+        <RolePanel
+          dashboard={d}
+          userId={me.id}
+          role={canApprove ? "approver" : canEdit ? "operator" : "auditor"}
+        />
       )}
       <Frame>
         <QueueViews state={state} counts={d?.status_counts} />
