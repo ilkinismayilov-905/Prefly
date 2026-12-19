@@ -53,6 +53,10 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `POST /v1/packages/{id}/validate` | Cari versiya üzrə yoxlama | operator, approver | B-17 |
 | `GET /v1/tasks` · `POST /v1/packages/{id}/tasks` · `PATCH /v1/tasks/{id}` · `DELETE /v1/tasks/{id}` | Tapşırıqlar | yazmaq: operator, approver | B-19 |
 | `POST /v1/packages/{id}/approve` | Cari versiyanı təsdiqləmək | **approver** | B-20 |
+| `POST /v1/packages/{id}/return-for-revision` | Cari versiyanı düzəlişə qaytarmaq: səbəb (≥5), məsul (şirkət üzvü), tələb olunan iş (≥5), son tarix (bu gün və ya sonra). Paket `resubmit`-ə qədər `NEEDS_FIX` qalır — avtomatik yoxlama qaytarmanı bağlamır | **approver** | B-38a |
+| `POST /v1/packages/{id}/reject` | Cari versiyanı rədd etmək (səbəb ≥5): həmin versiya təsdiqlənmir, ixrac edilmir, rezerv azad olunur | **approver** | B-38a |
+| `POST /v1/packages/{id}/resubmit` | Qaytarılmış paketi düzəlişdən sonra yenidən təqdim etmək → yeni versiya + təkrar yoxlama | operator, approver | B-38a |
+| `GET /v1/packages/{id}/decisions` | Qərar jurnalı (APPROVE, RETURN_FOR_REVISION, REJECT, RESUBMIT) — bütün versiyalar, köhnədən yeniyə; append-only | hamı | B-38a |
 | `POST /v1/packages/{id}/export` | Seçilmiş sənədlərlə ixrac (manifest + zip) | operator, approver | B-21 |
 | `GET /v1/packages/{id}/internal-report` | Daxili yoxlama hesabatı | hamı | B-21 |
 | `GET /v1/exports/{id}/download` | Mövcud ixracın zip-i üçün yeni qısa ömürlü link | hamı | B-21 |

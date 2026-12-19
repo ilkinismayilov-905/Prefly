@@ -39,6 +39,18 @@ OPEN ──(icraya götür)──► IN_PROGRESS ──(yoxlamaya göndər)─�
 
 Yoxlama ardıcıllığı: 403 → 409 `VERSION_CONFLICT` → (cari versiya + cari qayda dəsti üçün etibarlı təsdiq varsa) 200 mövcud → 409 `PACKAGE_NOT_READY` → 200 yeni. Təkrar sorğu `Idempotency-Key`-dən asılı olmayaraq eyni cavabı alır.
 
+## Qərar jurnalı (B-38a)
+`package_decisions` append-only-dir (trigger UPDATE/DELETE-i rədd edir). Hər qərar paket versiyası + qayda dəsti versiyasına bağlıdır; **versiyaya bir qərar** (APPROVE, RETURN_FOR_REVISION və ya REJECT) — paket sətri kilidi + `uq_package_decisions_effective`.
+
+| Hal | Nəticə |
+|---|---|
+| RETURN_FOR_REVISION | Paket `NEEDS_FIX`; yeni versiyalarda da (qayda dəyişikliyi daxil) açıq qalır — avtomatik yoxlama bağlamır. Yalnız `resubmit` (RESUBMIT qeydi + yeni versiya + yoxlama) bağlayır |
+| REJECT | Həmin versiya `NEEDS_FIX`: təsdiq və ixrac 409, rezerv azad olunur. Yeni versiya yenidən qərar ala bilər |
+| Eyni versiyaya eyni qərar təkrar | 200, mövcud qeyd (yeni audit yoxdur) |
+| Eyni versiyaya başqa qərar (təsdiqlənmiş versiyanı rədd daxil) | 409 `PACKAGE_NOT_READY`, `details.decision` |
+
+Yoxlama ardıcıllığı: 403 → 422 (səbəb/iş ≥5, son tarix keçmişdə deyil, məsul şirkət üzvü) → 409 `VERSION_CONFLICT` → 200 mövcud → 409 `PACKAGE_NOT_READY` → 200 yeni.
+
 ## İxrac qaydaları
 | Şərt | Nəticə |
 |---|---|
