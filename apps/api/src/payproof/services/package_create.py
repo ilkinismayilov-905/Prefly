@@ -71,6 +71,7 @@ async def create_package(
     owner_id: uuid.UUID,
     uploads: list[NewFile],
     key: uuid.UUID,
+    commit: bool = True,  # False: the caller adds its own rows, then commits (B-39b intake)
 ) -> tuple[int, dict[str, str]]:
     checked = [(f, files.inspect(f.data), clean_name(f.name)) for f in uploads]
     files_part = "|".join(f"{f.doc_type}:{name}:{i.sha256}" for f, i, name in checked)
@@ -149,5 +150,6 @@ async def create_package(
     )  # fmt: skip
     body = {"job_id": str(job.id), "package_id": str(pkg.id)}
     await idempotency.complete(session, endpoint=ENDPOINT, key=key, status_code=202, body=body)
-    await session.commit()
+    if commit:
+        await session.commit()
     return 202, body
