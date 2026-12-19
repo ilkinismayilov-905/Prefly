@@ -1,6 +1,15 @@
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, String, Text, UniqueConstraint, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from payproof.domain.enums import Role
@@ -18,6 +27,8 @@ class Company(IdMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(Text)
     voen: Mapped[str] = mapped_column(Text)  # length/format via CHECK
     locale: Mapped[str] = mapped_column(String(8), server_default="az")
+    # B-38b: preparer / current critical changer cannot approve; off keeps the role matrix only
+    maker_checker: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class User(IdMixin, TimestampMixin, Base):

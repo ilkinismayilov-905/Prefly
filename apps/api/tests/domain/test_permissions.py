@@ -15,6 +15,7 @@ MATRIX = {
     P.APPROVE_PACKAGE: "✕✓✕✕✕",  # admin cannot approve in P0
     P.EXPORT_PACKAGE: "✓✓✕✓✕",
     P.DELETE_PACKAGE: "✓✕✕✓✕",
+    P.MANAGE_COMPANY_POLICY: "✕✕✕✓✕",  # maker-checker switch (B-38b): admin only
 }
 ROLES = [Role.OPERATOR, Role.APPROVER, Role.READONLY, Role.ADMIN, Role.ASSIGNEE]
 

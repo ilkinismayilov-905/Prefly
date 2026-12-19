@@ -34,6 +34,8 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/notifications/{notification_id}/read"): MEMBER,
     ("POST", "/v1/notifications/read-all"): MEMBER,
     ("GET", "/v1/users"): P.VIEW,
+    ("GET", "/v1/company/policy"): P.VIEW,
+    ("PATCH", "/v1/company/policy"): P.MANAGE_COMPANY_POLICY,
     ("GET", "/v1/dashboard"): P.VIEW,
     ("GET", "/v1/packages"): P.VIEW,
     ("GET", "/v1/packages/{package_id}"): P.VIEW,
