@@ -59,6 +59,7 @@ export const permissionLabel: En<"permissionLabel"> = {
   APPROVE_PACKAGE: "Approve a ready package",
   EXPORT_PACKAGE: "Export a package",
   DELETE_PACKAGE: "Delete an unapproved package",
+  MANAGE_COMPANY_POLICY: "Change the company control policy",
 };
 
 export const ruleTitle: En<"ruleTitle"> = {

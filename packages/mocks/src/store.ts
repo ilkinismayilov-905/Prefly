@@ -51,6 +51,8 @@ export class MockDb {
     { fingerprint: string; status: number; body: unknown; pending?: boolean }
   >();
   readonly seq = { audit: 0, notification: 0, job: 0, task: 0 };
+  /** Company control policy (0.10.0); separation itself is enforced by the server only. */
+  readonly policy = { maker_checker: false };
   readonly jobDelayMs: number;
   private clockMs = Date.parse(expected.demo_now);
 

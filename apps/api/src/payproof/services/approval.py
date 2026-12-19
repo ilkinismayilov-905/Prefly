@@ -1,6 +1,7 @@
 """Approval of the current version (state-machines.md, "Təsdiq qaydaları"). "Ready to send" —
 never a payment approval. Order: 403 (route) → 409 VERSION_CONFLICT → 200 existing →
-409 PACKAGE_NOT_READY (also when the reserved quantities no longer fit, S-37) → 200 new.
+403 SEPARATION_OF_DUTIES (maker-checker on, B-38b) → 409 PACKAGE_NOT_READY (also when the
+reserved quantities no longer fit, S-37) → 200 new.
 The package row lock makes parallel requests queue up: the second one finds the first one's
 approval."""
 
@@ -20,6 +21,7 @@ from payproof.services.decisions import bound
 from payproof.services.notifications import notify
 from payproof.services.reservation_lifecycle import finalize
 from payproof.services.reservations import Refused
+from payproof.services.separation import check_separation
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,7 @@ async def approve(
     )
     if existing:
         return Approved(existing, rs.version, created=False)  # no new audit event
+    await check_separation(session, pkg, actor_id)  # B-38b maker-checker, policy on only
     if state.status is not PackageStatus.READY_FOR_APPROVAL or state.run is None:
         blocking = [{"rule_id": b.rule_id, "outcome": b.outcome.value} for b in state.blockers]
         raise PackageNotReady(

@@ -37,7 +37,16 @@ OPEN ──(icraya götür)──► IN_PROGRESS ──(yoxlamaya göndər)─�
 | Eyni versiya artıq təsdiqlənib | 200, mövcud təsdiq qaytarılır (yeni audit yoxdur) |
 | `expected_requirement_set_version` cari qayda dəsti deyil | 409 `VERSION_CONFLICT` (istifadəçi görmədiyi qayda versiyasını təsdiqləyə bilməz) |
 
-Yoxlama ardıcıllığı: 403 → 409 `VERSION_CONFLICT` → (cari versiya + cari qayda dəsti üçün etibarlı təsdiq varsa) 200 mövcud → 409 `PACKAGE_NOT_READY` → 200 yeni. Təkrar sorğu `Idempotency-Key`-dən asılı olmayaraq eyni cavabı alır.
+Yoxlama ardıcıllığı: 403 → 409 `VERSION_CONFLICT` → (cari versiya + cari qayda dəsti üçün etibarlı təsdiq varsa) 200 mövcud → 403 `SEPARATION_OF_DUTIES` (maker-checker aktivdirsə) → 409 `PACKAGE_NOT_READY` → 200 yeni. Təkrar sorğu `Idempotency-Key`-dən asılı olmayaraq eyni cavabı alır.
+
+### Maker-checker (B-38b)
+Şirkət siyasəti `companies.maker_checker` (default **deaktiv** — davranış dəyişmir). Yalnız admin dəyişir (`PATCH /v1/company/policy`, `MANAGE_COMPANY_POLICY`); hər real dəyişiklik bir `company.policy_changed` audit hadisəsidir (actor, köhnə → yeni). Aktiv olanda təsdiq `403 FORBIDDEN`, `details.reason = SEPARATION_OF_DUTIES`, `details.involvement`:
+- `PREPARER` — paketin sahibi (`owner_id`) və ya `package.created` hadisəsinin actor-u;
+- `CRITICAL_CHANGE` — **cari versiyada** `field.corrected`, `link.confirmed|order_added|order_removed`, `document.uploaded`, `signature.reviewed` edən, və ya cari versiyanı yaradan `decision.resubmitted` (v−1-də yazılır) actor-u.
+Sistem hərəkətləri (actor yoxdur) və müştəri qayda dəsti dəyişikliyi sayılmır. Yoxlama paket kilidi altında, siyasət şirkət sətrinin share-lock-u ilə oxunur — siyasət dəyişikliyi ilə təsdiq üst-üstə düşmür.
+
+### Yarışlar (B-38b ③)
+Qərar, ixrac, qayda dəyişikliyi və siyasət dəyişikliyi paket (və şirkət) sətri kilidi ilə növbələnir; hər ardıcıllıqda bir nəticə: köhnə versiyaya sorğu 409, rədd edilmiş/təsdiqlənməmiş versiya ixrac olunmur, təkrar yeni hadisə yaratmır. Qayda dəyişikliyi kilidi gözləyərkən ixrac olunmuş cari versiyanı artıq yeniləmir (kilid alındıqdan sonra ixrac yenidən yoxlanır).
 
 ## Qərar jurnalı (B-38a)
 `package_decisions` append-only-dir (trigger UPDATE/DELETE-i rədd edir). Hər qərar paket versiyası + qayda dəsti versiyasına bağlıdır; **versiyaya bir qərar** (APPROVE, RETURN_FOR_REVISION və ya REJECT) — paket sətri kilidi + `uq_package_decisions_effective`.

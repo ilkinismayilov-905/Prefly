@@ -14,6 +14,7 @@ class Permission(StrEnum):
     APPROVE_PACKAGE = "APPROVE_PACKAGE"  # approve a ready package
     EXPORT_PACKAGE = "EXPORT_PACKAGE"
     DELETE_PACKAGE = "DELETE_PACKAGE"  # never-approved packages only
+    MANAGE_COMPANY_POLICY = "MANAGE_COMPANY_POLICY"  # maker-checker switch (B-38b)
 
 
 _OPERATOR = frozenset(
@@ -42,7 +43,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     ),
     Role.READONLY: frozenset({Permission.VIEW}),
     # P0: admin manages rules but does not approve packages (four-eyes stays with approvers)
-    Role.ADMIN: _OPERATOR | {Permission.MANAGE_REQUIREMENTS},
+    Role.ADMIN: _OPERATOR | {Permission.MANAGE_REQUIREMENTS, Permission.MANAGE_COMPANY_POLICY},
     Role.ASSIGNEE: frozenset(),  # ADR-0008: task assignee only, cannot sign in
 }
 
