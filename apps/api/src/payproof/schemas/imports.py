@@ -1,6 +1,6 @@
 import datetime as dt
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -42,7 +42,7 @@ class ImportBatchItem(BaseModel):
     status: ItemStatus
     reason: str | None  # ImportItemReason (openapi): an import or an intake scan reason
     package_id: uuid.UUID | None
-    # `attempts` and `finished_at` stay internal until B-40b (retry) needs them in the contract
+    # `attempts` and retry eligibility are in the error report (B-40b), not here
 
     @classmethod
     def of(cls, r: ItemRow) -> "ImportBatchItem":
@@ -88,6 +88,44 @@ class ImportBatch(BaseModel):
 class ImportBatchList(BaseModel):
     items: list[ImportBatchSummary]
     next_cursor: str | None
+
+
+ProblemKind = Literal[
+    "ARCHIVE_REFUSED", "FILE_REFUSED", "DUPLICATE", "NOT_AN_INVOICE", "PROCESSING_ERROR",
+    "CANCELLED",
+]  # fmt: skip
+
+
+class ImportErrorRow(BaseModel):
+    """B-40b: one item that did not become a package — codes and a message, never content."""
+
+    item_id: uuid.UUID
+    position: int
+    file_name: str
+    archive_name: str | None
+    status: ItemStatus
+    reason: str | None
+    kind: ProblemKind
+    message: str
+    attempts: int
+    retriable: bool
+
+
+class ImportProblemCount(BaseModel):
+    kind: ProblemKind
+    count: int
+
+
+class ImportErrorReport(BaseModel):
+    batch_id: uuid.UUID
+    progress: ImportBatchProgress
+    retriable: int
+    by_kind: list[ImportProblemCount]
+    items: list[ImportErrorRow]
+
+    @classmethod
+    def of(cls, body: dict[str, Any]) -> "ImportErrorReport":
+        return cls.model_validate({**body, "progress": ImportBatchProgress.of(body["progress"])})
 
 
 class CreateImportBatchFromSession(BaseModel):
