@@ -63,6 +63,12 @@ test("a version conflict hands over to the 'package updated' dialog", async () =
   expect(onConflict).toHaveBeenCalled();
 });
 
+test("lists every rule checked before the approver decides", async () => {
+  await open();
+  expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(9);
+  expect(screen.getByText(/^R-001 /)).toBeVisible();
+});
+
 test("a newer version in the live query locks the dialog: nothing is sent", async () => {
   const sent = vi.fn();
   mutate.fn = sent;

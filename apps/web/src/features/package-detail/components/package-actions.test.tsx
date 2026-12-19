@@ -70,6 +70,21 @@ test("a view-only role gets the report and nothing that changes the package", ()
   }
 });
 
+test("approve, return and reject are three separate buttons for the approver", async () => {
+  const onReturn = vi.fn();
+  const onReject = vi.fn();
+  ui("READY_FOR_APPROVAL", false, { ...can, onReturn, onReject });
+  expect(names().slice(-3)).toEqual(["Düzəlişə qaytar", "Rədd et", "Təsdiqlə"]);
+  await userEvent.click(screen.getByRole("button", { name: "Rədd et" }));
+  expect(onReject).toHaveBeenCalledOnce();
+  expect(onReturn).not.toHaveBeenCalled();
+});
+
+test("without the permission neither return nor reject is shown", () => {
+  ui("READY_FOR_APPROVAL", false, {}, { approve: false, export: true });
+  expect(screen.queryByRole("button", { name: /qaytar|Rədd/ })).toBeNull();
+});
+
 test("re-check shows its progress", () => {
   ui("NEEDS_FIX", true);
   expect(screen.getByRole("button", { name: "Yoxlanılır…" })).toHaveAttribute(
