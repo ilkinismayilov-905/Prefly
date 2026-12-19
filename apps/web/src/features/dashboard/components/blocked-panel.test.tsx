@@ -1,7 +1,10 @@
 import type { Schemas } from "@payproof/api-client";
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { listParams } from "@/features/packages/url";
 import { BlockedPanel } from "./blocked-panel";
+
+const C1 = "0193a000-0000-7000-8001-000000000001";
 
 type Blocked = Schemas["DashboardMetrics"]["blocked"];
 const blocked = (over: Partial<Blocked> = {}): Blocked => ({
@@ -35,6 +38,36 @@ test("no evidence-backed difference is said in words, not as a zero", () => {
   render(<BlockedPanel blocked={blocked({ measurable_mismatch: [], data_gap: false })} />);
   expect(screen.getByText("Sübutlu fərq yoxdur")).toBeVisible();
   expect(screen.queryByRole("note")).toBeNull();
+});
+
+test("with a data gap an empty mismatch is 'not measured', never 'none'", () => {
+  render(<BlockedPanel blocked={blocked({ measurable_mismatch: [] })} />);
+  expect(screen.getByText("Sübutlu fərq ölçülməyib")).toBeVisible();
+  expect(screen.queryByText("Sübutlu fərq yoxdur")).toBeNull();
+  expect(screen.getByRole("note")).toHaveTextContent("2 paket üçün");
+});
+
+test("the formula names R-005 evidence and the separate currencies", () => {
+  render(<BlockedPanel blocked={blocked()} />);
+  const region = screen.getByRole("region", { name: "Bloklanmış paketlər" });
+  expect(within(region).getByRole("heading", { name: "Məbləğ necə hesablanır" })).toBeVisible();
+  expect(region).toHaveTextContent("yalnız sübutlu R-005 fərqidir");
+  expect(region).toHaveTextContent("tam faktura cəmidir; itki deyil");
+  expect(region).toHaveTextContent("AZN və USD toplanmır");
+});
+
+test("the count opens the registry with the dashboard's filters and the blocked statuses", () => {
+  const filters = { customer_id: C1, from: "2026-01-01", to: "2026-03-31" };
+  render(<BlockedPanel blocked={blocked()} filters={filters} />);
+  const href = screen.getByRole("link", { name: "3 bloklanmış paketə bax" }).getAttribute("href")!;
+  expect(href).toBe(
+    `/packages?status=NEEDS_FIX,NEEDS_REVIEW&customer_id=${C1}&from=2026-01-01&to=2026-03-31`,
+  );
+  // what the registry parses from the link is exactly the dashboard's selection
+  expect(listParams(new URLSearchParams(href.split("?")[1]))).toEqual({
+    status: ["NEEDS_FIX", "NEEDS_REVIEW"],
+    ...filters,
+  });
 });
 
 test("no blocked packages gives an empty state", () => {
