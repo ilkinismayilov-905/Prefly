@@ -1,7 +1,8 @@
 """Approval of the current version (state-machines.md, "Təsdiq qaydaları"). "Ready to send" —
 never a payment approval. Order: 403 (route) → 409 VERSION_CONFLICT → 200 existing →
-409 PACKAGE_NOT_READY → 200 new. The package row lock makes parallel requests queue up: the
-second one finds the first one's approval."""
+409 PACKAGE_NOT_READY (also when the reserved quantities no longer fit, S-37) → 200 new.
+The package row lock makes parallel requests queue up: the second one finds the first one's
+approval."""
 
 import uuid
 from dataclasses import dataclass
@@ -17,6 +18,8 @@ from payproof.services.audit import record
 from payproof.services.linking import locked_package
 from payproof.services.notifications import notify
 from payproof.services.package_query import load_states
+from payproof.services.reservation_lifecycle import finalize
+from payproof.services.reservations import Refused
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,22 @@ async def approve(
                 "There is a blocking or unknown check — the package cannot be approved.",
             ),
             {"status": state.status.value, "blocking": blocking},
+        )
+    if isinstance(held := await finalize(session, pkg), Refused):
+        # quantities another package took meanwhile: same code as a blocking check (S-37),
+        # nothing written; the next re-validation shows the problem
+        raise PackageNotReady(
+            Msg(
+                "Ayrılmış miqdar artıq mövcud deyil — paket təsdiqlənə bilməz.",
+                "The allocated quantity is no longer available — the package cannot be approved.",
+            ),
+            {
+                "status": state.status.value,
+                "blocking": [],
+                "allocation": [
+                    {"code": v.code.value, "product_code": v.product_code} for v in held.violations
+                ],
+            },
         )
     approval = ApprovalRecord(
         company_id=pkg.company_id,
