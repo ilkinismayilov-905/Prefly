@@ -96,6 +96,12 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/packages/{package_id}/resubmit"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/export"): P.EXPORT_PACKAGE,
     ("DELETE", "/v1/packages/{package_id}"): P.DELETE_PACKAGE,
+    # B-42 internal comments: everyone who views reads them; the auditor never writes or hides
+    ("GET", "/v1/packages/{package_id}/comments"): P.VIEW,
+    ("POST", "/v1/packages/{package_id}/comments"): P.COMMENT,
+    ("GET", "/v1/packages/{package_id}/mention-candidates"): P.COMMENT,
+    ("PATCH", "/v1/comments/{comment_id}"): P.COMMENT,  # author only, in the service
+    ("POST", "/v1/comments/{comment_id}/hide"): P.COMMENT,  # own, or MODERATE_COMMENTS
 }
 NO_ALLOWED_CALL = {("GET", "/v1/events"), ("POST", "/v1/demo/reset")}  # a stream; a full reset
 

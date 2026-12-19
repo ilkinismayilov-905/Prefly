@@ -60,6 +60,8 @@ export const permissionLabel: En<"permissionLabel"> = {
   EXPORT_PACKAGE: "Export a package",
   DELETE_PACKAGE: "Delete an unapproved package",
   MANAGE_COMPANY_POLICY: "Change the company control policy",
+  COMMENT: "Write internal comments",
+  MODERATE_COMMENTS: "Hide comments",
 };
 
 export const ruleTitle: En<"ruleTitle"> = {

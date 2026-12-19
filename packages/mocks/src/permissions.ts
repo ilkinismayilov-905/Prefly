@@ -11,6 +11,7 @@ const OPERATOR: Permission[] = [
   "EXPORT_PACKAGE",
   "DELETE_PACKAGE",
   "MANAGE_CUSTOMERS",
+  "COMMENT",
 ];
 
 export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
@@ -23,9 +24,11 @@ export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
     "MANAGE_CUSTOMERS",
     "APPROVE_PACKAGE",
     "EXPORT_PACKAGE",
+    "COMMENT",
+    "MODERATE_COMMENTS",
   ],
   readonly: ["VIEW"],
-  admin: [...OPERATOR, "MANAGE_REQUIREMENTS", "MANAGE_COMPANY_POLICY"],
+  admin: [...OPERATOR, "MANAGE_REQUIREMENTS", "MANAGE_COMPANY_POLICY", "MODERATE_COMMENTS"],
   assignee: [],
 };
 

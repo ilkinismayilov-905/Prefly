@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -37,6 +37,8 @@ tags:
     description: Customers and their versioned requirement sets
   - name: notifications
     description: In-app notifications of the current user
+  - name: comments
+    description: Internal comments on a package, version, issue or task — never exported
   - name: demo
     description: Demo utilities (ENV=dev only)
   - name: users
@@ -2330,6 +2332,136 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/comments:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [comments]
+      operationId: listComments
+      summary: Internal comments of the package (every version), oldest first
+      description: Anyone who can view the package. Hidden comments stay in the list without their text.
+      responses:
+        "200":
+          description: The package's comments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommentList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [comments]
+      operationId: createComment
+      summary: Add an internal comment or a reply (COMMENT)
+      description: |
+        Never changes the package, its version, status or approval. Each newly mentioned person gets exactly one
+        MENTION notification; the author is never notified. Audit `comment.created` (no text).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateComment" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/mention-candidates:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [comments]
+      operationId: listMentionCandidates
+      summary: Members who may be mentioned on this package (COMMENT)
+      description: Active members of the company who may view the package, by name; `q` matches the name.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+      responses:
+        "200":
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/UserRef" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/comments/{comment_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: comment_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    patch:
+      tags: [comments]
+      operationId: editComment
+      summary: Edit one's own comment (COMMENT, author only)
+      description: |
+        The previous text is kept as an append-only revision; audit `comment.edited` (no text). The same text
+        and mentions change nothing. A hidden comment cannot be edited (422, `details.reason = COMMENT_HIDDEN`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditComment" }
+      responses:
+        "200":
+          description: The comment after the edit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/comments/{comment_id}/hide:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: comment_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    post:
+      tags: [comments]
+      operationId: hideComment
+      summary: Hide a comment instead of deleting it (author, or MODERATE_COMMENTS)
+      description: Idempotent — hiding a hidden comment changes nothing. Audit `comment.hidden` (no text).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HideComment" }
+      responses:
+        "200":
+          description: The hidden comment, as the caller may see it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/notifications:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2892,6 +3024,8 @@ components:
           EXPORT_PACKAGE,
           DELETE_PACKAGE,
           MANAGE_COMPANY_POLICY,
+          COMMENT,
+          MODERATE_COMMENTS,
         ]
       description: Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
     CompanyPolicy:
@@ -2925,10 +3059,13 @@ components:
           task.changed,
           notification.created,
           requirements.changed,
+          comment.changed,
         ]
       description: |
         `package.updated` covers documents, fields, order link, signature review, validation and version/status
-        changes. Clients treat an unknown type as "invalidate everything".
+        changes. `comment.changed` (0.16.0): a comment of `package_id` was created, edited or hidden — refetch
+        the comments; it never means the package itself changed. Clients treat an unknown type as
+        "invalidate everything".
     LiveEvent:
       type: object
       additionalProperties: false
@@ -4380,3 +4517,144 @@ components:
         package: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/PackageRef" }] }
         created_at: { type: string, format: date-time }
         read_at: { type: ["string", "null"], format: date-time }
+        kind:
+          $ref: "#/components/schemas/NotificationKind"
+        link:
+          description: Deep link of a MENTION (0.16.0); null for other notifications.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/CommentLink" }]
+    NotificationKind:
+      type: string
+      enum: [GENERAL, MENTION]
+      description: |
+        MENTION (0.16.0): someone mentioned you in a comment — one per comment and person, an edit that
+        repeats the mention adds none. Delivered only while you may still view the package and the comment
+        is not hidden; the text never contains the comment itself.
+    CommentLink:
+      type: object
+      additionalProperties: false
+      required: [package_id, package_version, comment_id, anchor, target]
+      properties:
+        package_id: { $ref: "#/components/schemas/Uuid" }
+        package_version: { type: integer, minimum: 1 }
+        comment_id: { $ref: "#/components/schemas/Uuid" }
+        anchor:
+          {
+            type: string,
+            description: "`comment-<comment_id>`",
+            examples: ["comment-0193a000-0000-7000-8010-000000000001"],
+          }
+        target: { $ref: "#/components/schemas/CommentTargetRef" }
+    CommentTargetType:
+      type: string
+      enum: [PACKAGE, VERSION, ISSUE, TASK]
+      description: |
+        PACKAGE — the whole package; VERSION — one package version (`package_version`); ISSUE — a rule result
+        (`rule_id`) and/or an extracted field (`field_path`); TASK — a resolution task (`task_id`).
+    CommentTarget:
+      type: object
+      additionalProperties: false
+      description: |
+        What a new comment is about. VERSION needs `package_version` (1…current); ISSUE needs `rule_id` or
+        `field_path`; TASK needs a live `task_id` of this package. A reply always keeps its parent's target.
+      required: [type]
+      properties:
+        type: { $ref: "#/components/schemas/CommentTargetType" }
+        package_version: { type: integer, minimum: 1 }
+        rule_id: { $ref: "#/components/schemas/RuleId" }
+        field_path: { type: string, minLength: 1, maxLength: 200, examples: ["invoice.po_ref"] }
+        task_id: { $ref: "#/components/schemas/Uuid" }
+    CommentTargetRef:
+      type: object
+      additionalProperties: false
+      required: [type, rule_id, field_path, task_id]
+      properties:
+        type: { $ref: "#/components/schemas/CommentTargetType" }
+        rule_id: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/RuleId" }] }
+        field_path: { type: ["string", "null"] }
+        task_id: { type: ["string", "null"], format: uuid }
+    Comment:
+      type: object
+      additionalProperties: false
+      description: |
+        Internal only: never in an export, the manifest, the internal report or a log. A comment never
+        changes a field, a status, a package version or an approval. Hidden (not deleted): `body`,
+        `mentions` and `hidden_reason` are null/empty unless the reader has MODERATE_COMMENTS.
+      required:
+        [
+          id,
+          package_id,
+          package_version,
+          target,
+          parent_id,
+          author,
+          body,
+          mentions,
+          created_at,
+          edited_at,
+          hidden_at,
+          hidden_by,
+          hidden_reason,
+        ]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        package_id: { $ref: "#/components/schemas/Uuid" }
+        package_version:
+          { type: integer, minimum: 1, description: Version the comment is about or was written at }
+        target: { $ref: "#/components/schemas/CommentTargetRef" }
+        parent_id: { type: ["string", "null"], format: uuid }
+        author: { $ref: "#/components/schemas/UserRef" }
+        body:
+          {
+            type: ["string", "null"],
+            description: "Plain text; clients render it as text, never HTML",
+          }
+        mentions: { type: array, items: { $ref: "#/components/schemas/UserRef" } }
+        created_at: { type: string, format: date-time }
+        edited_at: { type: ["string", "null"], format: date-time }
+        hidden_at: { type: ["string", "null"], format: date-time }
+        hidden_by: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UserRef" }] }
+        hidden_reason: { type: ["string", "null"] }
+    CommentList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/Comment" },
+            description: Oldest first,
+          }
+    CreateComment:
+      type: object
+      additionalProperties: false
+      required: [body, target]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        target: { $ref: "#/components/schemas/CommentTarget" }
+        parent_id: { $ref: "#/components/schemas/Uuid" }
+        mention_user_ids:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Uuid" }
+          description: |
+            Active members of this company who may view the package (see `listMentionCandidates`). Any other
+            id — unknown, another company's, deactivated or without access — is one 422 `VALIDATION_ERROR`
+            with `details.reason = MENTION_NOT_ALLOWED`, and nothing is created.
+    EditComment:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        mention_user_ids:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Uuid" }
+          description: Replaces the mention list; omitted keeps it. Only newly mentioned people are notified.
+    HideComment:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 500 }

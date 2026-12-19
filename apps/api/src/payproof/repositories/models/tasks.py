@@ -6,7 +6,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from payproof.domain.enums import TaskStatus
 from payproof.repositories.models.validation import RULE_ID_CHECK
-from payproof.repositories.orm import Base, TenantEntity, member_fk, one_of, same_tenant_fk
+from payproof.repositories.orm import (
+    Base,
+    TenantEntity,
+    member_fk,
+    one_of,
+    same_tenant_fk,
+    tenant_key,
+)
 
 
 class ResolutionTask(TenantEntity, Base):
@@ -15,6 +22,7 @@ class ResolutionTask(TenantEntity, Base):
     __tablename__ = "resolution_tasks"
     __table_args__ = (
         UniqueConstraint("company_id", "number"),
+        tenant_key(),  # B-42: comments on a task stay in the task's company
         same_tenant_fk("package_id", "invoice_packages"),
         member_fk("assignee_id"),  # may be an `assignee` member (ADR-0008)
         member_fk("created_by"),
