@@ -10,10 +10,12 @@ from payproof.core.logging import configure_logging
 from payproof.core.settings import get_settings
 from payproof.extraction.pipeline import adapter_extractor, get_adapter
 from payproof.repositories import models  # noqa: F401 — registers every table and the guard
+from payproof.services.import_create import JOB as IMPORT_JOB
 from payproof.services.intake import PURGE_JOB
 from payproof.storage.s3 import get_storage
 from payproof.worker.create import create_handler
 from payproof.worker.extract import extract_handler
+from payproof.worker.imports import import_handler
 from payproof.worker.intake import purge_handler
 from payproof.worker.queue import PostgresQueue
 from payproof.worker.runner import Handler, run_once
@@ -29,6 +31,9 @@ def handlers() -> dict[str, Handler]:
         "extract_document": extract_handler(extract),
         "create_package": create_handler(extract, storage),  # storage: duplicate cleanup
         PURGE_JOB: purge_handler(storage),  # expired upload sessions (B-39a)
+        IMPORT_JOB: import_handler(  # bulk import (B-40a)
+            get_sessionmaker(), storage, get_settings().import_parallelism
+        ),
     }
 
 

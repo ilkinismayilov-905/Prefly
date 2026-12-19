@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -965,6 +965,99 @@ paths:
         "404": { $ref: "#/components/responses/UploadSessionNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/upload-sessions/{session_id}/import-batches:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+    post:
+      tags: [intake]
+      operationId: createImportBatchFromSession
+      summary: Import the session's files not yet in a package as a batch (as createImportBatch)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateImportBatchFromSession" }
+      responses:
+        "201":
+          description: The batch with its items (processing runs in the background)
+          content: { application/json: { schema: { $ref: "#/components/schemas/ImportBatch" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/import-batches:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [intake]
+      operationId: listImportBatches
+      summary: The company's import batches, newest first, with progress counters (EDIT_PACKAGE)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of batches
+          content:
+            { application/json: { schema: { $ref: "#/components/schemas/ImportBatchList" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [intake]
+      operationId: createImportBatch
+      summary: Import 1–20 files (PDF, image, CSV, XLSX or ZIP) as a batch of invoices (EDIT_PACKAGE)
+      description: |
+        B-40a. A ZIP is expanded under strict limits (security.md); an unsafe one is ONE `FAILED` item,
+        never partly trusted. Every file passes the intake scan; the same name + content is one item.
+        Quotas → 422 `details.reason` = `BATCH_TOO_LARGE` | `TENANT_QUOTA`, `details.limit`. A worker
+        creates one package per invoice via createPackage; it never approves or exports.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [customer_id, owner_id, files]
+              properties:
+                customer_id: { $ref: "#/components/schemas/Uuid" }
+                owner_id: { $ref: "#/components/schemas/Uuid" }
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, contentEncoding: binary }
+      responses:
+        "201":
+          description: The batch with its items (processing runs in the background)
+          content: { application/json: { schema: { $ref: "#/components/schemas/ImportBatch" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/FileTooLarge" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /v1/import-batches/{batch_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - { name: batch_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    get:
+      tags: [intake]
+      operationId: getImportBatch
+      summary: One batch with progress counters and every item's status and reason (EDIT_PACKAGE)
+      responses:
+        "200":
+          description: The batch
+          content: { application/json: { schema: { $ref: "#/components/schemas/ImportBatch" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/packages/{package_id}/match-candidates:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3727,6 +3820,99 @@ components:
         owner_id: { $ref: "#/components/schemas/Uuid" }
         order_file_id: { $ref: "#/components/schemas/Uuid" }
         delivery_file_id: { $ref: "#/components/schemas/Uuid" }
+    ImportItemStatus:
+      type: string
+      description: READY — package created; DUPLICATE — none created; CANCELLED — reserved (B-40b)
+      enum: [QUEUED, PROCESSING, READY, DUPLICATE, NEEDS_REVIEW, FAILED, CANCELLED]
+    ImportItemReason:
+      description: An archive, processing or intake scan reason
+      oneOf:
+        - $ref: "#/components/schemas/UploadScanReason"
+        - type: string
+          enum:
+            [
+              ARCHIVE_CORRUPT,
+              ARCHIVE_TOO_LARGE,
+              EMPTY_ARCHIVE,
+              PATH_TRAVERSAL,
+              SYMLINK,
+              NESTED_ARCHIVE,
+              TOO_MANY_FILES,
+              TOTAL_TOO_LARGE,
+              ENTRY_TOO_LARGE,
+              COMPRESSION_RATIO,
+              TIME_BUDGET,
+              DUPLICATE_NAME,
+              ENCRYPTED_ENTRY,
+              DUPLICATE_INVOICE,
+              NOT_AN_INVOICE,
+              PROCESSING_ERROR,
+            ]
+    ImportBatchItem:
+      type: object
+      additionalProperties: false
+      description: Metadata and outcome only; `reason` set for DUPLICATE, NEEDS_REVIEW, FAILED
+      required: [id, file_name, archive_name, size_bytes, sha256, status, reason, package_id]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        file_name: { type: string, maxLength: 255, description: "Sanitized base name (no path)" }
+        archive_name: { oneOf: [{ type: "null" }, { type: string, maxLength: 255 }] }
+        size_bytes: { type: integer, minimum: 0 }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        status: { $ref: "#/components/schemas/ImportItemStatus" }
+        reason: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/ImportItemReason" }] }
+        package_id: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Uuid" }] }
+    ImportBatchProgress:
+      type: object
+      additionalProperties: false
+      description: Computed from the items when read, never stored
+      required: [total, queued, processing, ready, duplicate, needs_review, failed, cancelled, done]
+      properties:
+        total: { type: integer, minimum: 0 }
+        queued: { type: integer, minimum: 0 }
+        processing: { type: integer, minimum: 0 }
+        ready: { type: integer, minimum: 0 }
+        duplicate: { type: integer, minimum: 0 }
+        needs_review: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        cancelled: { type: integer, minimum: 0 }
+        done: { type: integer, minimum: 0 }
+    ImportBatchSummary:
+      type: object
+      additionalProperties: false
+      required: [id, source, customer_id, owner_id, created_by, created_at, state, progress]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        source: { type: string, enum: [UPLOAD, SESSION] }
+        customer_id: { $ref: "#/components/schemas/Uuid" }
+        owner_id: { $ref: "#/components/schemas/Uuid" }
+        created_by: { $ref: "#/components/schemas/Uuid" }
+        created_at: { type: string, format: date-time }
+        state: { type: string, enum: [PROCESSING, COMPLETED], description: COMPLETED — none open }
+        progress: { $ref: "#/components/schemas/ImportBatchProgress" }
+    ImportBatch:
+      type: object
+      additionalProperties: false
+      description: The batch, the session it came from and every item in arrival order
+      required: [batch, upload_session_id, items]
+      properties:
+        batch: { $ref: "#/components/schemas/ImportBatchSummary" }
+        upload_session_id: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Uuid" }] }
+        items: { type: array, items: { $ref: "#/components/schemas/ImportBatchItem" } }
+    ImportBatchList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ImportBatchSummary" } }
+        next_cursor: { type: ["string", "null"] }
+    CreateImportBatchFromSession:
+      type: object
+      additionalProperties: false
+      required: [customer_id, owner_id]
+      properties:
+        customer_id: { $ref: "#/components/schemas/Uuid" }
+        owner_id: { $ref: "#/components/schemas/Uuid" }
     Job:
       type: object
       additionalProperties: false

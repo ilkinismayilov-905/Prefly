@@ -5,6 +5,7 @@
 |---|---|---|---|---|---|
 | Paket/sənəd görmək | ✓ | ✓ | ✓ | ✓ | ✕ |
 | Yükləmək, çıxarışı düzəltmək, əlaqəni təsdiqləmək, imzanı qeyd etmək | ✓ | ✓ | ✕ | ✓ | ✕ |
+| Kütləvi idxal (batch yaratmaq/görmək, B-40a; `EDIT_PACKAGE`) — paket yaradır, heç vaxt təsdiqləmir/ixrac etmir | ✓ | ✓ | ✕ | ✓ | ✕ |
 | Tapşırıq yaratmaq/dəyişmək | ✓ | ✓ | ✕ | ✓ | ✕ |
 | Müştəri qaydasını təsdiqləmək | ✕ | ✓ | ✕ | ✓ | ✕ |
 | **Hazır paketi təsdiqləmək** | ✕ | ✓ | ✕ | ✕ (P0) | ✕ |
@@ -27,6 +28,7 @@ Kodda bir yerdə: `apps/api/src/payproof/domain/permissions.py` — `Permission`
 - Ölçü limiti (20 MB), səhifə limiti (50), icazəli MIME: PDF, PNG, JPEG, CSV, XLSX — **məzmuna görə** yoxlanır (magic bytes), uzantıya görə yox.
 - Makro və sənəd daxili kod icra edilmir; XLSX yalnız data kimi oxunur.
 - Smart Upload qəbulu (B-39a, `services/intake_scan.py`): zədələnmiş, şifrəli, aktiv məzmunlu (PDF JavaScript/Launch/XFA, makro, ActiveX, skript), daxili fayllı, icra olunan və ya zip-bomba fayl `QUARANTINED` olur — saxlanılmır, təsnif edilmir, önizlənmir; dəstəklənməyən (ZIP daxil) `REJECTED` + səbəb kodu. Müvəqqəti sessiya üzvə və şirkətə bağlıdır, 24 saatdan sonra bağlanır, saxlanmış faylları daxili job silir. Loglara yalnız ID və səbəb kodu yazılır.
+- Kütləvi idxal (B-40a, `services/intake_archive.py`): ZIP yalnız yaddaşda açılır, diskə heç nə yazılmır; giriş adı yalnız təmizlənmiş baza addır (etiket, yol deyil). Yol manipulyasiyası (`../`, mütləq yol, `\`, disk hərfi, NUL), symlink/xüsusi fayl, iç-içə arxiv, şifrəli giriş, təkrar ad, >200 fayl, >20 MB fayl, >100 MB açılmış ölçü, sıxılma nisbəti >100 və vaxt büdcəsi — arxiv **bütövlükdə** bir `FAILED` element olur (səbəb kodu ilə), heç vaxt qismən etibar edilmir. Hər fayl sonra adi qəbul skanından keçir. Şirkət üzrə kvota: batch-də element sayı və eyni anda açıq elementlər (settings). Loglara yalnız ID və səbəb kodu.
 - Storage özəldir; endirmə yalnız 5 dəqiqəlik imzalı link ilə, icazə yoxlamasından sonra.
 - `sha256` ilə paket daxilində dublikat aşkarlanır.
 
