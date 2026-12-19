@@ -54,7 +54,8 @@ class ListQuery:
     cursor: str | None = None
 
 
-def _matches(x: PackageState, f: ListQuery) -> bool:
+def matches(x: PackageState, f: ListQuery) -> bool:
+    """The list filter; the dashboard (B-41) counts with the same one."""
     p = x.package
     if f.statuses and x.status not in f.statuses:
         return False
@@ -97,7 +98,7 @@ def list_item(x: PackageState) -> s.PackageListItem:
 
 
 def page(states: list[PackageState], f: ListQuery) -> s.PackagePage:
-    rows = [x for x in states if _matches(x, f)]
+    rows = [x for x in states if matches(x, f)]
     key = SORT_KEYS[f.sort.removeprefix("-")]
     rows.sort(key=lambda x: str(x.package.id))  # stable tie-break across pages
     rows.sort(key=key, reverse=f.sort.startswith("-"))
