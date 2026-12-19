@@ -2,7 +2,8 @@ import type { Schemas } from "@payproof/api-client";
 import { ruleShort } from "@payproof/api-client/i18n";
 import Link from "next/link";
 import { Panel } from "@/components/ui/layout";
-import { listSearch } from "@/features/packages/url";
+import { registryHref } from "../drilldown";
+import type { DashFilters } from "../filters";
 import { risksText as t } from "../texts-risks";
 
 type Dashboard = Schemas["Dashboard"];
@@ -11,7 +12,9 @@ type Dashboard = Schemas["Dashboard"];
 export function RiskFlagsPanel({
   ruleCounts,
   approvals,
+  filters,
 }: {
+  filters?: DashFilters;
   ruleCounts: Dashboard["rule_counts"];
   approvals: Dashboard["recent_approvals"];
 }) {
@@ -26,7 +29,7 @@ export function RiskFlagsPanel({
           {ruleRisks.map((r) => (
             <li key={r.rule_id}>
               <Link
-                href={`/packages${listSearch({ issue: r.rule_id })}`}
+                href={registryHref(filters ?? {}, { issue: r.rule_id })}
                 className="text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 {t.ruleRisk(r.rule_id, r.fail, r.unknown)}

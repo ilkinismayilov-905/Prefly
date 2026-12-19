@@ -1,7 +1,8 @@
 import type { Schemas } from "@payproof/api-client";
 import Link from "next/link";
 import { Panel } from "@/components/ui/layout";
-import { listSearch } from "@/features/packages/url";
+import { registryHref } from "../drilldown";
+import type { DashFilters } from "../filters";
 import { approverText as t } from "../texts-approver";
 import { TotalsTable } from "./totals-table";
 
@@ -10,13 +11,15 @@ export function ApproverPanel({
   readyCount,
   readyAmounts,
   processing,
+  filters,
 }: {
+  filters?: DashFilters;
   readyCount: number;
   readyAmounts: Schemas["CurrencyTotal"][];
   /** `undefined`: metrics not loaded; `null`: no package has a first approval yet. */
   processing?: Schemas["DurationStat"] | null;
 }) {
-  const href = `/packages${listSearch({ status: ["READY_FOR_APPROVAL"] })}`;
+  const href = registryHref(filters ?? {}, { status: ["READY_FOR_APPROVAL"] });
   return (
     <div className="grid gap-3 @3xl:grid-cols-2">
       <Panel title={t.queueTitle}>

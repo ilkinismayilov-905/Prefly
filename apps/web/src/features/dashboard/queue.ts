@@ -1,5 +1,6 @@
 import type { Schemas } from "@payproof/api-client";
 import { listParams, type ListParams } from "@/features/packages/url";
+import { dashFilters, pickFilters, type DashFilters } from "./filters";
 
 type Status = Schemas["PackageStatus"];
 type Counts = Schemas["Dashboard"]["status_counts"];
@@ -27,9 +28,8 @@ export const hasProblems = (view: QueueView) =>
 export const viewCount = (view: QueueView, counts: Counts) =>
   QUEUE_VIEWS[view].status.reduce((n, s) => n + counts[s], 0);
 
-export interface QueueState {
+export interface QueueState extends DashFilters {
   view: QueueView;
-  customer_id?: string;
   issue?: string;
   sort?: NonNullable<ListParams["sort"]>;
   cursor?: string;
@@ -42,10 +42,10 @@ export interface QueueState {
 export function queueState(sp: URLSearchParams, canApprove: boolean): QueueState {
   const raw = sp.get("view");
   const view: QueueView = isView(raw) ? raw : canApprove ? "approval" : "open";
-  const { customer_id, issue, sort, cursor } = listParams(sp);
+  const { issue, sort, cursor } = listParams(sp);
   return {
     view,
-    ...(customer_id && { customer_id }),
+    ...dashFilters(sp),
     ...(issue && hasProblems(view) && { issue }),
     ...(sort && { sort }),
     ...(cursor && { cursor }),
@@ -55,7 +55,7 @@ export function queueState(sp: URLSearchParams, canApprove: boolean): QueueState
 /** Queue state → canonical `?…` (the view is always written, so a shared link is unambiguous). */
 export function queueSearch(state: QueueState): string {
   const sp = new URLSearchParams({ view: state.view });
-  for (const key of ["customer_id", "issue", "sort", "cursor"] as const) {
+  for (const key of ["customer_id", "owner_id", "from", "to", "issue", "sort", "cursor"] as const) {
     const v = state[key];
     if (v) sp.set(key, v);
   }
@@ -69,7 +69,7 @@ export function queueQuery(state: QueueState): ListParams {
     status: [...status],
     sort: state.sort ?? sort,
     limit: QUEUE_PAGE_SIZE,
-    ...(state.customer_id && { customer_id: state.customer_id }),
+    ...pickFilters(state),
     ...(state.issue && { issue: state.issue }),
     ...(state.cursor && { cursor: state.cursor }),
   };
@@ -78,7 +78,7 @@ export function queueQuery(state: QueueState): ListParams {
 /** The same filters on the full package list, where every other filter is available. */
 export function fullListHref(state: QueueState): string {
   const sp = new URLSearchParams({ status: QUEUE_VIEWS[state.view].status.join(",") });
-  if (state.customer_id) sp.set("customer_id", state.customer_id);
+  for (const [key, v] of Object.entries(pickFilters(state))) sp.set(key, v);
   if (state.issue) sp.set("issue", state.issue);
   return `/packages?${sp.toString().replaceAll("%2C", ",")}`;
 }

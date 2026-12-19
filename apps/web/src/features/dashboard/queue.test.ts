@@ -36,6 +36,20 @@ test("state ↔ URL ↔ API query", () => {
   );
 });
 
+test("period, customer and owner are validated and kept in every URL and query", () => {
+  const state = queueState(
+    sp(`view=fix&customer_id=${C1}&owner_id=${C1}&from=2026-02-01&to=2026-01-01`),
+    false,
+  );
+  expect(state).toEqual({ view: "fix", customer_id: C1, owner_id: C1, from: "2026-02-01" }); // `to` before `from` is dropped
+  expect(queueSearch(state)).toBe(`?view=fix&customer_id=${C1}&owner_id=${C1}&from=2026-02-01`);
+  expect(queueQuery(state)).toMatchObject({ customer_id: C1, owner_id: C1, from: "2026-02-01" });
+  expect(fullListHref(state)).toBe(
+    `/packages?status=NEEDS_FIX&customer_id=${C1}&owner_id=${C1}&from=2026-02-01`,
+  );
+  expect(queueState(sp("view=fix&owner_id=x&from=2026-13-45"), false)).toEqual({ view: "fix" });
+});
+
 test("a view counts the packages of its statuses", () => {
   const counts = {
     PROCESSING: 1,

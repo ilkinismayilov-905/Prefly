@@ -1,14 +1,23 @@
 import type { Schemas } from "@payproof/api-client";
 import Link from "next/link";
 import { Panel } from "@/components/ui/layout";
+import type { DashFilters } from "../filters";
 import { operatorLinks } from "../operator-links";
 import { operatorText as t } from "../texts-operator";
 
 type Overdue = Schemas["DashboardMetrics"]["overdue_tasks"];
 
 /** Operator view: a list of links into the registries; the counts shown come from the server. */
-export function OperatorPanel({ userId, overdue }: { userId: string; overdue?: Overdue }) {
-  const links = operatorLinks(userId);
+export function OperatorPanel({
+  userId,
+  overdue,
+  filters,
+}: {
+  userId: string;
+  overdue?: Overdue;
+  filters?: DashFilters;
+}) {
+  const links = operatorLinks(userId, filters);
   const items = [
     { href: links.mine, label: t.mine, hint: t.mineHint },
     { href: links.fix, label: t.fix, hint: t.fixHint },
