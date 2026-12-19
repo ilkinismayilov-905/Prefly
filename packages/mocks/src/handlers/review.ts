@@ -30,6 +30,17 @@ export const reviewHandlers = (ctx: Ctx) => [
       requireEditable(p);
       const b = await body(request);
       expectVersion(p, b.expected_version);
+      if (b.mode !== undefined && b.mode !== "replace")
+        // S-37: several orders per package are served by the API only (mock UI: W-37)
+        throw new MockError(
+          "VALIDATION_ERROR",
+          {
+            az: "Demo rejimində paketə yalnız bir sifariş bağlanır.",
+            en: "In demo mode a package links a single order.",
+          },
+          422,
+          { fields: { mode: "replace" } },
+        );
       const po = slugOf.order(required(b.order_id, "order_id"));
       const order = po ? db.orders[po] : undefined;
       if (!order || order.customer_id !== p.customer_id)

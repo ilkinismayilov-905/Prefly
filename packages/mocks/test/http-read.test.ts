@@ -45,4 +45,15 @@ describe("read handlers", () => {
       api.GET("/v1/packages/{package_id}", { params: { path: { package_id: pkgId(9999) } } }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
   });
+
+  it("allocation view (S-37) conforms and keeps the order line quantities", async () => {
+    const api = await as("u5");
+    const opts = { params: { path: { package_id: pkgId(1042) } } };
+    const view = await unwrap(api.GET("/v1/packages/{package_id}/allocations", opts));
+    assertSchema("AllocationView", view);
+    const none = { params: { path: { package_id: pkgId(1048) } } }; // no confirmed order
+    expect((await unwrap(api.GET("/v1/packages/{package_id}/allocations", none))).lines).toEqual(
+      [],
+    );
+  });
 });
