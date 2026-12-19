@@ -44,12 +44,16 @@ export function useBoundVersion(pkg: Pkg) {
  * Approve/export answer with a record, not the package: refetch it and everything listing it.
  * A 409 VERSION_CONFLICT is explained by the "Paket yenilənib" dialog, not a toast.
  */
-function useApprovalMutation<T, V extends Intent>(id: string, request: (vars: V) => Promise<T>) {
+function useApprovalMutation<T, V extends Intent>(
+  id: string,
+  request: (vars: V) => Promise<T>,
+  inlineErrors: string[] = ["VERSION_CONFLICT"],
+) {
   const client = useQueryClient();
   return useMutation<T, ApiError, V>({
     mutationKey: packageMutationKey(id),
     mutationFn: request,
-    meta: { inlineErrors: ["VERSION_CONFLICT"] },
+    meta: { inlineErrors },
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: packageKeys.all }),
@@ -58,15 +62,21 @@ function useApprovalMutation<T, V extends Intent>(id: string, request: (vars: V)
   });
 }
 
-/** "Ready to send" — not a payment approval. Approver only; the server checks the role. */
+/**
+ * "Ready to send" — not a payment approval. Approver only; the server checks the role. A 403
+ * (e.g. separation of duties) is explained inside the dialog, not by a generic toast.
+ */
 export const useApprove = (id: string) =>
-  useApprovalMutation(id, ({ idempotencyKey, ...body }: Intent) =>
-    unwrap(
-      api.POST("/v1/packages/{package_id}/approve", {
-        params: { path: { package_id: id }, header: { "Idempotency-Key": idempotencyKey } },
-        body: { ...body, documents_reviewed: true },
-      }),
-    ),
+  useApprovalMutation(
+    id,
+    ({ idempotencyKey, ...body }: Intent) =>
+      unwrap(
+        api.POST("/v1/packages/{package_id}/approve", {
+          params: { path: { package_id: id }, header: { "Idempotency-Key": idempotencyKey } },
+          body: { ...body, documents_reviewed: true },
+        }),
+      ),
+    ["VERSION_CONFLICT", "FORBIDDEN"],
   );
 
 /** Exports the approved current version with the chosen documents (the invoice is mandatory). */

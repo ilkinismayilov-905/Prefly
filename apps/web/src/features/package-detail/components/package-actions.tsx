@@ -1,12 +1,14 @@
 import type { Schemas } from "@payproof/api-client";
-import { actionLabel, detailText as t, reviewText } from "@payproof/api-client/i18n";
+import { actionLabel, decisionText, detailText as t, reviewText } from "@payproof/api-client/i18n";
 import {
+  Ban,
   Check,
   Clock,
   Download,
   FileText,
   Lock,
   RefreshCw,
+  Undo2,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -48,6 +50,9 @@ export const Inert = ({
 /** What the header can do next; an absent callback means the role or state does not allow it. */
 export interface ApprovalActions {
   onApprove?: () => void;
+  /** Return for revision / reject: approver only, own dialogs (never one bulk action). */
+  onReturn?: () => void;
+  onReject?: () => void;
   onExport?: () => void;
   onReExport: () => void;
   onReport: () => void;
@@ -78,10 +83,25 @@ export function PackageActions({
   const primary =
     status === "READY_FOR_APPROVAL" ? (
       approval.onApprove ? (
-        <Button size="lg" onClick={approval.onApprove}>
-          <Check aria-hidden />
-          {actionLabel.confirm}
-        </Button>
+        // three separate decisions; each states its own outcome in its dialog
+        <>
+          {approval.onReturn && (
+            <Button variant="outline" size="lg" onClick={approval.onReturn}>
+              <Undo2 aria-hidden />
+              {decisionText.returnAction}
+            </Button>
+          )}
+          {approval.onReject && (
+            <Button variant="outline" size="lg" onClick={approval.onReject}>
+              <Ban aria-hidden />
+              {decisionText.rejectAction}
+            </Button>
+          )}
+          <Button size="lg" onClick={approval.onApprove}>
+            <Check aria-hidden />
+            {actionLabel.confirm}
+          </Button>
+        </>
       ) : role.approve ? (
         <Inert primary icon={Lock} label={actionLabel.confirm} reason={t.approverOnly} />
       ) : (

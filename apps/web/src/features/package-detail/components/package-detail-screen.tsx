@@ -28,6 +28,7 @@ import { useApprovalFlow } from "./approval-flow";
 import { AllocationPanel } from "./allocation-panel";
 import { ComparisonPanel } from "./comparison-panel";
 import { CorrectFieldDialog } from "./correct-field-dialog";
+import { DecisionBanner } from "./decision-banner";
 import { DocumentsPanel } from "./documents-panel";
 import { EvidencePane, type SourceSelection } from "./evidence-pane";
 import { EvidenceViewer } from "./evidence-viewer";
@@ -190,6 +191,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
         }
       />
       <ReadinessBanner pkg={p} onRefresh={() => pkg.refetch()} />
+      <DecisionBanner pkg={p} />
       <MatchBanner pkg={p} onReview={canEdit ? () => setMatching(true) : undefined} />
       {p.status !== "PROCESSING" && <PackageDuplicates id={id} canEdit={canEdit} />}
       {/* while processing nothing is shown yet (prototype) */}
