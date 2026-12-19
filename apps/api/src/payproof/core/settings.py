@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     ai_timeout_s: float = 60.0  # per attempt; the SDK retries twice (429/5xx/connection)
     # one worker job run; must stay below queue.STALE so only a dead worker's job is reclaimed
     job_timeout_s: float = 300.0
+    # bulk import (B-40a), per company: items in one batch, items waiting or running at once,
+    # and items one worker job processes in parallel (each in its own transaction)
+    import_max_batch_items: int = 200
+    import_max_open_items: int = 1000
+    import_parallelism: int = 4
     # signed links must use an address the browser reaches; in compose the API itself talks to
     # http://minio:9000, the browser to http://localhost:9000. Unset: same as s3_endpoint_url
     s3_public_endpoint_url: str | None = None
