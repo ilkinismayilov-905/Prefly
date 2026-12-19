@@ -12,6 +12,7 @@ import { decisionHandlers } from "./decisions";
 import { duplicateHandlers } from "./duplicates";
 import { documentHandlers } from "./documents";
 import { eventHandlers } from "./events";
+import { intakeHandlers } from "./intake";
 import { jobHandlers } from "./jobs";
 import type { Ctx } from "./http";
 import { listHandlers } from "./lists";
@@ -54,6 +55,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ...reviewHandlers(ctx),
     ...duplicateHandlers(ctx),
     ...documentHandlers(ctx),
+    ...intakeHandlers(ctx),
     ...jobHandlers(ctx),
     ...taskHandlers(ctx),
     ...approvalHandlers(ctx),
