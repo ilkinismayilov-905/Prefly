@@ -1,15 +1,18 @@
 "use client";
 
-import { packagesText, queueText as t, ruleShort } from "@payproof/api-client/i18n";
+import { insightText, packagesText, queueText as t, ruleShort } from "@payproof/api-client/i18n";
 import { ListFilter, X } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useCustomers } from "@/features/customers";
+import { useUsers } from "@/features/users";
 import { cn } from "@/lib/utils";
 import {
   fullListHref,
+  hasFilters,
   hasProblems,
   queueSearch,
+  scopeOf,
   viewCount,
   type QueueState,
   type QueueView,
@@ -39,7 +42,7 @@ export function QueueViews({
         return (
           <Link
             key={v}
-            href={`/overview${queueSearch({ view: v, customer_id: state.customer_id })}`}
+            href={`/overview${queueSearch({ view: v, ...scopeOf(state) })}`}
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(
@@ -71,7 +74,8 @@ export function Filters({
   onChange: (next: QueueState) => void;
 }) {
   const customers = useCustomers().data ?? [];
-  const filtered = Boolean(state.customer_id || state.issue);
+  const users = useUsers().data ?? [];
+  const filtered = hasFilters(state);
   const set = (patch: Partial<QueueState>) => {
     const next: QueueState = { ...state, ...patch, cursor: undefined };
     onChange(next);
@@ -92,6 +96,32 @@ export function Filters({
           </option>
         ))}
       </select>
+      <select
+        aria-label={insightText.scope.owner}
+        value={state.owner_id ?? ""}
+        onChange={(e) => set({ owner_id: e.target.value || undefined })}
+        className={select}
+      >
+        <option value="">{insightText.scope.ownerAll}</option>
+        {users.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.full_name}
+          </option>
+        ))}
+      </select>
+      {(["from", "to"] as const).map((key) => (
+        <input
+          key={key}
+          type="date"
+          aria-label={insightText.scope[key]}
+          title={insightText.scope.hint}
+          value={state[key] ?? ""}
+          min={key === "to" ? state.from : undefined}
+          max={key === "from" ? state.to : undefined}
+          onChange={(e) => set({ [key]: e.target.value || undefined })}
+          className={select}
+        />
+      ))}
       {hasProblems(state.view) && (
         <select
           aria-label={packagesText.filters.issue}

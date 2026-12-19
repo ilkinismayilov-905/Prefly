@@ -5,15 +5,17 @@ const C1 = "0193a000-0000-7000-8001-000000000001";
 const U1 = "0193a000-0000-7000-8002-000000000001";
 
 test("the dashboard query carries exactly the scope filters", () => {
-  expect(dashboardQuery({ view: "open", customer_id: C1, owner_id: U1, from: "2026-11-01" })).toEqual(
-    { customer_id: C1, owner_id: U1, from: "2026-11-01" },
-  );
+  expect(
+    dashboardQuery({ view: "open", customer_id: C1, owner_id: U1, from: "2026-11-01" }),
+  ).toEqual({ customer_id: C1, owner_id: U1, from: "2026-11-01" });
   expect(dashboardQuery({ view: "open", issue: "R-005", sort: "total" })).toEqual({});
 });
 
 test("every metric opens the registry with the same scope", () => {
   const scope = { customer_id: C1, owner_id: U1, from: "2026-11-01", to: "2026-11-30" };
-  expect(drilldownHref(scope, { status: ["NEEDS_FIX", "NEEDS_REVIEW"], sort: "-problem_age" })).toBe(
+  expect(
+    drilldownHref(scope, { status: ["NEEDS_FIX", "NEEDS_REVIEW"], sort: "-problem_age" }),
+  ).toBe(
     `/packages?status=NEEDS_FIX,NEEDS_REVIEW&customer_id=${C1}&owner_id=${U1}&from=2026-11-01&to=2026-11-30&sort=-problem_age`,
   );
   expect(drilldownHref({}, { status: ["EXPORTED"] })).toBe("/packages?status=EXPORTED");

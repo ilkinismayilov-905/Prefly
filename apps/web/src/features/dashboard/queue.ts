@@ -68,6 +68,10 @@ export const scopeOf = (state: Partial<Record<(typeof SCOPE_KEYS)[number], strin
   return scope;
 };
 
+/** Any filter beyond the view itself is set. */
+export const hasFilters = (state: QueueState) =>
+  Boolean(Object.keys(scopeOf(state)).length || state.issue);
+
 /** Queue state → canonical `?…` (the view is always written, so a shared link is unambiguous). */
 export function queueSearch(state: QueueState): string {
   const sp = new URLSearchParams({ view: state.view });

@@ -11,10 +11,20 @@ import { useCan, useMe } from "@/features/auth";
 import { NewPackageButton, sortFromParam, sortParam, usePackageList } from "@/features/packages";
 import { Pagination } from "@/features/packages/components/pagination";
 import { cn } from "@/lib/utils";
+import { insightKind, dashboardQuery } from "../insights";
 import { useDashboard } from "../queries";
-import { QUEUE_VIEWS, queueQuery, queueSearch, queueState, type QueueState } from "../queue";
+import {
+  QUEUE_VIEWS,
+  hasFilters,
+  queueQuery,
+  queueSearch,
+  queueState,
+  type QueueState,
+} from "../queue";
 import { Filters, QueueViews } from "./queue-controls";
+import { MetricsPanel } from "./metrics-panel";
 import { QueueTable } from "./queue-table";
+import { RoleSummary } from "./role-summary";
 
 const Frame = ({ children }: { children: ReactNode }) => (
   <section className="bg-surface border-border min-w-0 rounded-md border">{children}</section>
@@ -26,15 +36,17 @@ const Frame = ({ children }: { children: ReactNode }) => (
  */
 export function OverviewScreen() {
   const router = useRouter();
-  const dashboard = useDashboard();
-  const company = useMe().data?.company.name ?? "";
+  const me = useMe().data;
+  const company = me?.company.name ?? "";
   const canApprove = useCan("APPROVE_PACKAGE");
   const state = queueState(new URLSearchParams(useSearchParams().toString()), canApprove);
+  const scope = dashboardQuery(state);
+  const dashboard = useDashboard(scope);
   const list = usePackageList(queueQuery(state));
   const d = dashboard.data;
   const go = (next: QueueState) => router.push(`/overview${queueSearch(next)}`, { scroll: false });
   const sort = sortFromParam(state.sort ?? QUEUE_VIEWS[state.view].sort);
-  const filtered = Boolean(state.customer_id || state.issue);
+  const filtered = hasFilters(state);
 
   return (
     <div className="flex flex-col gap-3">
@@ -57,6 +69,8 @@ export function OverviewScreen() {
           {dashboard.error.message}
         </Banner>
       )}
+      {d && <RoleSummary kind={insightKind(me?.role)} dashboard={d} scope={scope} meId={me?.id} />}
+      {d && <MetricsPanel metrics={d.metrics} scope={scope} />}
       <Frame>
         <QueueViews state={state} counts={d?.status_counts} />
         <Filters state={state} onChange={go} />
