@@ -39,8 +39,14 @@ function usePackageMutation<V>(id: string, request: (vars: V) => Promise<Pkg>) {
 
 /** A human confirms the order link (an AI suggestion until then). */
 export const useConfirmMatch = (id: string) =>
-  usePackageMutation(id, (body: { order_id: string; expected_version: number }) =>
-    unwrap(api.POST("/v1/packages/{package_id}/matches", { ...path(id), body })),
+  usePackageMutation(
+    id,
+    (body: {
+      order_id: string;
+      expected_version: number;
+      /** `replace` (default) swaps the primary order; `add` links one more. */
+      mode?: "replace" | "add";
+    }) => unwrap(api.POST("/v1/packages/{package_id}/matches", { ...path(id), body })),
   );
 
 /** R-008: a person saw the signature (visual presence only — not legal authentication). */
@@ -102,6 +108,8 @@ export interface UploadInput {
   idempotencyKey: string;
   /** Set when the package already has this document: the file becomes its next version. */
   documentId?: string;
+  /** Another order or delivery note of the same package, not a version of the first one. */
+  additional?: boolean;
 }
 
 /** Starts extraction; answers with a job to poll. 409: version conflict or DUPLICATE_FILE (no new version). */
@@ -121,7 +129,7 @@ export function useUploadDocument(id: string) {
 /** The multipart request behind useUploadDocument (exported for request-level tests). */
 export function uploadRequest(
   id: string,
-  { type, file, expectedVersion, idempotencyKey, documentId }: UploadInput,
+  { type, file, expectedVersion, idempotencyKey, documentId, additional }: UploadInput,
 ) {
   const header = { "Idempotency-Key": idempotencyKey };
   return documentId
@@ -135,7 +143,12 @@ export function uploadRequest(
     : unwrap(
         api.POST("/v1/packages/{package_id}/documents", {
           params: { path: { package_id: id }, header },
-          body: { type, file, expected_version: expectedVersion },
+          body: {
+            type,
+            file,
+            expected_version: expectedVersion,
+            ...(additional && { additional }),
+          },
           bodySerializer: toFormData,
         }),
       );
