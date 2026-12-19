@@ -32,6 +32,7 @@ _MESSAGES: dict[ErrorCode, str | Msg] = {
     ),
 }
 _FAILED = Msg("Emal alınmadı.", "Processing failed.")
+PUBLIC_KINDS = ("extract_document", "create_package")
 
 
 class JobError(BaseModel):
@@ -61,7 +62,11 @@ class JobOut(BaseModel):
 async def get_job(job_id: uuid.UUID, session: Session, member: Viewer) -> JobOut:
     # `jobs` is outside the tenant guard (the worker serves all companies): filter here
     job = await session.scalar(
-        select(Job).where(Job.id == job_id, Job.company_id == member.company_id)
+        select(Job).where(
+            Job.id == job_id,
+            Job.company_id == member.company_id,
+            Job.kind.in_(PUBLIC_KINDS),  # internal housekeeping (upload cleanup) is not shown
+        )
     )
     if job is None:
         raise NotFound

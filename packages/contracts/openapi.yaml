@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -43,6 +43,8 @@ tags:
     description: Company members (for assignee, owner and filter pickers)
   - name: events
     description: Live change signals (Server-Sent Events)
+  - name: intake
+    description: Smart Upload intake — temporary upload sessions and per-file scan results
 paths:
   /v1/auth/dev-users:
     parameters:
@@ -783,6 +785,96 @@ paths:
         "415": { $ref: "#/components/responses/UnsupportedFileType" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /v1/upload-sessions:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [intake]
+      operationId: createUploadSession
+      summary: Start a temporary upload session of the caller (EDIT_PACKAGE; expires after 24 h)
+      description: |
+        Smart Upload intake (B-39a). The session belongs to the calling member of the current company;
+        another member's or company's session answers 404. Nothing in a session is a package document
+        yet. After `expires_at` the session is closed (404, `details.reason = SESSION_EXPIRED`) and its
+        stored files are deleted by an internal cleanup job.
+      responses:
+        "201":
+          description: The new, empty session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadSession" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/upload-sessions/{session_id}/files:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+    get:
+      tags: [intake]
+      operationId: listUploadSessionFiles
+      summary: Files of the caller's session with their scan state (metadata only, never content)
+      responses:
+        "200":
+          description: Files in upload order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadSessionFileList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+    post:
+      tags: [intake]
+      operationId: addUploadSessionFiles
+      summary: Add 1–20 files; each is scanned and ends CLEAN, QUARANTINED or REJECTED
+      description: |
+        Every file is checked by content (magic bytes) with the extension and the declared MIME type
+        agreeing, ≤ 20 MB and ≤ 50 pages each (≤ 60 MB per request, ≤ 50 files per session). A file is
+        never silently accepted: a dangerous one (executable, macro, script, embedded file, encrypted,
+        corrupt) is `QUARANTINED` — never stored, classified or previewed; an unsupported one (unknown
+        type, ZIP, wrong extension …) is `REJECTED`; both carry a `reason`. Only `CLEAN` files are
+        stored, under a temporary key. A refused file does not fail the request (201 lists every file).
+        Too many files → 422 VALIDATION_ERROR with `details.max_files`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, contentEncoding: binary }
+      responses:
+        "201":
+          description: The added files with their scan outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadSessionFileList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
+        "413": { $ref: "#/components/responses/FileTooLarge" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /v1/upload-sessions/{session_id}/files/{file_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/UploadSessionId"
+      - { name: file_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    delete:
+      tags: [intake]
+      operationId: deleteUploadSessionFile
+      summary: Remove a file from the caller's session (its stored copy is deleted)
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UploadSessionNotFound" }
   /v1/packages/{package_id}/match-candidates:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2139,6 +2231,11 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/Uuid" }
+    UploadSessionId:
+      name: session_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Uuid" }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -2259,6 +2356,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
           example: { error: { code: NOT_FOUND, message: "Obyekt tapılmadı.", details: {} } }
+    UploadSessionNotFound:
+      description: |
+        NOT_FOUND — no such session or file, or it belongs to another member or company (never 403).
+        The owner of an expired session gets `details.reason = SESSION_EXPIRED`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: NOT_FOUND
+              message: "Yükləmə sessiyasının vaxtı bitib — faylları yenidən yükləyin."
+              details: { reason: SESSION_EXPIRED }
     Conflict:
       description: Version conflict, wrong state, duplicate or an idempotent request still in progress.
       content:
@@ -3359,6 +3468,68 @@ components:
                 reason: { type: string }
                 by: { $ref: "#/components/schemas/UserRef" }
                 at: { type: string, format: date-time }
+    UploadSession:
+      type: object
+      additionalProperties: false
+      required: [id, created_at, expires_at]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    UploadScanStatus:
+      type: string
+      description: |
+        `CLEAN` — supported, intact, stored temporarily. `QUARANTINED` — dangerous: never stored,
+        classified or previewed. `REJECTED` — not a supported document. `PENDING_SCAN` — reserved for an
+        asynchronous scanner (files are scanned synchronously today).
+      enum: [PENDING_SCAN, CLEAN, QUARANTINED, REJECTED]
+    UploadScanReason:
+      type: string
+      description: |
+        Why a file is not CLEAN. Quarantine: CORRUPT, ENCRYPTED (password-protected PDF, encrypted Office),
+        ACTIVE_CONTENT (JavaScript/launch actions/XFA, macros, ActiveX, script or markup), EMBEDDED_FILE,
+        EXECUTABLE, COMPRESSION_BOMB. Reject: EMPTY_FILE, FILE_TOO_LARGE, TOO_MANY_PAGES, UNSUPPORTED_TYPE,
+        ARCHIVE_NOT_SUPPORTED (ZIP and other archives), EXTENSION_MISMATCH, MIME_MISMATCH.
+      enum:
+        [
+          CORRUPT,
+          ENCRYPTED,
+          ACTIVE_CONTENT,
+          EMBEDDED_FILE,
+          EXECUTABLE,
+          COMPRESSION_BOMB,
+          EMPTY_FILE,
+          FILE_TOO_LARGE,
+          TOO_MANY_PAGES,
+          UNSUPPORTED_TYPE,
+          ARCHIVE_NOT_SUPPORTED,
+          EXTENSION_MISMATCH,
+          MIME_MISMATCH,
+        ]
+    UploadSessionFile:
+      type: object
+      additionalProperties: false
+      required:
+        [id, file_name, size_bytes, sha256, detected_mime, pages, status, reason, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        file_name: { type: string, maxLength: 255, description: "Sanitized base name (no path)" }
+        size_bytes: { type: integer, minimum: 0 }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        detected_mime:
+          oneOf: [{ type: "null" }, { type: string }]
+          description: Type found in the content; null unless CLEAN
+        pages: { oneOf: [{ type: "null" }, { type: integer, minimum: 1 }] }
+        status: { $ref: "#/components/schemas/UploadScanStatus" }
+        reason:
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/UploadScanReason" }]
+        created_at: { type: string, format: date-time }
+    UploadSessionFileList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/UploadSessionFile" } }
     Job:
       type: object
       additionalProperties: false

@@ -312,6 +312,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/upload-sessions": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a temporary upload session of the caller (EDIT_PACKAGE; expires after 24 h)
+         * @description Smart Upload intake (B-39a). The session belongs to the calling member of the current company;
+         *     another member's or company's session answers 404. Nothing in a session is a package document
+         *     yet. After `expires_at` the session is closed (404, `details.reason = SESSION_EXPIRED`) and its
+         *     stored files are deleted by an internal cleanup job.
+         */
+        post: operations["createUploadSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-sessions/{session_id}/files": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        /** Files of the caller's session with their scan state (metadata only, never content) */
+        get: operations["listUploadSessionFiles"];
+        put?: never;
+        /**
+         * Add 1–20 files; each is scanned and ends CLEAN, QUARANTINED or REJECTED
+         * @description Every file is checked by content (magic bytes) with the extension and the declared MIME type
+         *     agreeing, ≤ 20 MB and ≤ 50 pages each (≤ 60 MB per request, ≤ 50 files per session). A file is
+         *     never silently accepted: a dangerous one (executable, macro, script, embedded file, encrypted,
+         *     corrupt) is `QUARANTINED` — never stored, classified or previewed; an unsupported one (unknown
+         *     type, ZIP, wrong extension …) is `REJECTED`; both carry a `reason`. Only `CLEAN` files are
+         *     stored, under a temporary key. A refused file does not fail the request (201 lists every file).
+         *     Too many files → 422 VALIDATION_ERROR with `details.max_files`.
+         */
+        post: operations["addUploadSessionFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-sessions/{session_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+                file_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a file from the caller's session (its stored copy is deleted) */
+        delete: operations["deleteUploadSessionFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/match-candidates": {
         parameters: {
             query?: never;
@@ -1886,6 +1985,45 @@ export interface components {
                 at: string;
             };
         };
+        UploadSession: {
+            id: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        /**
+         * @description `CLEAN` — supported, intact, stored temporarily. `QUARANTINED` — dangerous: never stored,
+         *     classified or previewed. `REJECTED` — not a supported document. `PENDING_SCAN` — reserved for an
+         *     asynchronous scanner (files are scanned synchronously today).
+         * @enum {string}
+         */
+        UploadScanStatus: "PENDING_SCAN" | "CLEAN" | "QUARANTINED" | "REJECTED";
+        /**
+         * @description Why a file is not CLEAN. Quarantine: CORRUPT, ENCRYPTED (password-protected PDF, encrypted Office),
+         *     ACTIVE_CONTENT (JavaScript/launch actions/XFA, macros, ActiveX, script or markup), EMBEDDED_FILE,
+         *     EXECUTABLE, COMPRESSION_BOMB. Reject: EMPTY_FILE, FILE_TOO_LARGE, TOO_MANY_PAGES, UNSUPPORTED_TYPE,
+         *     ARCHIVE_NOT_SUPPORTED (ZIP and other archives), EXTENSION_MISMATCH, MIME_MISMATCH.
+         * @enum {string}
+         */
+        UploadScanReason: "CORRUPT" | "ENCRYPTED" | "ACTIVE_CONTENT" | "EMBEDDED_FILE" | "EXECUTABLE" | "COMPRESSION_BOMB" | "EMPTY_FILE" | "FILE_TOO_LARGE" | "TOO_MANY_PAGES" | "UNSUPPORTED_TYPE" | "ARCHIVE_NOT_SUPPORTED" | "EXTENSION_MISMATCH" | "MIME_MISMATCH";
+        UploadSessionFile: {
+            id: components["schemas"]["Uuid"];
+            /** @description Sanitized base name (no path) */
+            file_name: string;
+            size_bytes: number;
+            sha256: string;
+            /** @description Type found in the content; null unless CLEAN */
+            detected_mime: null | string;
+            pages: null | number;
+            status: components["schemas"]["UploadScanStatus"];
+            reason: null | components["schemas"]["UploadScanReason"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        UploadSessionFileList: {
+            items: components["schemas"]["UploadSessionFile"][];
+        };
         Job: {
             id: components["schemas"]["Uuid"];
             /** @enum {string} */
@@ -2156,6 +2294,29 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /**
+         * @description NOT_FOUND — no such session or file, or it belongs to another member or company (never 403).
+         *     The owner of an expired session gets `details.reason = SESSION_EXPIRED`.
+         */
+        UploadSessionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "NOT_FOUND",
+                 *         "message": "Yükləmə sessiyasının vaxtı bitib — faylları yenidən yükləyin.",
+                 *         "details": {
+                 *           "reason": "SESSION_EXPIRED"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Version conflict, wrong state, duplicate or an idempotent request still in progress. */
         Conflict: {
             headers: {
@@ -2202,6 +2363,7 @@ export interface components {
     };
     parameters: {
         PackageId: components["schemas"]["Uuid"];
+        UploadSessionId: components["schemas"]["Uuid"];
         /**
          * @description Client-generated UUID, created once per user intent and reused on retries. A replay returns the
          *     original response without a new event. Same key with a different body → 422 `IDEMPOTENCY_KEY_REUSED`;
@@ -3326,6 +3488,148 @@ export interface operations {
             415: components["responses"]["UnsupportedFileType"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createUploadSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new, empty session */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSession"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUploadSessionFiles: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files in upload order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSessionFileList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+        };
+    };
+    addUploadSessionFiles: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    files: Blob[];
+                };
+            };
+        };
+        responses: {
+            /** @description The added files with their scan outcome */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSessionFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
+            413: components["responses"]["FileTooLarge"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteUploadSessionFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                session_id: components["parameters"]["UploadSessionId"];
+                file_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UploadSessionNotFound"];
         };
     };
     listMatchCandidates: {

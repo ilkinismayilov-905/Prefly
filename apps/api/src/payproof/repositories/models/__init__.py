@@ -17,6 +17,7 @@ from payproof.repositories.models.extraction import (
 )
 from payproof.repositories.models.fields import EvidenceRef, ExtractedField
 from payproof.repositories.models.identity import Company, Membership, User
+from payproof.repositories.models.intake import UploadSession, UploadSessionFile
 from payproof.repositories.models.orders import Order, OrderLine
 from payproof.repositories.models.packages import InvoicePackage, PackageOrder
 from payproof.repositories.models.system import IdempotencyKey, Job, Notification
@@ -51,6 +52,8 @@ __all__ = [
     "PackageOrder",
     "RequirementSet",
     "ResolutionTask",
+    "UploadSession",
+    "UploadSessionFile",
     "User",
     "ValidationRun",
 ]
