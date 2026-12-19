@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { insightText as t } from "@payproof/api-client/i18n";
 
 /** One figure that opens the registry (or another screen) filtered the way the figure is counted. */
 export function Tile({
@@ -17,7 +16,6 @@ export function Tile({
   return (
     <Link
       href={href}
-      aria-label={`${label}: ${t.open}`}
       className="border-border bg-surface hover:bg-hover focus-visible:ring-ring flex min-w-0 flex-col gap-1 rounded-md border p-3 outline-none focus-visible:ring-2"
     >
       <span className="text-text-2 text-xs">{label}</span>

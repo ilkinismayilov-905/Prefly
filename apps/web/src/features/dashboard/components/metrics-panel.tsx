@@ -138,7 +138,7 @@ export function MetricsPanel({
                       customer_id: c.customer.id,
                       sort: "-problem_age",
                     })}
-                    className="font-medium underline"
+                    className="inline-flex items-center font-medium underline pointer-coarse:min-h-11"
                   >
                     {c.customer.name}
                   </Link>

@@ -112,7 +112,10 @@ export function RoleSummary({
                     key={`${a.package.id}-${a.version}`}
                     className="flex flex-wrap gap-x-3 py-1.5"
                   >
-                    <Link href={`/packages/${a.package.id}`} className="font-medium underline">
+                    <Link
+                      href={`/packages/${a.package.id}`}
+                      className="inline-flex items-center font-medium underline pointer-coarse:min-h-11"
+                    >
                       {a.package.invoice_number}
                     </Link>
                     <span className="text-text-2">
@@ -134,7 +137,7 @@ export function RoleSummary({
                   <li key={r.rule_id}>
                     <Link
                       href={drilldownHref(scope, { status: [...OPEN], issue: r.rule_id })}
-                      className="border-border hover:bg-hover rounded-md border px-2 py-1"
+                      className="border-border hover:bg-hover inline-flex items-center rounded-md border px-2 py-1 pointer-coarse:min-h-11"
                     >
                       {t.auditor.risk(r.rule_id, r.fail, r.unknown)}
                     </Link>
