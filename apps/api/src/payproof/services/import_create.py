@@ -9,6 +9,7 @@ company: items per batch and open items at once (settings). Processing is the wo
 (`process_import_batch`); nothing here creates a package."""
 
 import asyncio
+import datetime as dt
 import hashlib
 import logging
 import uuid
@@ -21,7 +22,7 @@ from payproof.core.errors import NOT_A_MEMBER, CustomerArchived, InvalidInput, N
 from payproof.core.i18n import Msg
 from payproof.core.ids import uuid7
 from payproof.core.settings import get_settings
-from payproof.domain.import_batch import OPEN, ArchiveLimits, ItemStatus, import_key
+from payproof.domain.import_batch import BATCH_TTL, OPEN, ArchiveLimits, ItemStatus, import_key
 from payproof.domain.intake import ScanStatus
 from payproof.repositories.models import (
     Customer,
@@ -30,7 +31,7 @@ from payproof.repositories.models import (
     Membership,
     UploadSession,
 )
-from payproof.services.intake import Incoming, files_of
+from payproof.services.intake import PURGE_GRACE, Incoming, files_of
 from payproof.services.intake_archive import expand, is_archive
 from payproof.services.intake_scan import scan
 from payproof.services.upload import _undo_puts, clean_name
@@ -39,6 +40,7 @@ from payproof.worker.queue import PostgresQueue
 
 log = logging.getLogger(__name__)
 JOB = "process_import_batch"
+PURGE_JOB = "purge_import_batches"  # B-40b batch TTL (`services.import_ttl`)
 LIMITS = ArchiveLimits()
 
 
@@ -150,9 +152,15 @@ async def _finish(
             session.add(it.row)
         await session.flush()
         if queued:
-            await PostgresQueue().enqueue(
+            queue = PostgresQueue()
+            await queue.enqueue(
                 session, company_id=batch.company_id, kind=JOB, payload={"batch_id": str(batch.id)}
             )
+            # B-40b: after the TTL the batch's unstarted items are cancelled, its files purged
+            purge = await queue.enqueue(
+                session, company_id=batch.company_id, kind=PURGE_JOB, payload={}
+            )
+            purge.run_after = dt.datetime.now(dt.UTC) + BATCH_TTL + PURGE_GRACE
         await session.commit()
     return batch
 
