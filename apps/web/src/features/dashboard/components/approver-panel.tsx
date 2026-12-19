@@ -25,7 +25,10 @@ export function ApproverPanel({
         ) : (
           <TotalsTable caption={t.totalsCaption} rows={readyAmounts} />
         )}
-        <Link href={href} className="text-brand mt-2 inline-block text-sm hover:underline">
+        <Link
+          href={href}
+          className="text-brand mt-2 inline-block text-sm hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
           {t.queueLink(readyCount)}
         </Link>
       </Panel>

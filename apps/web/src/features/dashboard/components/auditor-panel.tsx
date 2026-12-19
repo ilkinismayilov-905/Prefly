@@ -60,7 +60,10 @@ export function AuditorPanel() {
     <div className="grid gap-3 @3xl:grid-cols-2">
       <p className="text-text-2 text-xs @3xl:col-span-2">
         {t.scope(events.length)}{" "}
-        <Link href="/audit" className="text-brand hover:underline">
+        <Link
+          href="/audit"
+          className="text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
           {t.openAudit}
         </Link>
       </p>

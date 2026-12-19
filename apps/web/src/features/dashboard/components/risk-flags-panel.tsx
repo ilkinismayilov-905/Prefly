@@ -27,7 +27,7 @@ export function RiskFlagsPanel({
             <li key={r.rule_id}>
               <Link
                 href={`/packages${listSearch({ issue: r.rule_id })}`}
-                className="text-brand hover:underline"
+                className="text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 {t.ruleRisk(r.rule_id, r.fail, r.unknown)}
               </Link>{" "}
@@ -38,7 +38,10 @@ export function RiskFlagsPanel({
           ))}
           {invalid.map((a) => (
             <li key={`${a.package.id}-${a.version}`}>
-              <Link href={`/packages/${a.package.id}`} className="text-brand hover:underline">
+              <Link
+                href={`/packages/${a.package.id}`}
+                className="text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+              >
                 {t.invalidApproval(a.package.invoice_number, a.version)}
               </Link>
             </li>

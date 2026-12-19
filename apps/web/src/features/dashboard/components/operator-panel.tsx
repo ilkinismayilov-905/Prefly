@@ -22,7 +22,7 @@ export function OperatorPanel({ userId, overdue }: { userId: string; overdue?: O
           <li key={href} className="border-border rounded-md border p-2">
             <Link
               href={href}
-              className="text-brand text-sm font-medium underline-offset-2 hover:underline"
+              className="text-brand text-sm font-medium underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             >
               {label}
             </Link>
