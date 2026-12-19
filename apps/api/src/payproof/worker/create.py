@@ -3,7 +3,8 @@ link the exact PO and re-validate — the same path as a single upload.
 
 B-35b: an identical file or invoice number in another live package of the customer ends the job
 FAILED with DUPLICATE_INVOICE (`Job.error.details.matches`); the failure hook then soft-deletes
-the half-created package of THIS job and deletes its stored files — never the existing one."""
+the half-created package of THIS job and deletes its stored files — never the existing one.
+An import item that created it (B-40b) turns DUPLICATE in the same transaction."""
 
 import datetime as dt
 import logging
@@ -16,7 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.errors import ErrorCode
 from payproof.domain.enums import DocumentStatus
-from payproof.repositories.models import Document, DocumentVersion, InvoicePackage, Job
+from payproof.domain.import_batch import ItemReason, ItemStatus
+from payproof.repositories.models import (
+    Document,
+    DocumentVersion,
+    ImportBatchItem,
+    InvoicePackage,
+    Job,
+)
 from payproof.services.audit import record
 from payproof.services.duplicates import DuplicateInvoice, hard_conflicts
 from payproof.services.linking import after_extraction
@@ -38,6 +46,20 @@ async def _versions(s: AsyncSession, pkg: InvoicePackage) -> list[DocumentVersio
     return [v for v, _ in sorted(rows.all(), key=lambda r: _ORDER[r[1]])]
 
 
+async def _imported_as_duplicate(s: AsyncSession, pkg: InvoicePackage) -> None:
+    """B-40b: the import item that created this package said READY; the number found at
+    extraction makes it a duplicate after all. Same transaction as the soft delete, so the item
+    never points at a removed package (READY ⇔ package_id: the link goes with the status)."""
+    rows = await s.scalars(
+        select(ImportBatchItem)
+        .where(ImportBatchItem.package_id == pkg.id, ImportBatchItem.status == ItemStatus.READY)
+        .with_for_update()
+    )
+    for item in rows:
+        item.status, item.package_id = ItemStatus.DUPLICATE.value, None
+        item.reason, item.finished_at = ItemReason.DUPLICATE_INVOICE.value, pkg.deleted_at
+
+
 async def _reject_duplicate(s: AsyncSession, job: Job, pkg: InvoicePackage) -> list[str]:
     """Soft-delete this job's own half-created package (still PROCESSING); returns the storage
     keys of its files, deleted by the runner only after this is committed (a failed commit must
@@ -51,6 +73,7 @@ async def _reject_duplicate(s: AsyncSession, job: Job, pkg: InvoicePackage) -> l
         for v in versions:
             v.status = DocumentStatus.FAILED
         pkg.processing, pkg.deleted_at = False, dt.datetime.now(dt.UTC)
+        await _imported_as_duplicate(s, pkg)
         matches = ((job.result or {}).get(ERROR_DETAILS) or {}).get("matches", [])
         await record(
             s, actor_id=None, action="package.duplicate_rejected",
