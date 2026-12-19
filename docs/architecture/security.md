@@ -12,6 +12,8 @@
 | İxrac | ✓ | ✓ | ✕ | ✓ | ✕ |
 | Təsdiqlənməmiş paketi silmək | ✓ | ✕ | ✕ | ✓ | ✕ |
 | Şirkətin nəzarət siyasətini (maker-checker) dəyişmək | ✕ | ✕ | ✕ | ✓ | ✕ |
+| Daxili şərh yazmaq, öz şərhini dəyişmək/gizlətmək (`COMMENT`, B-42) — oxumaq `VIEW` ilə | ✓ | ✓ | ✕ | ✓ | ✕ |
+| Başqasının şərhini gizlətmək, gizlədilmiş mətni oxumaq (`MODERATE_COMMENTS`, B-42) | ✕ | ✓ | ✕ | ✓ | ✕ |
 
 Maker-checker (B-38b, default deaktiv): aktiv olanda təsdiqçi öz hazırladığı və ya cari versiyasında kritik dəyişiklik etdiyi paketi təsdiqləyə bilmir — serverdə `403 FORBIDDEN`, `details.reason = SEPARATION_OF_DUTIES` (ətraflı: `state-machines.md`).
 

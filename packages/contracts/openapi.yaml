@@ -2332,6 +2332,136 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/comments:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [comments]
+      operationId: listComments
+      summary: Internal comments of the package (every version), oldest first
+      description: Anyone who can view the package. Hidden comments stay in the list without their text.
+      responses:
+        "200":
+          description: The package's comments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommentList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [comments]
+      operationId: createComment
+      summary: Add an internal comment or a reply (COMMENT)
+      description: |
+        Never changes the package, its version, status or approval. Each newly mentioned person gets exactly one
+        MENTION notification; the author is never notified. Audit `comment.created` (no text).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateComment" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/mention-candidates:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [comments]
+      operationId: listMentionCandidates
+      summary: Members who may be mentioned on this package (COMMENT)
+      description: Active members of the company who may view the package, by name; `q` matches the name.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+      responses:
+        "200":
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/UserRef" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/comments/{comment_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: comment_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    patch:
+      tags: [comments]
+      operationId: editComment
+      summary: Edit one's own comment (COMMENT, author only)
+      description: |
+        The previous text is kept as an append-only revision; audit `comment.edited` (no text). The same text
+        and mentions change nothing. A hidden comment cannot be edited (422, `details.reason = COMMENT_HIDDEN`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditComment" }
+      responses:
+        "200":
+          description: The comment after the edit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/comments/{comment_id}/hide:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: comment_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    post:
+      tags: [comments]
+      operationId: hideComment
+      summary: Hide a comment instead of deleting it (author, or MODERATE_COMMENTS)
+      description: Idempotent — hiding a hidden comment changes nothing. Audit `comment.hidden` (no text).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HideComment" }
+      responses:
+        "200":
+          description: The hidden comment, as the caller may see it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/notifications:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2894,6 +3024,8 @@ components:
           EXPORT_PACKAGE,
           DELETE_PACKAGE,
           MANAGE_COMPANY_POLICY,
+          COMMENT,
+          MODERATE_COMMENTS,
         ]
       description: Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
     CompanyPolicy:
@@ -2927,6 +3059,7 @@ components:
           task.changed,
           notification.created,
           requirements.changed,
+          comment.changed,
         ]
       description: |
         `package.updated` covers documents, fields, order link, signature review, validation and version/status
@@ -3026,8 +3159,6 @@ components:
           type: array
           uniqueItems: true
           items: { $ref: "#/components/schemas/Permission" }
-          COMMENT,
-          MODERATE_COMMENTS,
     Session:
       type: object
       additionalProperties: false
@@ -3061,7 +3192,6 @@ components:
         customer_count: { type: integer }
         status_counts:
           type: object
-          comment.changed,
           additionalProperties: false
           required:
             [PROCESSING, NEEDS_REVIEW, NEEDS_FIX, READY_FOR_APPROVAL, APPROVED_READY, EXPORTED]
