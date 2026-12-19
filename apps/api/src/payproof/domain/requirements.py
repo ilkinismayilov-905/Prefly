@@ -4,9 +4,42 @@ field, so create and preview refuse the same proposals with the same field error
 import datetime as dt
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 
 _STEP = Decimal("0.01")
 REASON_MIN, REASON_MAX = 10, 500
+
+
+class Needed(StrEnum):
+    CUSTOMER = "CUSTOMER"
+    RESPONSIBLE = "RESPONSIBLE"
+    ORDER = "ORDER"
+    DELIVERY_NOTE = "DELIVERY_NOTE"
+
+
+class Stage(StrEnum):
+    CREATE = "CREATE"  # a package cannot be created without it
+    APPROVAL = "APPROVAL"  # optional at creation; the customer's rules block approval
+
+
+@dataclass(frozen=True)
+class RuleNeeds:
+    require_po: bool
+    require_delivery: bool
+
+
+def missing(
+    *, customer: bool, responsible: bool, order: bool, delivery: bool, rules: RuleNeeds | None
+) -> list[tuple[Needed, Stage]]:
+    """What a proposed package still lacks (B-39b). The invoice is the group itself. `rules`
+    None: the customer or its rule set is not known yet, so approval needs are not known."""
+    out = [(Needed.CUSTOMER, Stage.CREATE)] if not customer else []
+    out += [(Needed.RESPONSIBLE, Stage.CREATE)] if not responsible else []
+    if rules and rules.require_po and not order:
+        out.append((Needed.ORDER, Stage.APPROVAL))
+    if rules and rules.require_delivery and not delivery:
+        out.append((Needed.DELIVERY_NOTE, Stage.APPROVAL))
+    return out
 
 
 @dataclass(frozen=True)

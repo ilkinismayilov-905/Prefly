@@ -49,6 +49,10 @@ Həqiqət mənbəyi: `packages/contracts/openapi.yaml` (S-04). Bu sənəd onun q
 | `GET /v1/upload-sessions/{id}/files` | Sessiyanın faylları və skan vəziyyəti (yalnız metadata) | sessiyanın sahibi | B-39a |
 | `POST /v1/upload-sessions/{id}/files` | 1–20 fayl (multipart `files`); hər fayl `CLEAN` / `QUARANTINED` / `REJECTED` + `reason`; yalnız `CLEAN` saxlanılır | sessiyanın sahibi | B-39a |
 | `DELETE /v1/upload-sessions/{id}/files/{file_id}` | Faylı sessiyadan silmək (saxlanmış nüsxə də silinir) | sessiyanın sahibi | B-39a |
+| `POST /v1/upload-sessions/{id}/classify` | `CLEAN` faylları təsnif et (ad + mətn başlığı; AI yalnız təklif edir; siqnal yoxdursa `UNKNOWN`) → `UploadProposal` | sessiyanın sahibi | B-39b |
+| `GET /v1/upload-sessions/{id}/proposal` | Qruplaşdırma təklifi: hər faktura ayrı qrup, sübut (PO, VÖEN, ad, AI), çatışmayanlar (`CREATE` / `APPROVAL`) | sessiyanın sahibi | B-39b |
+| `PUT /v1/upload-sessions/{id}/files/{file_id}/kind` | Növü əl ilə təyin et (audit); paketə ötürülmüş fayl → 409 `ALREADY_CONFIRMED` | sessiyanın sahibi | B-39b |
+| `POST /v1/upload-sessions/{id}/groups` | Bir qrupu təsdiqlə → mövcud `createPackage` xətti (202 `JobAccepted`); faktura faylı üzrə idempotent | sessiyanın sahibi | B-39b |
 | `GET /v1/documents/versions/{id}/file` | Qısa ömürlü (5 dəq) imzalı link | hamı | B-13 |
 | `GET /v1/jobs/{id}` | Emal vəziyyəti | hamı | B-14 |
 | `GET /v1/packages/{id}/match-candidates` | Sifariş namizədləri + səbəb | hamı | B-16 |

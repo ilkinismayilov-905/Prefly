@@ -61,6 +61,11 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("GET", "/v1/upload-sessions/{session_id}/files"): P.EDIT_PACKAGE,
     ("POST", "/v1/upload-sessions/{session_id}/files"): P.EDIT_PACKAGE,
     ("DELETE", "/v1/upload-sessions/{session_id}/files/{file_id}"): P.EDIT_PACKAGE,
+    # B-39b classification and grouping: the same editors; the auditor only reads packages
+    ("POST", "/v1/upload-sessions/{session_id}/classify"): P.EDIT_PACKAGE,
+    ("GET", "/v1/upload-sessions/{session_id}/proposal"): P.EDIT_PACKAGE,
+    ("PUT", "/v1/upload-sessions/{session_id}/files/{file_id}/kind"): P.EDIT_PACKAGE,
+    ("POST", "/v1/upload-sessions/{session_id}/groups"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/matches"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/validate"): P.EDIT_PACKAGE,
     ("POST", "/v1/packages/{package_id}/signature-review"): P.EDIT_PACKAGE,

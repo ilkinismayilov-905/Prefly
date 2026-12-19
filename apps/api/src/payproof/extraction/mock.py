@@ -3,7 +3,7 @@ the package's current extraction with the sample's correction applied. The UI la
 pre-made result ("əvvəlcədən hazırlanmış nəticə"). A scan without a sample leaves the PO unread."""
 
 import datetime as dt
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from functools import cache
 from typing import Any
@@ -28,7 +28,7 @@ from payproof.extraction.base import (
     InvoiceData,
     LineData,
 )
-from payproof.seed.fixtures import UNITS, load
+from payproof.seed.fixtures import CUSTOMERS, UNITS, load
 
 UNREAD = "oxunmur"
 
@@ -108,6 +108,32 @@ def _corrected_invoice(inv: InvoiceData, x: dict[str, Any]) -> InvoiceData:
 def newset_for(file_name: str) -> dict[str, Any] | None:
     """Demo document set (fixtures/newsets.json) a file belongs to — a new package's documents."""
     return next((n for n in load("newsets.json") if file_name in n["files"]), None)
+
+
+@dataclass(frozen=True)
+class IntakeHint:
+    """B-39b: what the mock provider suggests for an intake file — a suggestion only; the
+    classification never relies on it alone (domain.classification)."""
+
+    set_id: str
+    kind: str | None  # DocKind value
+    voen: str  # the demo set's customer
+    invoice_number: str
+    po_number: str
+    invoice_date: str
+
+
+def intake_hint(file_name: str) -> IntakeHint | None:
+    n = newset_for(file_name)
+    if n is None:
+        return None
+    stem = file_name.rsplit(".", 1)[0]
+    note = (n["delivery"] or {}).get("note_number")
+    kind = {n["invoice_number"]: "INVOICE", n["po_number"]: "ORDER", note: "DELIVERY_NOTE"}
+    return IntakeHint(
+        n["id"], kind.get(stem), CUSTOMERS[n["customer_id"]]["voen"],
+        n["invoice_number"], n["po_number"], n["invoice_date"],
+    )  # fmt: skip
 
 
 def _new_invoice(n: dict[str, Any]) -> InvoiceData:

@@ -79,8 +79,65 @@ async function scanned(db: MockDb, file: File): Promise<IntakeFile> {
   };
 }
 
+// B-39b shortcut: the mock classifies by file name only, proposes one group per invoice with no
+// links and no customer (both left to the person), and does not create packages from groups —
+// the real API passes a confirmed group to createPackage (W-39 uses the simple form in mock mode).
+type Kind = "INVOICE" | "ORDER" | "DELIVERY_NOTE" | "ATTACHMENT" | "UNKNOWN";
+const KIND_BY_PREFIX: [RegExp, Kind][] = [
+  [/^(inv|invoice|faktura)([^a-z]|$)/i, "INVOICE"],
+  [/^(po|order|sifari)([^a-z]|$)/i, "ORDER"],
+  [/^(ts|delivery|t[əe]hvil)([^a-z]|$)/i, "DELIVERY_NOTE"],
+];
+const UNASSIGNED: Record<Exclude<Kind, "INVOICE">, string> = {
+  ORDER: "NO_MATCH",
+  DELIVERY_NOTE: "NO_MATCH",
+  ATTACHMENT: "ATTACHMENT",
+  UNKNOWN: "UNKNOWN_KIND",
+};
+
+function proposal(s: IntakeSession, kinds: Map<string, { kind: Kind; manual: boolean }>) {
+  const clean = s.files.filter((f) => f.status === "CLEAN");
+  const files = clean.map((f) => {
+    const k = kinds.get(f.id);
+    return {
+      file_id: f.id,
+      file_name: f.file_name,
+      kind: k?.kind ?? null,
+      kind_source: k ? (k.manual ? "MANUAL" : k.kind === "UNKNOWN" ? null : "FILE_NAME") : null,
+      suggested_kind: null,
+      confidence: null,
+      package_id: null,
+    };
+  });
+  const groups = files
+    .filter((f) => f.kind === "INVOICE")
+    .map((f) => ({
+      invoice_file_id: f.file_id,
+      links: [],
+      invoice_number: null,
+      po_number: null,
+      invoice_date: null,
+      customer_id: null,
+      customer_candidates: [],
+      rule_set_version: null,
+      missing: [
+        { item: "CUSTOMER", stage: "CREATE" },
+        { item: "RESPONSIBLE", stage: "CREATE" },
+      ],
+      package_id: null,
+    }));
+  const unassigned = files
+    .filter((f) => f.kind !== "INVOICE")
+    .map((f) => ({
+      file_id: f.file_id,
+      reason: f.kind ? UNASSIGNED[f.kind as Exclude<Kind, "INVOICE">] : "NOT_CLASSIFIED",
+    }));
+  return { files, groups, unassigned };
+}
+
 export const intakeHandlers = (ctx: Ctx) => {
   const sessions = new Map<string, IntakeSession>();
+  const kinds = new Map<string, { kind: Kind; manual: boolean }>();
   // another member's session, a missing one and an expired one are all 404 (only the owner learns it expired)
   const owned = (db: MockDb, request: Request, sid: unknown) => {
     const user = currentUser(db, request);
@@ -163,6 +220,47 @@ export const intakeHandlers = (ctx: Ctx) => {
         if (i < 0) throw notFound();
         s.files.splice(i, 1);
         return noContent();
+      }),
+    ),
+    http.post(
+      "*/v1/upload-sessions/:session_id/classify",
+      route(ctx, ({ request, params }, db) => {
+        const s = owned(db, request, params.session_id);
+        for (const f of s.files.filter((x) => x.status === "CLEAN" && !kinds.has(x.id))) {
+          const kind = KIND_BY_PREFIX.find(([re]) => re.test(f.file_name))?.[1] ?? "UNKNOWN";
+          kinds.set(f.id, { kind, manual: false });
+        }
+        return json(proposal(s, kinds));
+      }),
+    ),
+    http.get(
+      "*/v1/upload-sessions/:session_id/proposal",
+      route(ctx, ({ request, params }, db) =>
+        json(proposal(owned(db, request, params.session_id), kinds)),
+      ),
+    ),
+    http.put(
+      "*/v1/upload-sessions/:session_id/files/:file_id/kind",
+      route(ctx, async ({ request, params }, db) => {
+        const s = owned(db, request, params.session_id);
+        const f = s.files.find((x) => x.id === params.file_id);
+        if (!f) throw notFound();
+        if (f.status !== "CLEAN")
+          throw new MockError("VALIDATION_ERROR", badRequest("Bu fayl təsnif edilə bilməz."), 422);
+        const { kind } = (await request.json()) as { kind: Kind };
+        kinds.set(f.id, { kind, manual: true });
+        return json(proposal(s, kinds));
+      }),
+    ),
+    http.post(
+      "*/v1/upload-sessions/:session_id/groups",
+      route(ctx, ({ request, params }, db) => {
+        owned(db, request, params.session_id);
+        throw new MockError(
+          "VALIDATION_ERROR",
+          badRequest("Mock rejimində paketi sadə forma ilə yaradın."),
+          422,
+        );
       }),
     ),
   ];
