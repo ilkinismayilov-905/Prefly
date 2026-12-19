@@ -64,4 +64,4 @@ async def test_query_count_does_not_grow_with_packages(db: AsyncSession) -> None
     await add(db, *(package(a, f"X-{i}") for i in range(5)))
     with count_queries(db) as second:
         assert len(await load_states(db)) == 19
-    assert len(first) == len(second) <= 12  # fixed per call: no N+1
+    assert len(first) == len(second) <= 13  # fixed per call: no N+1 (+1: decisions, B-38a)

@@ -10,14 +10,14 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from payproof.core.errors import Conflict, PackageNotReady, stale_package
+from payproof.core.errors import PackageNotReady
 from payproof.core.i18n import Msg
+from payproof.domain.decisions import DecisionKind
 from payproof.domain.enums import CheckOutcome, PackageStatus
-from payproof.repositories.models import ApprovalRecord, RequirementSet, User
+from payproof.repositories.models import ApprovalRecord, PackageDecision, User
 from payproof.services.audit import record
-from payproof.services.linking import locked_package
+from payproof.services.decisions import bound
 from payproof.services.notifications import notify
-from payproof.services.package_query import load_states
 from payproof.services.reservation_lifecycle import finalize
 from payproof.services.reservations import Refused
 
@@ -37,21 +37,8 @@ async def approve(
     expected_version: int,
     expected_rule_set_version: int,
 ) -> Approved:
-    pkg = await locked_package(session, package_id)
-    [state] = await load_states(session, [pkg.id])
-    rs = await session.get(RequirementSet, state.rule_set_id) if state.rule_set_id else None
-    current_rs = rs.version if rs else None
-    if expected_version != pkg.version or expected_rule_set_version != current_rs:
-        raise Conflict(
-            stale_package(pkg.version),
-            {
-                "current_version": pkg.version,
-                "expected_version": expected_version,
-                "current_requirement_set_version": current_rs,
-                "expected_requirement_set_version": expected_rule_set_version,
-            },
-        )
-    assert rs is not None  # noqa: S101 — matched the expected version above
+    b = await bound(session, package_id, expected_version, expected_rule_set_version)
+    pkg, state, rs = b.pkg, b.state, b.rule_set
     existing = await session.scalar(
         select(ApprovalRecord).where(
             ApprovalRecord.package_id == pkg.id,
@@ -96,6 +83,14 @@ async def approve(
         approver_id=actor_id,
     )
     session.add(approval)
+    await session.flush()
+    # the journal entry (B-38a): a parallel REJECT/RETURN on this version cannot also win
+    entry = PackageDecision(
+        company_id=pkg.company_id, package_id=pkg.id, package_version=pkg.version,
+        requirement_set_id=rs.id, kind=DecisionKind.APPROVE.value, actor_id=actor_id,
+        approval_id=approval.id,
+    )  # fmt: skip
+    session.add(entry)
     await session.flush()
     passed = sum(c.outcome is CheckOutcome.PASS for c in state.checks)
     await record(

@@ -65,6 +65,7 @@ async def load_states(
     runs, checks = await reads.current_runs(session, ids)
     rule_sets = await reads.rule_sets_in_force(session, packages)
     approved, exported = await reads.approved_and_exported(session, packages, rule_sets)
+    returned, rejected = await reads.decision_holds(session, packages)
     states = []
     for p, customer_name in rows:
         inv, run = invoices.get(p.id), runs.get(p.id)
@@ -89,6 +90,8 @@ async def load_states(
                     checks=found,
                     approved=p.id in approved,
                     exported=p.id in exported,
+                    returned=p.id in returned,
+                    rejected=p.id in rejected,
                 ),
                 blockers=() if p.processing else primary_blockers(found),
                 rule_set_id=rule_sets.get(p.id),

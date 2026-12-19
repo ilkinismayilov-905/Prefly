@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -29,6 +29,8 @@ tags:
     description: Resolution tasks routed to the responsible person
   - name: approval
     description: Version-bound approval, idempotent export and the internal report
+  - name: decisions
+    description: Decision journal — return for revision, reject, resubmit and their history
   - name: audit
     description: Append-only audit log
   - name: customers
@@ -1158,6 +1160,147 @@ paths:
                   code: PACKAGE_NOT_READY
                   message: Bloklayan və ya naməlum yoxlama var — paket təsdiqlənə bilməz.
                   details: { status: NEEDS_FIX, blocking: [R-001, R-007] }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/decisions:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [decisions]
+      operationId: listPackageDecisions
+      summary: Decision journal of every version, oldest first (append-only history)
+      description: |
+        APPROVE, RETURN_FOR_REVISION and REJECT entries plus the operator's RESUBMIT. A new version keeps the
+        earlier entries. Since 0.9.0; approvals made before it have no journal entry.
+      responses:
+        "200":
+          description: The package's decisions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DecisionList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/packages/{package_id}/return-for-revision:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    post:
+      tags: [decisions]
+      operationId: returnPackageForRevision
+      summary: Return the current version for revision (approver only)
+      description: |
+        Checks in this order: 403 (role is not approver) → 422 (reason or required_work shorter than 5 characters,
+        due_date in the past, responsible user not an active member of the company) → 409 VERSION_CONFLICT →
+        200 with the existing return if this version was already returned (no new audit event) → 409
+        PACKAGE_NOT_READY (another decision on this version, an open return, or still processing) → 200 new.
+        The package stays NEEDS_FIX across new versions until `resubmit`; automatic re-validation never closes
+        the return.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                [
+                  expected_version,
+                  expected_requirement_set_version,
+                  reason,
+                  responsible_user_id,
+                  required_work,
+                  due_date,
+                ]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                expected_requirement_set_version: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 5, maxLength: 2000 }
+                responsible_user_id: { $ref: "#/components/schemas/Uuid" }
+                required_work: { type: string, minLength: 5, maxLength: 2000 }
+                due_date: { type: string, format: date }
+      responses:
+        "200":
+          description: The return of the current version (new or existing)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageDecision" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/reject:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    post:
+      tags: [decisions]
+      operationId: rejectPackage
+      summary: Reject the current version (approver only)
+      description: |
+        Checks in this order: 403 → 422 (reason shorter than 5 characters) → 409 VERSION_CONFLICT → 200 with the
+        existing reject of this version (no new audit event) → 409 PACKAGE_NOT_READY (another decision on this
+        version, e.g. an approval, or still processing) → 200 new. The rejected version cannot be approved or
+        exported and its quantity reservation is released; a new version can be decided again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, expected_requirement_set_version, reason]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                expected_requirement_set_version: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 5, maxLength: 2000 }
+      responses:
+        "200":
+          description: The reject of the current version (new or existing)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageDecision" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/resubmit:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    post:
+      tags: [decisions]
+      operationId: resubmitPackage
+      summary: Hand a returned package back after revision (EDIT_PACKAGE)
+      description: |
+        409 VERSION_CONFLICT if `expected_version` is not current; 409 PACKAGE_NOT_READY if there is no open
+        return. Closes the open return, makes a new package version and re-validates it. A repeated request
+        gets 409 VERSION_CONFLICT (the version moved on).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The RESUBMIT entry (bound to the version that was returned and revised)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageDecision" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
   /v1/packages/{package_id}/export:
     parameters:
@@ -2919,6 +3062,53 @@ components:
         valid: { type: boolean }
         invalidated_reason: { type: ["string", "null"] }
         invalidated_at: { type: ["string", "null"], format: date-time }
+    DecisionKind:
+      type: string
+      enum: [APPROVE, RETURN_FOR_REVISION, REJECT, RESUBMIT]
+      description: RESUBMIT is not a decision but the operator's answer to a return.
+    PackageDecision:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          kind,
+          package_version,
+          requirement_set_version,
+          actor,
+          reason,
+          required_work,
+          responsible,
+          due_date,
+          approval_id,
+          created_at,
+        ]
+      description: |
+        One append-only journal entry, bound to the package version and rule set version the actor saw. At most
+        one APPROVE, RETURN_FOR_REVISION or REJECT per package version.
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        kind: { $ref: "#/components/schemas/DecisionKind" }
+        package_version: { type: integer, minimum: 1 }
+        requirement_set_version: { type: ["integer", "null"], minimum: 1 }
+        actor: { $ref: "#/components/schemas/UserRef" }
+        reason: { type: ["string", "null"], description: RETURN_FOR_REVISION and REJECT only }
+        required_work: { type: ["string", "null"], description: RETURN_FOR_REVISION only }
+        responsible:
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
+          description: RETURN_FOR_REVISION only — a member of the same company
+        due_date: { type: ["string", "null"], format: date, description: RETURN_FOR_REVISION only }
+        approval_id:
+          { type: ["string", "null"], format: uuid, description: APPROVE only — the ApprovalRecord }
+        created_at: { type: string, format: date-time }
+    DecisionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PackageDecision" } }
     ExportRecord:
       type: object
       additionalProperties: false

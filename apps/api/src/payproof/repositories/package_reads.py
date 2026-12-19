@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from payproof.domain.decisions import DecisionEntry, DecisionKind, hold
 from payproof.domain.enums import CheckOutcome, Role
 from payproof.domain.rules.result import CheckResult, FixHint
 from payproof.domain.text import Msg
@@ -22,6 +23,7 @@ from payproof.repositories.models import (
     InvoicePackage,
     Membership,
     Order,
+    PackageDecision,
     PackageOrder,
     RequirementSet,
     User,
@@ -208,3 +210,27 @@ async def approved_and_exported(
     )
     exported = {pid for pid, pv in exports.all() if pv == by_id[pid].version}
     return approved, exported
+
+
+async def decision_holds(
+    session: AsyncSession, packages: list[InvoicePackage]
+) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
+    """Packages with an open return and packages whose current version was rejected (B-38a)."""
+    by_id = {p.id: p for p in packages}
+    q = (
+        select(PackageDecision.package_id, PackageDecision.kind, PackageDecision.package_version)
+        .where(PackageDecision.package_id.in_(by_id), PackageDecision.kind != DecisionKind.APPROVE)
+        .order_by(PackageDecision.seq)
+    )
+    journals: dict[uuid.UUID, list[DecisionEntry]] = {}
+    for pid, kind, version in (await session.execute(q)).all():
+        journals.setdefault(pid, []).append(DecisionEntry(DecisionKind(kind), version))
+    returned: set[uuid.UUID] = set()
+    rejected: set[uuid.UUID] = set()
+    for pid, entries in journals.items():
+        is_returned, is_rejected = hold(entries, current_version=by_id[pid].version)
+        if is_returned:
+            returned.add(pid)
+        if is_rejected:
+            rejected.add(pid)
+    return returned, rejected

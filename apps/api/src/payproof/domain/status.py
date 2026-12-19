@@ -14,11 +14,17 @@ def derive_status(
     checks: Sequence[CheckResult],
     approved: bool,
     exported: bool,
+    returned: bool = False,
+    rejected: bool = False,
 ) -> PackageStatus:
     """`approved`: a valid approval exists for the current version under the rule set in force.
-    `exported`: the current version has been exported. Any blocker wins over both."""
+    `exported`: the current version has been exported. Any blocker wins over both.
+    `returned` / `rejected` (B-38a, `domain.decisions.hold`): a human decision holds the
+    package in NEEDS_FIX whatever the checks say — re-validation never lifts it."""
     if processing:
         return PackageStatus.PROCESSING
+    if returned or rejected:
+        return PackageStatus.NEEDS_FIX
     if not link_confirmed:
         return PackageStatus.NEEDS_REVIEW
     if any(c.outcome is CheckOutcome.FAIL for c in checks):

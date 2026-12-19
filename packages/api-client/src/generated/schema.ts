@@ -568,6 +568,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Decision journal of every version, oldest first (append-only history)
+         * @description APPROVE, RETURN_FOR_REVISION and REJECT entries plus the operator's RESUBMIT. A new version keeps the
+         *     earlier entries. Since 0.9.0; approvals made before it have no journal entry.
+         */
+        get: operations["listPackageDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/return-for-revision": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return the current version for revision (approver only)
+         * @description Checks in this order: 403 (role is not approver) → 422 (reason or required_work shorter than 5 characters,
+         *     due_date in the past, responsible user not an active member of the company) → 409 VERSION_CONFLICT →
+         *     200 with the existing return if this version was already returned (no new audit event) → 409
+         *     PACKAGE_NOT_READY (another decision on this version, an open return, or still processing) → 200 new.
+         *     The package stays NEEDS_FIX across new versions until `resubmit`; automatic re-validation never closes
+         *     the return.
+         */
+        post: operations["returnPackageForRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject the current version (approver only)
+         * @description Checks in this order: 403 → 422 (reason shorter than 5 characters) → 409 VERSION_CONFLICT → 200 with the
+         *     existing reject of this version (no new audit event) → 409 PACKAGE_NOT_READY (another decision on this
+         *     version, e.g. an approval, or still processing) → 200 new. The rejected version cannot be approved or
+         *     exported and its quantity reservation is released; a new version can be decided again.
+         */
+        post: operations["rejectPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/resubmit": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand a returned package back after revision (EDIT_PACKAGE)
+         * @description 409 VERSION_CONFLICT if `expected_version` is not current; 409 PACKAGE_NOT_READY if there is no open
+         *     return. Closes the open return, makes a new package version and re-validates it. A repeated request
+         *     gets 409 VERSION_CONFLICT (the version moved on).
+         */
+        post: operations["resubmitPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/export": {
         parameters: {
             query?: never;
@@ -1566,6 +1701,43 @@ export interface components {
             invalidated_reason: string | null;
             /** Format: date-time */
             invalidated_at: string | null;
+        };
+        /**
+         * @description RESUBMIT is not a decision but the operator's answer to a return.
+         * @enum {string}
+         */
+        DecisionKind: "APPROVE" | "RETURN_FOR_REVISION" | "REJECT" | "RESUBMIT";
+        /**
+         * @description One append-only journal entry, bound to the package version and rule set version the actor saw. At most
+         *     one APPROVE, RETURN_FOR_REVISION or REJECT per package version.
+         */
+        PackageDecision: {
+            id: components["schemas"]["Uuid"];
+            kind: components["schemas"]["DecisionKind"];
+            package_version: number;
+            requirement_set_version: number | null;
+            actor: components["schemas"]["UserRef"];
+            /** @description RETURN_FOR_REVISION and REJECT only */
+            reason: string | null;
+            /** @description RETURN_FOR_REVISION only */
+            required_work: string | null;
+            /** @description RETURN_FOR_REVISION only — a member of the same company */
+            responsible: components["schemas"]["UserRef"] | null;
+            /**
+             * Format: date
+             * @description RETURN_FOR_REVISION only
+             */
+            due_date: string | null;
+            /**
+             * Format: uuid
+             * @description APPROVE only — the ApprovalRecord
+             */
+            approval_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DecisionList: {
+            items: components["schemas"]["PackageDecision"][];
         };
         ExportRecord: {
             id: components["schemas"]["Uuid"];
@@ -3735,6 +3907,177 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listPackageDecisions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The package's decisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    returnPackageForRevision: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    expected_requirement_set_version: number;
+                    reason: string;
+                    responsible_user_id: components["schemas"]["Uuid"];
+                    required_work: string;
+                    /** Format: date */
+                    due_date: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The return of the current version (new or existing) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDecision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    rejectPackage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    expected_requirement_set_version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The reject of the current version (new or existing) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDecision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    resubmitPackage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The RESUBMIT entry (bound to the version that was returned and revised) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDecision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
         };
     };

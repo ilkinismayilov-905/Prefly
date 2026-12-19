@@ -31,6 +31,8 @@ export const id = {
   ruleSet: (c: string, v: number) => make("0d", `${num(c)}${String(v).padStart(2, "0")}`),
   customerEvent: (c: string, n: number) => make("0e", `${num(c)}${String(n).padStart(4, "0")}`),
   orderLine: (po: string, n: number) => make("0f", `${num(po)}${String(n).padStart(4, "0")}`),
+  decision: (p: string, v: number) =>
+    make("10", `0000${num(p).padStart(4, "0")}${String(v).padStart(4, "0")}`),
 };
 
 const reverse = (tt: string, toSlug: (digits: string) => string) => (uuid: string) => {
