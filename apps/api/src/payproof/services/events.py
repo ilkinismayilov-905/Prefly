@@ -25,6 +25,7 @@ class LiveEventType(StrEnum):
     TASK_CHANGED = "task.changed"
     NOTIFICATION_CREATED = "notification.created"
     REQUIREMENTS_CHANGED = "requirements.changed"
+    COMMENT_CHANGED = "comment.changed"  # B-42: never a package change
 
 
 _EXACT = {  # same table as packages/mocks/src/events.ts
@@ -40,6 +41,8 @@ def event_type(action: str) -> LiveEventType:
     """Audit action → event type; every other action (document, field, link, …) is an update."""
     if action in _EXACT:
         return _EXACT[action]
+    if action.startswith("comment."):
+        return LiveEventType.COMMENT_CHANGED
     return (
         LiveEventType.TASK_CHANGED if action.startswith("task.") else LiveEventType.PACKAGE_UPDATED
     )
