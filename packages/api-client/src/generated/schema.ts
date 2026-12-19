@@ -625,6 +625,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/import-batches/{batch_id}/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue the batch's technical failures again (EDIT_PACKAGE)
+         * @description B-40b. Only `FAILED` items with reason `PROCESSING_ERROR`, their file still stored (batch not
+         *     past its 7-day TTL) and fewer than 3 processing runs (`ImportErrorRow.retriable`) go back to
+         *     `QUEUED`. A success, duplicate, refused file or `NEEDS_REVIEW` item is never processed again;
+         *     a retried item reuses its package key and the duplicate check, so it never makes a second
+         *     package. Nothing to retry → 200, no change. Parallel calls take turns: one requeues, the
+         *     other changes nothing. Open-item quota → 422 `details.reason = TENANT_QUOTA`.
+         */
+        post: operations["retryFailedImportItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-batches/{batch_id}/cancel-unstarted": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the batch's items not started yet (EDIT_PACKAGE)
+         * @description B-40b. `QUEUED` items → `CANCELLED`. A `PROCESSING` item is mid-transaction and finishes on
+         *     its own; finished items are unchanged. Nothing to cancel → 200, no change (idempotent).
+         */
+        post: operations["cancelUnstartedImportItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import-batches/{batch_id}/error-report": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Every item that did not become a package, with reason and message; `format=csv` downloads it (EDIT_PACKAGE)
+         * @description B-40b. Rows: `DUPLICATE`, `NEEDS_REVIEW`, `FAILED`, `CANCELLED` items in arrival order —
+         *     metadata, codes and messages only, never document text or a storage link. CSV: UTF-8 BOM,
+         *     CRLF, every cell quoted; a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading
+         *     `'` so a spreadsheet never runs it as a formula.
+         */
+        get: operations["getImportErrorReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/match-candidates": {
         parameters: {
             query?: never;
@@ -2309,7 +2411,7 @@ export interface components {
             delivery_file_id?: components["schemas"]["Uuid"];
         };
         /**
-         * @description READY — package created; DUPLICATE — none created; CANCELLED — reserved (B-40b)
+         * @description READY — package created; DUPLICATE — none created; CANCELLED — not started, then cancelled (by a person or the batch TTL)
          * @enum {string}
          */
         ImportItemStatus: "QUEUED" | "PROCESSING" | "READY" | "DUPLICATE" | "NEEDS_REVIEW" | "FAILED" | "CANCELLED";
@@ -2364,6 +2466,38 @@ export interface components {
         ImportBatchList: {
             items: components["schemas"]["ImportBatchSummary"][];
             next_cursor: string | null;
+        };
+        /**
+         * @description Groups a report row for its message; ARCHIVE_REFUSED — unsafe ZIP, FILE_REFUSED — intake scan
+         * @enum {string}
+         */
+        ImportProblemKind: "ARCHIVE_REFUSED" | "FILE_REFUSED" | "DUPLICATE" | "NOT_AN_INVOICE" | "PROCESSING_ERROR" | "CANCELLED";
+        ImportErrorRow: {
+            item_id: components["schemas"]["Uuid"];
+            /** @description Arrival order in the batch */
+            position: number;
+            file_name: string;
+            archive_name: null | string;
+            status: components["schemas"]["ImportItemStatus"];
+            reason: null | components["schemas"]["ImportItemReason"];
+            kind: components["schemas"]["ImportProblemKind"];
+            /** @description In the request language */
+            message: string;
+            /** @description Processing runs so far (max 3) */
+            attempts: number;
+            /** @description retryFailedImportItems would queue it again */
+            retriable: boolean;
+        };
+        ImportProblemCount: {
+            kind: components["schemas"]["ImportProblemKind"];
+            count: number;
+        };
+        ImportErrorReport: {
+            batch_id: components["schemas"]["Uuid"];
+            progress: components["schemas"]["ImportBatchProgress"];
+            retriable: number;
+            by_kind: components["schemas"]["ImportProblemCount"][];
+            items: components["schemas"]["ImportErrorRow"][];
         };
         CreateImportBatchFromSession: {
             customer_id: components["schemas"]["Uuid"];
@@ -4281,6 +4415,117 @@ export interface operations {
                     "application/json": components["schemas"]["ImportBatch"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retryFailedImportItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch after the retry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatch"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    cancelUnstartedImportItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch after the cancel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatch"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getImportErrorReport: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                batch_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report (JSON) or the same rows as CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportErrorReport"];
+                    /**
+                     * @example position,file_name,archive_name,status,reason,kind,message,attempts,retriable
+                     *     "3","copy-of-3.pdf","march.zip","DUPLICATE","DUPLICATE_INVOICE","DUPLICATE","Bu faktura artıq paketdədir — yeni paket yaradılmadı.","1","false"
+                     */
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
