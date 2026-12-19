@@ -28,7 +28,7 @@ from payproof.repositories.orm import (
 
 # shortcut: mirror `Job.kind` / `Job.status` in openapi.yaml; move to domain.enums when B-14
 # code branches on them
-JOB_KINDS = ("extract_document", "create_package")
+JOB_KINDS = ("extract_document", "create_package", "purge_upload_sessions")
 JOB_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")
 
 
