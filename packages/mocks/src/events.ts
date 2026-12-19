@@ -16,7 +16,12 @@ const EXACT: Record<string, LiveEventType> = {
 
 /** Audit action → event type; every other package-level action (document, field, link, …) is an update. */
 export const eventType = (action: string): LiveEventType =>
-  EXACT[action] ?? (action.startsWith("task.") ? "task.changed" : "package.updated");
+  EXACT[action] ??
+  (action.startsWith("task.")
+    ? "task.changed"
+    : action.startsWith("comment.")
+      ? "comment.changed"
+      : "package.updated");
 
 /** Position in the store before a request, so only what that request added becomes an event. */
 export const mark = (db: MockDb) => ({

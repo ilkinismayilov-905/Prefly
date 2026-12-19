@@ -7,6 +7,7 @@ import { adminHandlers } from "./admin";
 import { approvalHandlers } from "./approval";
 import { auditHandlers } from "./audit";
 import { authHandlers } from "./auth";
+import { commentHandlers } from "./comments";
 import { customerHandlers } from "./customers";
 import { decisionHandlers } from "./decisions";
 import { duplicateHandlers } from "./duplicates";
@@ -62,6 +63,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ...taskHandlers(ctx),
     ...approvalHandlers(ctx),
     ...decisionHandlers(ctx),
+    ...commentHandlers(ctx),
     ...reportHandlers(ctx),
     ...adminHandlers(ctx),
     ...settingsHandlers(ctx),
