@@ -17,6 +17,7 @@ OPERATOR = [
     "MANAGE_CUSTOMERS",
     "EXPORT_PACKAGE",
     "DELETE_PACKAGE",
+    "COMMENT",  # B-42
 ]
 
 

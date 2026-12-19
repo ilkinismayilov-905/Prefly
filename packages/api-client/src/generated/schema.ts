@@ -1537,6 +1537,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Internal comments of the package (every version), oldest first
+         * @description Anyone who can view the package. Hidden comments stay in the list without their text.
+         */
+        get: operations["listComments"];
+        put?: never;
+        /**
+         * Add an internal comment or a reply (COMMENT)
+         * @description Never changes the package, its version, status or approval. Each newly mentioned person gets exactly one
+         *     MENTION notification; the author is never notified. Audit `comment.created` (no text).
+         */
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/mention-candidates": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Members who may be mentioned on this package (COMMENT)
+         * @description Active members of the company who may view the package, by name; `q` matches the name.
+         */
+        get: operations["listMentionCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                comment_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit one's own comment (COMMENT, author only)
+         * @description The previous text is kept as an append-only revision; audit `comment.edited` (no text). The same text
+         *     and mentions change nothing. A hidden comment cannot be edited (422, `details.reason = COMMENT_HIDDEN`).
+         */
+        patch: operations["editComment"];
+        trace?: never;
+    };
+    "/v1/comments/{comment_id}/hide": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                comment_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a comment instead of deleting it (author, or MODERATE_COMMENTS)
+         * @description Idempotent — hiding a hidden comment changes nothing. Audit `comment.hidden` (no text).
+         */
+        post: operations["hideComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notifications": {
         parameters: {
             query?: never;
@@ -1789,7 +1919,7 @@ export interface components {
          * @description Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
          * @enum {string}
          */
-        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE" | "MANAGE_COMPANY_POLICY";
+        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE" | "MANAGE_COMPANY_POLICY" | "COMMENT" | "MODERATE_COMMENTS";
         CompanyPolicy: {
             /** @description Separation of duties: the preparer and the current critical changer cannot approve */
             maker_checker: boolean;
@@ -1802,10 +1932,12 @@ export interface components {
         };
         /**
          * @description `package.updated` covers documents, fields, order link, signature review, validation and version/status
-         *     changes. Clients treat an unknown type as "invalidate everything".
+         *     changes. `comment.changed` (0.16.0): a comment of `package_id` was created, edited or hidden — refetch
+         *     the comments; it never means the package itself changed. Clients treat an unknown type as
+         *     "invalidate everything".
          * @enum {string}
          */
-        LiveEventType: "package.created" | "package.updated" | "package.approved" | "package.exported" | "package.deleted" | "task.changed" | "notification.created" | "requirements.changed";
+        LiveEventType: "package.created" | "package.updated" | "package.approved" | "package.exported" | "package.deleted" | "task.changed" | "notification.created" | "requirements.changed" | "comment.changed";
         /** @description A change signal with IDs only — no amounts, names or document text (ADR-0010). */
         LiveEvent: {
             /** @description The audit (or notification) row id; time-ordered. */
@@ -2698,6 +2830,101 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             read_at: string | null;
+            kind?: components["schemas"]["NotificationKind"];
+            /** @description Deep link of a MENTION (0.16.0); null for other notifications. */
+            link?: null | components["schemas"]["CommentLink"];
+        };
+        /**
+         * @description MENTION (0.16.0): someone mentioned you in a comment — one per comment and person, an edit that
+         *     repeats the mention adds none. Delivered only while you may still view the package and the comment
+         *     is not hidden; the text never contains the comment itself.
+         * @enum {string}
+         */
+        NotificationKind: "GENERAL" | "MENTION";
+        CommentLink: {
+            package_id: components["schemas"]["Uuid"];
+            package_version: number;
+            comment_id: components["schemas"]["Uuid"];
+            /**
+             * @description `comment-<comment_id>`
+             * @example comment-0193a000-0000-7000-8010-000000000001
+             */
+            anchor: string;
+            target: components["schemas"]["CommentTargetRef"];
+        };
+        /**
+         * @description PACKAGE — the whole package; VERSION — one package version (`package_version`); ISSUE — a rule result
+         *     (`rule_id`) and/or an extracted field (`field_path`); TASK — a resolution task (`task_id`).
+         * @enum {string}
+         */
+        CommentTargetType: "PACKAGE" | "VERSION" | "ISSUE" | "TASK";
+        /**
+         * @description What a new comment is about. VERSION needs `package_version` (1…current); ISSUE needs `rule_id` or
+         *     `field_path`; TASK needs a live `task_id` of this package. A reply always keeps its parent's target.
+         */
+        CommentTarget: {
+            type: components["schemas"]["CommentTargetType"];
+            package_version?: number;
+            rule_id?: components["schemas"]["RuleId"];
+            /** @example invoice.po_ref */
+            field_path?: string;
+            task_id?: components["schemas"]["Uuid"];
+        };
+        CommentTargetRef: {
+            type: components["schemas"]["CommentTargetType"];
+            rule_id: null | components["schemas"]["RuleId"];
+            field_path: string | null;
+            /** Format: uuid */
+            task_id: string | null;
+        };
+        /**
+         * @description Internal only: never in an export, the manifest, the internal report or a log. A comment never
+         *     changes a field, a status, a package version or an approval. Hidden (not deleted): `body`,
+         *     `mentions` and `hidden_reason` are null/empty unless the reader has MODERATE_COMMENTS.
+         */
+        Comment: {
+            id: components["schemas"]["Uuid"];
+            package_id: components["schemas"]["Uuid"];
+            /** @description Version the comment is about or was written at */
+            package_version: number;
+            target: components["schemas"]["CommentTargetRef"];
+            /** Format: uuid */
+            parent_id: string | null;
+            author: components["schemas"]["UserRef"];
+            /** @description Plain text; clients render it as text, never HTML */
+            body: string | null;
+            mentions: components["schemas"]["UserRef"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            /** Format: date-time */
+            hidden_at: string | null;
+            hidden_by: null | components["schemas"]["UserRef"];
+            hidden_reason: string | null;
+        };
+        CommentList: {
+            /** @description Oldest first */
+            items: components["schemas"]["Comment"][];
+        };
+        CreateComment: {
+            body: string;
+            target: components["schemas"]["CommentTarget"];
+            parent_id?: components["schemas"]["Uuid"];
+            /**
+             * @description Active members of this company who may view the package (see `listMentionCandidates`). Any other
+             *     id — unknown, another company's, deactivated or without access — is one 422 `VALIDATION_ERROR`
+             *     with `details.reason = MENTION_NOT_ALLOWED`, and nothing is created.
+             */
+            mention_user_ids?: components["schemas"]["Uuid"][];
+        };
+        EditComment: {
+            body: string;
+            /** @description Replaces the mention list; omitted keeps it. Only newly mentioned people are notified. */
+            mention_user_ids?: components["schemas"]["Uuid"][];
+        };
+        HideComment: {
+            reason: string;
         };
     };
     responses: {
@@ -6336,6 +6563,196 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The package's comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateComment"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listMentionCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candidates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserRef"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                comment_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditComment"];
+            };
+        };
+        responses: {
+            /** @description The comment after the edit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    hideComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                comment_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideComment"];
+            };
+        };
+        responses: {
+            /** @description The hidden comment, as the caller may see it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationError"];
         };
     };

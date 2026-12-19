@@ -15,6 +15,8 @@ class Permission(StrEnum):
     EXPORT_PACKAGE = "EXPORT_PACKAGE"
     DELETE_PACKAGE = "DELETE_PACKAGE"  # never-approved packages only
     MANAGE_COMPANY_POLICY = "MANAGE_COMPANY_POLICY"  # maker-checker switch (B-38b)
+    COMMENT = "COMMENT"  # write, edit and hide one's own internal comments (B-42)
+    MODERATE_COMMENTS = "MODERATE_COMMENTS"  # hide anyone's comment, read hidden text (B-42)
 
 
 _OPERATOR = frozenset(
@@ -25,6 +27,7 @@ _OPERATOR = frozenset(
         Permission.MANAGE_CUSTOMERS,
         Permission.EXPORT_PACKAGE,
         Permission.DELETE_PACKAGE,
+        Permission.COMMENT,
     }
 )
 
@@ -39,11 +42,18 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_CUSTOMERS,
             Permission.APPROVE_PACKAGE,
             Permission.EXPORT_PACKAGE,
+            Permission.COMMENT,
+            Permission.MODERATE_COMMENTS,
         }
     ),
-    Role.READONLY: frozenset({Permission.VIEW}),
+    Role.READONLY: frozenset({Permission.VIEW}),  # the auditor reads comments, never writes
     # P0: admin manages rules but does not approve packages (four-eyes stays with approvers)
-    Role.ADMIN: _OPERATOR | {Permission.MANAGE_REQUIREMENTS, Permission.MANAGE_COMPANY_POLICY},
+    Role.ADMIN: _OPERATOR
+    | {
+        Permission.MANAGE_REQUIREMENTS,
+        Permission.MANAGE_COMPANY_POLICY,
+        Permission.MODERATE_COMMENTS,
+    },
     Role.ASSIGNEE: frozenset(),  # ADR-0008: task assignee only, cannot sign in
 }
 

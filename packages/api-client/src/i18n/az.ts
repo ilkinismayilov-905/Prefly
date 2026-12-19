@@ -64,6 +64,8 @@ export const permissionLabel = {
   EXPORT_PACKAGE: "Paketi ixrac etmək",
   DELETE_PACKAGE: "Təsdiqlənməmiş paketi silmək",
   MANAGE_COMPANY_POLICY: "Şirkətin nəzarət siyasətini dəyişmək",
+  COMMENT: "Daxili şərh yazmaq",
+  MODERATE_COMMENTS: "Şərhləri gizlətmək",
 } as const satisfies Record<S["Permission"], string>;
 
 export const ruleTitle = {
