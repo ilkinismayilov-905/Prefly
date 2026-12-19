@@ -87,3 +87,50 @@ test("a missing optional document is just noted", () => {
   expect(delivery).toHaveTextContent("Bu müştəri üçün tələb olunmur.");
   expect(within(delivery).queryByRole("button")).toBeNull();
 });
+
+const version = (id: string, file: string) => ({
+  id,
+  version_no: 1,
+  file_name: file,
+  status: "EXTRACTED",
+  source_kind: "pdf",
+  sha256: "abcdef0123456789",
+  uploaded_by: { full_name: "Aygün" },
+  uploaded_at: "2026-12-01T10:00:00Z",
+});
+const doc = (id: string, type: string, file: string) => ({
+  id,
+  type,
+  current: version(`v-${id}`, file),
+  history: [],
+});
+
+test("several orders and delivery notes: every document and linked PO is listed, extras can be added", () => {
+  const pkg = {
+    ...bare(true),
+    link: {
+      confirmed: true,
+      orders: [
+        { order_id: "o1", po_number: "PO-381" },
+        { order_id: "o2", po_number: "PO-382" },
+      ],
+    },
+    documents: [
+      doc("d1", "order", "po-381.pdf"),
+      doc("d2", "order", "po-382.pdf"),
+      doc("d3", "delivery", "ts-1.pdf"),
+      doc("d4", "delivery", "ts-2.pdf"),
+    ],
+  } as unknown as Schemas["PackageDetail"];
+  const onUpload = vi.fn();
+  render(<DocumentsPanel pkg={pkg} onView={vi.fn()} onUpload={onUpload} />);
+  expect(screen.getByRole("article", { name: "Sifariş 2" })).toHaveTextContent("po-382.pdf");
+  expect(screen.getByRole("article", { name: "Təhvil sənədi 2" })).toHaveTextContent("ts-2.pdf");
+  const linked = screen.getByRole("region", { name: "Bağlı sifarişlər" });
+  expect(linked).toHaveTextContent("PO-381 (əsas)");
+  expect(linked).toHaveTextContent("PO-382");
+  screen.getByRole("button", { name: "Sifariş əlavə et" }).click();
+  expect(onUpload).toHaveBeenCalledWith("order", true);
+  screen.getByRole("button", { name: "Təhvil sənədi əlavə et" }).click();
+  expect(onUpload).toHaveBeenLastCalledWith("delivery", true);
+});

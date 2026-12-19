@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { renderHookWithQuery, testQueryClient } from "@/test/render";
 import { useConfirmMatch, useDeletePackage, useValidate } from "./mutations";
-import { usePackage } from "./queries";
+import { allocationKey, usePackage } from "./queries";
 
 beforeEach(() => setToken(`mock.${mockIds.user("u1")}`));
 const PKG = mockIds.pkg("pkg_1042");
@@ -37,6 +37,8 @@ test("INV-1042: confirming the suggested order bumps the version, re-validates â
   const call = invalidate.mock.calls.find(([f]) => f?.queryKey === packageKeys.all)![0]!;
   expect(call.predicate!({ queryKey: packageKeys.list({}) } as never)).toBe(true);
   expect(call.predicate!({ queryKey: packageKeys.detail(PKG) } as never)).toBe(false);
+  // the split is recalculated by the server after relinking: its query must refetch
+  expect(call.predicate!({ queryKey: allocationKey(PKG) } as never)).toBe(true);
 });
 
 test("a stale version gets 409 and the detail is refetched", async () => {

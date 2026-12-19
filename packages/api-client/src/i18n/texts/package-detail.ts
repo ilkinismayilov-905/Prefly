@@ -151,6 +151,12 @@ export const documentsText = defineTexts({
     view: "Bax",
     newVersion: "Yeni versiya",
     history: (n: number) => `Əvvəlki versiyalar (${n}) — audit üçün saxlanılır`,
+    addOrder: "Sifariş əlavə et",
+    addDelivery: "Təhvil sənədi əlavə et",
+    linkedOrders: "Bağlı sifarişlər",
+    primary: "əsas",
+    noteNo: (n: string) => `Təhvil № ${n}`,
+    additionalOf: (label: string, n: number) => `${label} ${n}`,
   },
   en: {
     source: { pdf: "PDF", scan: "Scan", spreadsheet: "Spreadsheet" },
@@ -163,6 +169,68 @@ export const documentsText = defineTexts({
     view: "View",
     newVersion: "New version",
     history: (n) => `Previous versions (${n}) — kept for audit`,
+    addOrder: "Add an order",
+    addDelivery: "Add a delivery note",
+    linkedOrders: "Linked orders",
+    primary: "primary",
+    noteNo: (n) => `Delivery note ${n}`,
+    additionalOf: (label, n) => `${label} ${n}`,
+  },
+});
+
+/** Names a concrete order or delivery note in an issue's sources. */
+export const documentRef = defineTexts({
+  az: { note: (n: string) => `Təhvil № ${n}` },
+  en: { note: (n) => `Delivery note ${n}` },
+});
+
+/** Split reconciliation: the per-line allocation table. */
+export const allocationText = defineTexts({
+  az: {
+    title: "Bölgü: sətir üzrə qalıq",
+    caption:
+      "Hər sifariş sətrinin miqdarı: sifariş, qəbul, əvvəl fakturalanan, bu paketdə bölünən və qalıq",
+    columns: {
+      po: "Sifariş №",
+      product: "Məhsul",
+      ordered: "Sifariş miqdarı",
+      received: "Qəbul",
+      previouslyInvoiced: "Əvvəl fakturalanıb",
+      allocated: "Bu paketdə",
+      remaining: "Qalıq",
+    },
+    over: "Sifarişdən artıq bölünüb",
+    ok: "Normal",
+    contradictory: "Ziddiyyətli bölgü: faktura edilən miqdar qəbul ediləndən çoxdur",
+    contradictoryLine: (po: string, code: string) => `${po} · ${code}`,
+    againstNotes: (notes: string) => `Təhvil sənədləri: ${notes}`,
+    readOnly:
+      "Bölgü yalnız oxunur: sənəd və sifariş əlaqəsindən hesablanır. Düzəltmək üçün sənədi yeniləyin və ya sifariş əlaqəsini dəyişin.",
+    empty: "Bölgü hələ yoxdur — sifariş əlaqəsi təsdiqlənməyib.",
+    error: "Bölgünü yükləmək olmadı.",
+  },
+  en: {
+    title: "Split: remaining per line",
+    caption:
+      "Quantity per order line: ordered, received, previously invoiced, allocated here and remaining",
+    columns: {
+      po: "Order no.",
+      product: "Product",
+      ordered: "Ordered",
+      received: "Received",
+      previouslyInvoiced: "Previously invoiced",
+      allocated: "This package",
+      remaining: "Remaining",
+    },
+    over: "Allocated beyond the order",
+    ok: "OK",
+    contradictory: "Contradictory split: the invoiced quantity exceeds what was received",
+    contradictoryLine: (po, code) => `${po} · ${code}`,
+    againstNotes: (notes) => `Delivery notes: ${notes}`,
+    readOnly:
+      "The split is read-only: it is calculated from the documents and order links. To change it, update a document or the order link.",
+    empty: "No split yet — the order link is not confirmed.",
+    error: "Could not load the split.",
   },
 });
 
@@ -466,6 +534,9 @@ export const matchText = defineTexts({
     none: "Uyğun sifariş namizədi tapılmadı. Sifariş sistemdə qeydə alındıqdan sonra paketi yenidən yoxlayın.",
     candidates: "Sifariş namizədləri",
     pickOne: "Sifarişlərdən birini seçin.",
+    mode: "Əlaqə rejimi",
+    modeReplace: "Əsas sifarişi əvəz et",
+    modeAdd: "Əsas sifarişə əlavə et",
     invoiceSource: "Faktura (mənbə)",
     confirm: "Seçilmiş sifarişlə əlaqəni təsdiqlə",
   },
@@ -477,6 +548,9 @@ export const matchText = defineTexts({
     none: "No matching order candidate was found. Re-check the package once the order is registered in the system.",
     candidates: "Order candidates",
     pickOne: "Choose one of the orders.",
+    mode: "Link mode",
+    modeReplace: "Replace the primary order",
+    modeAdd: "Add to the primary order",
     invoiceSource: "Invoice (source)",
     confirm: "Confirm the link to the selected order",
   },
@@ -526,6 +600,8 @@ export const uploadText = defineTexts({
     newVersionOf: (label: string) => `${label} (yeni versiya)`,
     pickFile: "Fayl seçin.",
     keepsOld: "Yeni versiya köhnəsini silmir — köhnə versiya audit üçün saxlanılır.",
+    additional: "Əlavə sənəd kimi yüklə (mövcud sənədin yeni versiyası deyil)",
+    addOrderOption: "Sifariş (əlavə)",
     sending: "Göndərilir…",
     submit: "Yüklə və emal et",
     demoPick: "Demo faylı seçin",
@@ -557,6 +633,8 @@ export const uploadText = defineTexts({
     newVersionOf: (label) => `${label} (new version)`,
     pickFile: "Choose a file.",
     keepsOld: "A new version does not delete the old one — the old version is kept for audit.",
+    additional: "Upload as an additional document (not a new version of the existing one)",
+    addOrderOption: "Order (additional)",
     sending: "Sending…",
     submit: "Upload and process",
     demoPick: "Choose a demo file",

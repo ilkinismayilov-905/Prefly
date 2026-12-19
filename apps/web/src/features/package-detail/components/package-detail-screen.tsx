@@ -25,6 +25,7 @@ import { useCan } from "@/features/auth";
 import { CreateTaskDialog } from "@/features/tasks";
 import { ActivityPanel } from "./activity-panel";
 import { useApprovalFlow } from "./approval-flow";
+import { AllocationPanel } from "./allocation-panel";
 import { ComparisonPanel } from "./comparison-panel";
 import { CorrectFieldDialog } from "./correct-field-dialog";
 import { DocumentsPanel } from "./documents-panel";
@@ -49,7 +50,10 @@ export function PackageDetailScreen({ id }: { id: string }) {
   } | null>(null);
   const [matching, setMatching] = useState(false);
   const approval = useApprovalFlow(pkg.data);
-  const [uploading, setUploading] = useState<"invoice" | "delivery" | null>(null);
+  const [uploading, setUploading] = useState<{
+    type: "invoice" | "delivery" | "order";
+    additional: boolean;
+  } | null>(null);
   const [tasking, setTasking] = useState<Schemas["CheckResult"] | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null); // field id
   const sign = useReviewSignature(id);
@@ -77,8 +81,8 @@ export function PackageDetailScreen({ id }: { id: string }) {
   const fix = (p: Schemas["PackageDetail"], hint: Fixable, check: Schemas["CheckResult"]) => {
     if (hint === "link_order") return setMatching(true);
     if (hint === "review_signature") return reviewSignature(p);
-    if (hint === "upload_delivery") return setUploading("delivery");
-    if (hint === "upload_invoice") return setUploading("invoice");
+    if (hint === "upload_delivery") return setUploading({ type: "delivery", additional: false });
+    if (hint === "upload_invoice") return setUploading({ type: "invoice", additional: false });
     // edit_field: the field the check's evidence points at (the panel hides the fix when none)
     const field = fieldForCheck(p, check);
     if (field) setCorrecting(field.id);
@@ -159,9 +163,10 @@ export function PackageDetailScreen({ id }: { id: string }) {
             onUpload={
               canEdit
                 ? () =>
-                    setUploading(
-                      p.documents.some((d) => d.type === "delivery") ? "invoice" : "delivery",
-                    )
+                    setUploading({
+                      type: p.documents.some((d) => d.type === "delivery") ? "invoice" : "delivery",
+                      additional: false,
+                    })
                 : undefined
             }
             recheck={
@@ -210,9 +215,14 @@ export function PackageDetailScreen({ id }: { id: string }) {
               onEvidence={(evidence, label) => showSource({ evidence, label })}
               onCorrect={canEdit ? setCorrecting : undefined}
             />
+            <AllocationPanel pkg={p} />
             <DocumentsPanel
               pkg={p}
-              onUpload={canEdit ? setUploading : undefined}
+              onUpload={
+                canEdit
+                  ? (type, additional = false) => setUploading({ type, additional })
+                  : undefined
+              }
               onView={showSource}
             />
           </div>
@@ -268,7 +278,8 @@ export function PackageDetailScreen({ id }: { id: string }) {
         <UploadDialog
           pkg={p}
           open
-          initialType={uploading}
+          initialType={uploading.type}
+          initialAdditional={uploading.additional}
           onOpenChange={(o) => o || setUploading(null)}
         />
       )}
@@ -280,7 +291,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
           onOpenChange={(o) => o || setCorrecting(null)}
           onUploadInstead={() => {
             setCorrecting(null);
-            setUploading("invoice");
+            setUploading({ type: "invoice", additional: false });
           }}
         />
       )}
