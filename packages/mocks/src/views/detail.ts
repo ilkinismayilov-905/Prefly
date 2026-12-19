@@ -78,6 +78,11 @@ export function packageDetail(db: MockDb, p: Pkg, viewer: string): Schemas["Pack
       confirmed_by:
         link.confirmed_by && link.confirmed_by !== "system" ? userRef(db, link.confirmed_by) : null,
       candidates: p.candidates.map((c) => candidate(db, p, c)),
+      // S-37: the mock keeps one order per package
+      orders:
+        link.confirmed && link.po_number
+          ? [{ order_id: id.order(link.po_number), po_number: link.po_number }]
+          : [],
     },
     documents: documents(db, p),
     fields: fields(db, p),

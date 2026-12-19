@@ -51,6 +51,11 @@ class MatchCandidate(BaseModel):
     reason: str
 
 
+class LinkedOrder(BaseModel):
+    order_id: uuid.UUID
+    po_number: str
+
+
 class OrderLink(BaseModel):
     confirmed: bool
     order_id: uuid.UUID | None
@@ -58,6 +63,7 @@ class OrderLink(BaseModel):
     method: Literal["exact_id", "human"] | None
     confirmed_by: UserRef | None
     candidates: list[MatchCandidate]
+    orders: list[LinkedOrder]  # S-37: every linked order, the primary (`order_id`) first
 
 
 class DocumentVersion(BaseModel):
@@ -223,3 +229,23 @@ class PackageDetail(BaseModel):
     exports: list[ExportRecord]
     tasks: list[Task]
     permissions: PackagePermissions
+
+
+class AllocationLine(BaseModel):
+    """One order line's quantities (strings, 3 decimals); `remaining` never below 0."""
+
+    order_id: uuid.UUID
+    po_number: str
+    order_line_id: uuid.UUID
+    product_code: str
+    unit: str | None
+    ordered: str
+    received: str
+    previously_invoiced: str
+    currently_allocated: str
+    remaining: str
+
+
+class AllocationView(BaseModel):
+    package_version: int
+    lines: list[AllocationLine]

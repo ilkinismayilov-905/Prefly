@@ -22,6 +22,7 @@ from payproof.repositories.models import (
     InvoicePackage,
     Membership,
     Order,
+    PackageOrder,
     RequirementSet,
     User,
     ValidationRun,
@@ -94,6 +95,34 @@ async def delivery_numbers(session: AsyncSession, ids: Ids) -> dict[uuid.UUID, s
 async def order_numbers(session: AsyncSession, order_ids: Ids) -> dict[uuid.UUID, str]:
     q = select(Order.id, Order.po_number).where(Order.id.in_(list(order_ids)))
     return {oid: po for oid, po in (await session.execute(q)).all()}
+
+
+async def linked_order_ids(session: AsyncSession, pkg: InvoicePackage) -> list[uuid.UUID]:
+    """Primary order first, then the other linked orders by link time (S-37). The package
+    row gates the link: without a primary order nothing is linked, so a `package_orders` row
+    alone (or a stale package object) can never turn an unconfirmed link into PASS."""
+    if pkg.order_id is None:
+        return []
+    q = (
+        select(PackageOrder.order_id)
+        .where(PackageOrder.package_id == pkg.id)
+        .order_by(PackageOrder.created_at, PackageOrder.id)
+    )
+    others = [o for o in await session.scalars(q) if o != pkg.order_id]
+    return [pkg.order_id, *others]
+
+
+async def latest_deliveries(session: AsyncSession, package_id: uuid.UUID) -> list[DeliveryNote]:
+    """Delivery note of the newest extracted version of each delivery document, oldest
+    document first; one document yields at most one note."""
+    q = (
+        select(Document.id, DocumentVersion.version_no, DeliveryNote)
+        .join(DocumentVersion, DocumentVersion.document_id == Document.id)
+        .join(DeliveryNote, DeliveryNote.document_version_id == DocumentVersion.id)
+        .where(Document.package_id == package_id, Document.type == "delivery")
+        .order_by(Document.created_at, Document.id)
+    )
+    return list(latest((d, no, n) for d, no, n in (await session.execute(q)).all()).values())
 
 
 async def current_runs(

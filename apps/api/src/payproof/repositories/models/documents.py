@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import BigInteger, CheckConstraint, Integer, Text, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, Index, Integer, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from payproof.domain.enums import DocumentStatus
@@ -22,7 +22,13 @@ SOURCE_KINDS = ("pdf", "scan", "spreadsheet")
 class Document(TenantEntity, Base):
     __tablename__ = "documents"
     __table_args__ = (
-        UniqueConstraint("package_id", "type"),
+        # one invoice per package; several order and delivery documents may join it (S-37)
+        Index(
+            "uq_documents_package_invoice",
+            "package_id",
+            unique=True,
+            postgresql_where=text("type = 'invoice'"),
+        ),
         tenant_key(),
         same_tenant_fk("package_id", "invoice_packages"),
         one_of("type", DOCUMENT_TYPES, "type_known"),

@@ -88,3 +88,22 @@ class InvoicePackage(TenantEntity, Base):
     processing: Mapped[bool] = mapped_column(Boolean, server_default=false())
     problem_since: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PackageOrder(TenantEntity, Base):
+    """Every order the package bills (S-37). `invoice_packages.order_id` stays the primary
+    one (single-order clients read it); readers take the union, so a legacy package without
+    a row here still has its order."""
+
+    __tablename__ = "package_orders"
+    __table_args__ = (
+        UniqueConstraint("package_id", "order_id"),
+        tenant_key(),
+        same_tenant_fk("package_id", "invoice_packages"),
+        same_tenant_fk("order_id", "orders"),
+        member_fk("linked_by"),
+    )
+
+    package_id: Mapped[uuid.UUID] = mapped_column()
+    order_id: Mapped[uuid.UUID] = mapped_column()
+    linked_by: Mapped[uuid.UUID | None] = mapped_column()  # NULL: exact-PO link or backfill

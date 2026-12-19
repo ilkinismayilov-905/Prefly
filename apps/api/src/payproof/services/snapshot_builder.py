@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.domain.enums import Currency
 from payproof.domain.money import Money
+from payproof.domain.multi_document import merge_deliveries, merge_orders
 from payproof.domain.snapshot import (
     Delivery,
     DeliveryLine,
@@ -24,6 +25,7 @@ from payproof.domain.snapshot import (
 from payproof.repositories import package_reads as reads
 from payproof.repositories.models import (
     Customer,
+    DeliveryNote,
     DeliveryNoteLine,
     ExtractedInvoiceLine,
     RequirementSet,
@@ -60,8 +62,14 @@ async def build_snapshot(session: AsyncSession, state: PackageState) -> PackageS
         ),
         total=_money(inv.total, currency),
     )
-    order = await _order(session, p.order_id) if p.order_id else None
-    delivery = await _delivery(session, p.id)
+    orders = [
+        o for oid in await reads.linked_order_ids(session, p) if (o := await _order(session, oid))
+    ]
+    order = merge_orders(orders, currency, p.customer_id)
+    notes = await reads.latest_deliveries(session, p.id)
+    delivery = merge_deliveries(
+        [await _delivery(session, n) for n in notes], [o.po for o in orders], p.customer_id
+    )
     rs = await session.get(RequirementSet, state.rule_set_id)
     assert rs is not None  # noqa: S101 — FK: the rule set in force exists
     referenced = {p.customer_id} | {x.customer_id for x in (order, delivery) if x and x.customer_id}
@@ -84,16 +92,15 @@ async def build_snapshot(session: AsyncSession, state: PackageState) -> PackageS
             rs.price_tolerance,
         ),
         parties={cid: Party(name, voen) for cid, name, voen in parties.all()},
-        evidence=await _evidence(session, inv.document_version_id, p.id),
+        evidence=await _evidence(
+            session, [inv.document_version_id, *(n.document_version_id for n in notes)]
+        ),
     )
 
 
-async def _evidence(
-    session: AsyncSession, invoice_version: uuid.UUID, package_id: uuid.UUID
-) -> dict[str, EvidenceRef]:
-    """Where each value of the current invoice and delivery versions was read."""
-    note = await reads.latest_delivery(session, package_id)
-    versions = [invoice_version, *([note.document_version_id] if note else [])]
+async def _evidence(session: AsyncSession, versions: list[uuid.UUID]) -> dict[str, EvidenceRef]:
+    """Where each value of the current invoice and delivery versions was read (with several
+    notes, a line read on more than one keeps the last note's evidence)."""
     rows = await session.scalars(
         select(EvidenceRow).where(EvidenceRow.document_version_id.in_(versions))
     )
@@ -126,10 +133,7 @@ async def _order(session: AsyncSession, order_id: uuid.UUID) -> Order | None:
     )
 
 
-async def _delivery(session: AsyncSession, package_id: uuid.UUID) -> Delivery | None:
-    note = await reads.latest_delivery(session, package_id)
-    if note is None:
-        return None
+async def _delivery(session: AsyncSession, note: DeliveryNote) -> Delivery:
     lines = (
         await session.scalars(
             select(DeliveryNoteLine).where(DeliveryNoteLine.delivery_note_id == note.id)

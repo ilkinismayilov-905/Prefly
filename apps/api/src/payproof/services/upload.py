@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -118,6 +118,10 @@ async def _reject_duplicate(
     return Outcome(409, {"error": error})
 
 
+NEW: Literal["new"] = "new"
+Target = uuid.UUID | Literal["new"] | None
+
+
 async def upload(
     session: AsyncSession,
     storage: Storage,
@@ -128,10 +132,14 @@ async def upload(
     up: Upload,
     endpoint: str,
     key: uuid.UUID,
+    target: Target = None,
 ) -> Outcome:
+    """`target`: the document to version, NEW for another document of `doc_type` (S-37),
+    None for the package's first document of that type."""
     info = files.inspect(up.data)  # 413 / 415 before anything is written
     name = clean_name(up.file_name)
     fingerprint = f"{endpoint}|{package_id}|{doc_type}|{up.expected_version}|{info.sha256}|{name}"
+    fingerprint += f"|{target}" if target else ""  # unchanged for single-document requests
     replay = await idempotency.claim(
         session,
         endpoint=endpoint,
@@ -153,7 +161,8 @@ async def upload(
         if dup := await _duplicate(session, pkg, info.sha256):
             outcome = await _reject_duplicate(session, actor_id, pkg, name, *dup)
         else:
-            outcome = await _store(session, stored, actor_id, pkg, doc_type, name, up.data, info)
+            doc = await _document(session, pkg, doc_type, target)
+            outcome = await _store(session, stored, actor_id, pkg, doc, name, up.data, info)
         await idempotency.complete(
             session, endpoint=endpoint, key=key, status_code=outcome.status_code, body=outcome.body
         )
@@ -187,23 +196,33 @@ async def _undo_puts(storage: Storage) -> AsyncIterator[_Puts]:
         raise
 
 
+async def _document(
+    session: AsyncSession, pkg: InvoicePackage, doc_type: str, target: Target
+) -> Document:
+    if isinstance(target, uuid.UUID):
+        return await session.get_one(Document, target)  # the route resolved it in this tenant
+    doc = None
+    if target != NEW:
+        first = select(Document).where(Document.package_id == pkg.id, Document.type == doc_type)
+        doc = await session.scalar(first.order_by(Document.created_at, Document.id).limit(1))
+    if doc is None:
+        doc = Document(company_id=pkg.company_id, package_id=pkg.id, type=doc_type)
+        session.add(doc)
+        await session.flush()
+    return doc
+
+
 async def _store(
     session: AsyncSession,
     storage: _Puts,
     actor_id: uuid.UUID,
     pkg: InvoicePackage,
-    doc_type: str,
+    doc: Document,
     name: str,
     data: bytes,
     info: files.FileInfo,
 ) -> Outcome:
-    doc = await session.scalar(
-        select(Document).where(Document.package_id == pkg.id, Document.type == doc_type)
-    )
-    if doc is None:
-        doc = Document(company_id=pkg.company_id, package_id=pkg.id, type=doc_type)
-        session.add(doc)
-        await session.flush()
+    doc_type = doc.type
     last = await session.scalar(
         select(func.max(DocumentVersion.version_no)).where(DocumentVersion.document_id == doc.id)
     )

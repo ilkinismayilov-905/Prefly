@@ -117,4 +117,39 @@ export const readHandlers = (ctx: Ctx) => [
       });
     }),
   ),
+  http.get(
+    "*/v1/packages/:package_id/allocations",
+    route(ctx, ({ request, params }, db) => {
+      currentUser(db, request);
+      const p = packageOf(db, params.package_id);
+      return json({ package_version: p.version, lines: allocationLines(db, p) });
+    }),
+  ),
 ];
+
+// S-37 read model, mock flavour: one linked order, nothing allocated yet (no allocation store).
+function allocationLines(db: MockDb, p: Pkg) {
+  const po = p.order_link.confirmed ? p.order_link.po_number : null;
+  const order = po ? db.orders[po] : undefined;
+  if (!po || !order) return [];
+  const qty = (n: number) => n.toFixed(3);
+  return order.lines.map((l, n) => {
+    const got =
+      p.delivery?.po_ref === po
+        ? p.delivery.lines.find((d) => d.product_code === l.product_code)
+        : undefined;
+    const received = got?.qty ?? 0;
+    return {
+      order_id: id.order(po),
+      po_number: po,
+      order_line_id: id.orderLine(po, n + 1),
+      product_code: l.product_code,
+      unit: l.unit ?? null,
+      ordered: qty(l.qty),
+      received: qty(received),
+      previously_invoiced: qty(0),
+      currently_allocated: qty(0),
+      remaining: qty(Math.min(l.qty, received)),
+    };
+  });
+}
