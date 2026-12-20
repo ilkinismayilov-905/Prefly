@@ -59,6 +59,10 @@ class InboxMessage(TenantEntity, Base):
             "'NEEDS_REVIEW', 'REJECTED', 'FAILED')",
             name="status_known",
         ),
+        CheckConstraint(
+            "raw_key IS NULL OR (raw_key LIKE 'inbound-raw/%' AND length(raw_key) <= 512)",
+            name="raw_key_format",
+        ),
         UniqueConstraint("company_id", "provider", "provider_event_id"),
         UniqueConstraint("company_id", "provider", "message_id"),
         Index(
@@ -81,6 +85,7 @@ class InboxMessage(TenantEntity, Base):
     status: Mapped[str] = mapped_column(
         String(16), default="RECEIVED", server_default=text("'RECEIVED'")
     )
+    raw_key: Mapped[str | None] = mapped_column(String(512), default=None)
 
 
 class InboundAttachment(TenantEntity, Base):

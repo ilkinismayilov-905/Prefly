@@ -8,7 +8,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Literal
+from typing import Literal, Protocol
 
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +26,10 @@ from payproof.repositories.models.inbox import InboundAttachment, InboxMessage
 log = logging.getLogger(__name__)
 RejectionCode = Literal["BAD_TIMESTAMP", "BAD_SIGNATURE", "UNKNOWN_ALIAS", "INVALID_EVENT"]
 ReceiveStatus = Literal["RECEIVED", "DUPLICATE"]
+
+
+class RawMailStorage(Protocol):
+    async def put(self, key: str, data: bytes, content_type: str) -> object: ...
 
 
 class InboxRejected(Exception):
@@ -124,8 +128,12 @@ async def receive_event(
     alias: str,
     event: InboundEvent,
     now: int | dt.datetime | None = None,
+    raw_mail: bytes | None = None,
+    storage: RawMailStorage | None = None,
 ) -> ReceiveResult:
     """Verify, resolve tenant by active alias, validate, and persist an inbound event."""
+    if raw_mail is not None and storage is None:
+        raise ValueError("storage is required when raw_mail is provided")
     now_s = _epoch(now)
     ts_ok = not isinstance(timestamp, bool) and isinstance(timestamp, int)
     if now_s is None or not ts_ok or not check_timestamp(now_s, timestamp):
@@ -187,6 +195,11 @@ async def receive_event(
                     )
                 )
             await session.flush()
+            if raw_mail is not None and storage is not None:
+                key = f"inbound-raw/{alias_row.company_id}/{msg_id}.eml"
+                await storage.put(key, raw_mail, "message/rfc822")
+                msg.raw_key = key
+                await session.flush()
     except IntegrityError:
         dup = await _find_duplicate(session, alias_row.company_id, provider, event, fp)
         if dup is None:
