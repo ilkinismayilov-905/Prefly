@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.16.0
+  version: 0.17.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2635,6 +2635,45 @@ paths:
                 data: {"event_id":"0193a000-0000-7000-800a-000000000116","company_id":"0193a000-0000-7000-8000-00000000c0a1","type":"package.approved","package_id":"0193a000-0000-7000-8002-000000001038","package_version":1,"actor_id":"0193a000-0000-7000-8000-000000000002","at":"2026-11-08T06:34:00Z"}
 
         "401": { $ref: "#/components/responses/Unauthenticated" }
+  /v1/inbox/review:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [inbox]
+      operationId: listInboxReview
+      summary: Inbound mail waiting for an operator (EDIT_PACKAGE), newest first, at most 50
+      description: |
+        Only this company's messages in NEEDS_REVIEW. Mail never becomes a package by itself: an operator
+        creates the package through the normal upload flow. Attachment bytes are never returned here.
+      responses:
+        "200":
+          description: The review queue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboxReviewList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/inbox/messages/{message_id}/reprocess:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/InboxMessageId"
+    post:
+      tags: [inbox]
+      operationId: reprocessInboxMessage
+      summary: Run processing again for a FAILED inbound mail (EDIT_PACKAGE)
+      description: |
+        Only FAILED messages can be reprocessed; any other status returns 409. The stored raw mail is reused.
+        Each outcome appends a mail.* audit event; earlier events are kept.
+      responses:
+        "202":
+          description: Queued for processing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboxReprocessAccepted" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
 components:
   securitySchemes:
@@ -2645,6 +2684,11 @@ components:
       description: Tenant comes from the membership in the token; `company_id` is never accepted in a body.
 
   parameters:
+    InboxMessageId:
+      name: message_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Uuid" }
     PackageId:
       name: package_id
       in: path
@@ -2958,6 +3002,28 @@ components:
             can_delete: true,
           }
   schemas:
+    InboxReviewItem:
+      type: object
+      additionalProperties: false
+      required: [id, provider, received_at, status]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        provider: { type: string }
+        received_at: { type: string, format: date-time }
+        status: { type: string, enum: [NEEDS_REVIEW] }
+    InboxReviewList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/InboxReviewItem" } }
+    InboxReprocessAccepted:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        status: { type: string, enum: [RECEIVED] }
     Uuid:
       type: string
       format: uuid
