@@ -118,6 +118,7 @@ class CreateRules(BaseModel):
     require_signature: bool
     tolerance: Decimal = Field(ge=0, le=1, decimal_places=2)
     price_tolerance: Decimal | None = Field(default=None, ge=0, le=1, decimal_places=2)
+    payment_term_days: int | None = Field(default=None, ge=0, le=365)
     effective_from: dt.date
     reason: str = Field(min_length=10, max_length=500)
     expected_version: int = Field(ge=1)
@@ -139,6 +140,7 @@ async def _out(session: AsyncSession, sets: list[RequirementSet]) -> list[d.Requ
             require_signature=s.require_signature,
             tolerance=f"{s.tolerance:.2f}",
             price_tolerance=d.RequirementSet.ratio(s.price_tolerance),
+            payment_term_days=s.payment_term_days,
             effective_from=s.effective_from,
             approved_by=ref(s.approved_by),
             reason=s.reason,
