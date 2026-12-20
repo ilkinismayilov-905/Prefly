@@ -67,9 +67,7 @@ def _is_attachment(part: Message, filename: str) -> bool:
     disposition = part.get_content_disposition()
     if disposition == "attachment":
         return True
-    if filename and part.get_content_type() not in _BODY_CONTENT_TYPES:
-        return True
-    return False
+    return bool(filename) and part.get_content_type() not in _BODY_CONTENT_TYPES
 
 
 def _collect_part(

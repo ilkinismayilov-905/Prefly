@@ -22,9 +22,7 @@ CLEAN_REQUIRES_STORAGE_CHECK = "scan_status <> 'CLEAN' OR storage_key IS NOT NUL
 
 def upgrade() -> None:
     tz = sa.DateTime(timezone=True)
-    op.drop_constraint(
-        op.f("ck_inbound_messages_status_known"), "inbound_messages", type_="check"
-    )
+    op.drop_constraint(op.f("ck_inbound_messages_status_known"), "inbound_messages", type_="check")
     op.create_check_constraint(
         op.f("ck_inbound_messages_status_known"), "inbound_messages", NEW_STATUS_CHECK
     )
@@ -97,9 +95,7 @@ def downgrade() -> None:
     op.drop_column("inbound_attachments", "scan_reason")
     op.drop_column("inbound_attachments", "scan_status")
 
-    op.drop_constraint(
-        op.f("ck_inbound_messages_status_known"), "inbound_messages", type_="check"
-    )
+    op.drop_constraint(op.f("ck_inbound_messages_status_known"), "inbound_messages", type_="check")
     op.create_check_constraint(
         op.f("ck_inbound_messages_status_known"), "inbound_messages", OLD_STATUS_CHECK
     )
