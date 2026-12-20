@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.17.0
+  version: 0.18.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2643,7 +2643,7 @@ paths:
       operationId: listInboxReview
       summary: Inbound mail waiting for an operator (EDIT_PACKAGE), newest first, at most 50
       description: |
-        Only this company's messages in NEEDS_REVIEW. Mail never becomes a package by itself: an operator
+        Only this company's messages in NEEDS_REVIEW or FAILED (FAILED ones can be retried below). Mail never becomes a package by itself: an operator
         creates the package through the normal upload flow. Attachment bytes are never returned here.
       responses:
         "200":
@@ -3010,7 +3010,7 @@ components:
         id: { $ref: "#/components/schemas/Uuid" }
         provider: { type: string }
         received_at: { type: string, format: date-time }
-        status: { type: string, enum: [NEEDS_REVIEW] }
+        status: { type: string, enum: [NEEDS_REVIEW, FAILED] }
     InboxReviewList:
       type: object
       additionalProperties: false
