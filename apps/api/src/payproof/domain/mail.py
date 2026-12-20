@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 from email import policy
 from email.message import EmailMessage, Message
 from email.parser import BytesParser
 
+RAW_RETENTION: dt.timedelta = dt.timedelta(days=30)  # raw .eml kept this long, then purged (B-43b)
 MAX_RAW_BYTES: int = 40 * 1024 * 1024
 MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
 MAX_ATTACHMENTS: int = 20
