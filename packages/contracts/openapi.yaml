@@ -3587,7 +3587,11 @@ components:
         id: { $ref: "#/components/schemas/Uuid" }
         contract_id: { $ref: "#/components/schemas/Uuid" }
         reason: { type: string, enum: [CONFLICT, EXPIRED] }
-        kind: { type: string, description: "Clause kind: PRICE, CURRENCY, PAYMENT_TERM_DAYS or DELIVERY" }
+        kind:
+          {
+            type: string,
+            description: "Clause kind: PRICE, CURRENCY, PAYMENT_TERM_DAYS or DELIVERY",
+          }
         value: { type: string }
         status: { type: string, enum: [OPEN, DISMISSED] }
         created_at: { type: string, format: date-time }
