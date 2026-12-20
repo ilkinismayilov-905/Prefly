@@ -20,6 +20,7 @@ class CustomerContract(TenantEntity, Base):
     __tablename__ = "customer_contracts"
     __table_args__ = (
         UniqueConstraint("customer_id", "version"),
+        UniqueConstraint("id", "company_id", name="uq_customer_contracts_id_company"),
         # customer must belong to the same company as the contract
         ForeignKeyConstraint(
             ["customer_id", "company_id"], ["customers.id", "customers.company_id"]
