@@ -109,3 +109,16 @@ async def test_worker_job_runs_the_purge(db: AsyncSession) -> None:
     )
     out = await inbound_raw_purge_handler(storage).run(db, job)
     assert out == {"purged": True}
+
+
+async def test_receive_queues_purge_after_retention(db: AsyncSession) -> None:
+    from payproof.domain.mail import RAW_RETENTION
+
+    t = await make_tenant(db)
+    storage = FakeStorage()
+    msg_id = await _received(db, storage, t.company.id, 4)
+    bind_tenant(db, t.company.id)
+    job = await db.scalar(select(Job).where(Job.kind == INBOUND_RAW_PURGE_JOB))
+    assert job is not None
+    assert job.payload == {"inbound_message_id": str(msg_id)}
+    assert job.run_after - dt.datetime.now(dt.UTC) > RAW_RETENTION - dt.timedelta(minutes=5)

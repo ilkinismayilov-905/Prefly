@@ -20,8 +20,11 @@ from payproof.domain.inbox import (
     is_valid_alias,
     verify_signature,
 )
+from payproof.domain.mail import RAW_RETENTION
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models.inbox import InboundAttachment, InboxMessage
+from payproof.services.inbox_retention import RAW_PURGE_JOB
+from payproof.worker.queue import PostgresQueue
 
 log = logging.getLogger(__name__)
 RejectionCode = Literal["BAD_TIMESTAMP", "BAD_SIGNATURE", "UNKNOWN_ALIAS", "INVALID_EVENT"]
@@ -200,6 +203,13 @@ async def receive_event(
                 await storage.put(key, raw_mail, "message/rfc822")
                 msg.raw_key = key
                 await session.flush()
+                purge = await PostgresQueue().enqueue(
+                    session,
+                    company_id=alias_row.company_id,
+                    kind=RAW_PURGE_JOB,
+                    payload={"inbound_message_id": str(msg_id)},
+                )
+                purge.run_after = dt.datetime.now(dt.UTC) + RAW_RETENTION  # B-43b retention
     except IntegrityError:
         dup = await _find_duplicate(session, alias_row.company_id, provider, event, fp)
         if dup is None:
