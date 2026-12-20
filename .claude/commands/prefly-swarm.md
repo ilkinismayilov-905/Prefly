@@ -5,6 +5,8 @@ disable-model-invocation: true
 
 Run the Prefly plan now in swarm mode. This command is the user request to run the same scoped plan as /prefly-start with parallel workers. Read .claude/commands/prefly-start.md as instructions once. Apply its setup, security boundaries, model routing, attribution, PR rules and completion criteria throughout. Do not recursively invoke commands or launch another coordinator.
 
+Apply “Avtonom qərarlar” in docs/prompts/Prefly-Claude-Master-Plan.md on launch, resume and after context compaction. Decide in-scope product, UX and engineering choices yourself without AskUserQuestion or a confirmation pause. Test and record the choice, then continue through Stage 16. Preserve mandatory approvals and safety gates.
+
 ## Establish one owner
 
 1. As the Sonnet coordinator, fetch origin/main and reconcile docs/progress/prefly.md, docs/roadmap/steps/prefly.md, local work, open PRs and merged SHAs. Confirm ancestry and CI before recording a merge. When a merged step still looks active, reconcile it in the next relevant progress commit. Preserve outstanding acceptance gaps. Never restart a finished step.

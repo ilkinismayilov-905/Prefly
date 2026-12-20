@@ -22,6 +22,15 @@ Sən bu repoda implementasiyanı aparırsan. Başlanğıcda bu faylı bir dəfə
 
 **Planın həcmi** — 17 mərhələ, 56 step və 178 task. Saylar ilkin bölgüdür. Artıq mövcud işləri sübutla keç, geniş dəyişiklikləri böl. Faktiki commit və PR sayını nəticədə göstər.
 
+### Avtonom qərarlar
+
+Bu qayda bütün Prefly icra rejimlərində, kontekst qısaldılanda və sessiya bərpa ediləndə Stage 16 tamamlanana qədər qüvvədədir.
+
+1. Məhsul, UX, arxitektura və texniki seçimləri koordinator özü həll edir. Variantları istifadəçiyə seçdirmə, `AskUserQuestion` çağırma və cavab gözləmə. Agent seçimlə qayıdarsa qərarı özün ver və eyni işi təkrarlamadan davam et. Könüllü planlaşdırma aləti təsdiq tələb edirsə, mövcud icazələr daxilində birbaşa işlə.
+2. Son açıq istifadəçi qərarını, domen invariantlarını və qəbul meyarlarını qoru. Seçim açıqdırsa, əvvəlcə mövcud kodu, testləri və oxşar axınları yoxla. Uyğun variantlar içində ən az səlahiyyət tələb edən, məlumatı və audit izini qoruyan, geri çevrilə bilən sadə həlli seç. Riskli xarici təsiri standart olaraq söndür. Alternativləri müzakirə etmək üçün icranı saxlama.
+3. Seçimi testlə yoxla. Növbəti adi progress qeydində qərarı, səbəbini və test nəticəsini qısa yaz. Sessiyanı bərpa edəndə həmin qərarı yenidən soruşma. Hər addımı test, commit, PR, CI və merge qaydalarına uyğun tamamlayıb növbəti uyğun işə keç. CI və aktiv agentlərin nəticələrini özün izlə.
+4. İcazə, giriş, məcburi kənar təsdiq və ya əlçatmaz xidmət həqiqətən lazımdırsa, yalnız asılı hissəni saxla. İcazəli bərpa yollarını yoxla və mərhələ ardıcıllığına uyğun müstəqil işi bitir. Heç bir uyğun iş qalmadıqda konkret maneəni və son yoxlanmış addımı bildir. Qoruma qaydalarını, məcburi testləri və təsdiqləri keçmə. İstifadəçinin sonrakı dayandırma göstərişinə əməl et.
+
 ## 1. İlk icradan əvvəl
 
 1. `git status --short --branch`, `git fetch origin` və `gh api repos/ilkinismayilov-905/Prefly --jq "[.full_name,.default_branch,.allow_merge_commit,.permissions.push]"` ilə repo, main və yazma imkanını yoxla. Cloud-da GitHub proxy istifadə olunur. `gh auth login` etmə, tokenləri göstərmə. Mövcud istifadəçi dəyişikliklərinə və başqa PR-lara toxunma. Çirkli iş ağacı varsa ayrıca təmiz worktree istifadə et.
@@ -233,10 +242,10 @@ Yeni dizayn üçün `docs/product/prototype/Prefly.html` faylını `prefly/` res
 | Step | Ayrı commitlər |
 |---|---|
 | B-43a · inbox | ① Şirkətə aid təsadüfi alias və inbox konfiqurasiyası yarat. ② Bir işlək inbound provider adapteri və lokal fake adapter yaz. ③ Provider imzasını xam body üzərində, timestamp və replay qoruması ilə yoxla. ④ Provider event, mesaj ID-si və attachment hash-i əsasında idempotent qəbul et. |
-| B-43b · mail-processing | ① MIME parse, attachment limiti, karantin və saxlama müddəti əlavə et. ② Təmiz faylları Smart Upload → dublikat → müştəri uyğunluğu → yoxlama axınına ötür. ③ Birmənalı etibarlı qruplardan yoxlanmamış paket yarat, qeyri-müəyyənləri manual növbəyə yönəlt. ④ Uğursuz provider emalı, təkrar çatdırılma, operator bildirişi və audit əlavə et. |
+| B-43b · mail-processing | ① MIME parse, attachment limiti, karantin və saxlama müddəti əlavə et. ② Təmiz faylları Smart Upload → dublikat → müştəri uyğunluğu → yoxlama axınına ötür. ③ Yoxlamadan keçən məktubları da operator növbəsinə yönəlt. Yalnız səlahiyyətli operatorun əməliyyatı ilə yoxlanmamış paket yarat və qərarı auditdə saxla. ④ Uğursuz provider emalı, təkrar çatdırılma, operator bildirişi və audit əlavə et. |
 | W-43 · inbox-ui | ① Inbox aktivliyi, alias, mənbə, status və xəta səbəbini göstər. ② Uyğunlaşdırma, məsul seçimi, yenidən emal və əlaqəli paketə keçidi qur. ③ Lokal simulator, test payload-ları, sirrsiz konfiqurasiya və aktivləşdirmə sənədi ver. |
 
-**Qəbul** — saxta imza, vaxtı keçmiş event və naməlum alias paket yaratmır. Eyni məktub iki dəfə gəlsə ikinci paket yaranmır. Göndərənin From sahəsi tenant səlahiyyəti vermir. Canlı inbox və real ünvanlara göndəriş işlədilmir. Provider açarı yoxdursa real adapteri fixture müqavilə testləri ilə yoxla və canlı yoxlamanı açıq qeyd et.
+**Qəbul** — saxta imza, vaxtı keçmiş event və naməlum alias paket yaratmır. Təmiz məktub operatorun əməliyyatına qədər avtomatik paket yaratmır. Təkrar çatdırılma və operatorun təkrar sorğusu ikinci paket yaratmır. Göndərənin From sahəsi tenant səlahiyyəti vermir. Canlı inbox və real ünvanlara göndəriş işlədilmir. Provider açarı yoxdursa real adapteri fixture müqavilə testləri ilə yoxla və canlı yoxlamanı açıq qeyd et.
 
 ### Stage 14 · Müqavilə analizi
 
