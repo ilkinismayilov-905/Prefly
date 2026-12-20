@@ -25,7 +25,9 @@ NOW = 1_800_000_000
 BODY = b'{"event":"evt_purge"}'
 
 
-async def _received(db: AsyncSession, storage: FakeStorage, company_id: object, n: int) -> object:
+async def _received(
+    db: AsyncSession, storage: FakeStorage, company_id: uuid.UUID, n: int
+) -> uuid.UUID:
     await add(db, InboxAlias(company_id=company_id, alias="abcdefghjkmn"))
     event = InboundEvent(
         provider_event_id=f"evt-purge-{n}",
