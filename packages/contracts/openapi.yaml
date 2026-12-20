@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.20.0
+  version: 0.21.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2231,6 +2231,33 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/customers/{customer_id}/contract-reviews:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    get:
+      tags: [customers]
+      operationId: listContractReviews
+      summary: Open contract review items of a customer (CONFLICT, EXPIRED), newest first (VIEW)
+      responses:
+        "200":
+          description: Contract review items
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContractReviewItem" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/customers/{customer_id}/requirements/preview:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3551,6 +3578,19 @@ components:
           format: date-time
           description: Since when the package is NEEDS_FIX/NEEDS_REVIEW (null otherwise); problem age = now − problem_since.
         updated_at: { type: string, format: date-time }
+    ContractReviewItem:
+      type: object
+      additionalProperties: false
+      required: [id, contract_id, reason, value, status, created_at]
+      description: Contract clause that needs a human decision (conflict or expired term).
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        contract_id: { $ref: "#/components/schemas/Uuid" }
+        reason: { type: string, enum: [CONFLICT, EXPIRED] }
+        kind: { type: string, description: "Clause kind: PRICE, CURRENCY, PAYMENT_TERM_DAYS or DELIVERY" }
+        value: { type: string }
+        status: { type: string, enum: [OPEN, DISMISSED] }
+        created_at: { type: string, format: date-time }
     ContractVersion:
       type: object
       additionalProperties: false
