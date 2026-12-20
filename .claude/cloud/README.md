@@ -1,5 +1,11 @@
 # Prefly-ni Claude Code Cloud-da başlat
 
+## Antigravity rejimi
+
+**İlkin seçim** [Haiku və Antigravity](../antigravity/README.md) ilə `/prefly-agy` işlət. Mac-dakı Google abunəliyini brauzerdən istifadə etmək üçün `bash .claude/antigravity/start.sh --remote` seç. Uzaq Cloud maşınında ayrıca giriş tələb olunur. Bu rejim əvvəlki Sonnet bölgüsünü əvəz edir. Yalnız bir sessiya başlat.
+
+## Yalnız Claude ilə alternativ
+
 [Claude Code](https://claude.ai/code) daxilində yalnız `ilkinismayilov-905/Prefly` reposunu seç. Project-dən kənar yeni Cloud sessiyası aç. Başlanğıc branch `main`, ana model **Sonnet** olsun. Superpowers hesabda aktivdirsə ikinci nüsxə quraşdırma.
 
 İşə başlamaq və ya yarımçıq işi davam etdirmək üçün aşağıdakı əmri göndər.

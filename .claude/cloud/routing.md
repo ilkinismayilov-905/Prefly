@@ -1,5 +1,9 @@
 # Prefly model routing
 
+For `/prefly-agy`, follow [Antigravity dispatch](../antigravity/policy.md) first. Haiku coordinates and Gemini handles implementation until confirmed quota exhaustion. Then keep the Haiku parent and use the native Claude workers below. The Sonnet parent defaults apply only to Claude-only runs.
+
+## Claude-only mode
+
 Keep the main Cloud conversation on **Sonnet**. Do not use one model throughout the entire plan. The parent owns sequencing, Git, CI and reporting. Assign each high-risk task to the project agent `prefly-critical` with its exact **Opus 5.5** model. Use the built-in agent invocation, not a pseudo-command in text. Do not create a fresh agent just to repeat a trivial step.
 
 | Scope | Execution |
