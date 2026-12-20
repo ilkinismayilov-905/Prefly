@@ -19,6 +19,7 @@ from payproof.repositories.models.extraction import (
 from payproof.repositories.models.fields import EvidenceRef, ExtractedField
 from payproof.repositories.models.identity import Company, Membership, User
 from payproof.repositories.models.imports import ImportBatch, ImportBatchItem
+from payproof.repositories.models.inbox import InboxAlias
 from payproof.repositories.models.intake import UploadSession, UploadSessionFile
 from payproof.repositories.models.orders import Order, OrderLine
 from payproof.repositories.models.packages import InvoicePackage, PackageOrder
@@ -48,6 +49,7 @@ __all__ = [
     "IdempotencyKey",
     "ImportBatch",
     "ImportBatchItem",
+    "InboxAlias",
     "InvoicePackage",
     "Job",
     "Membership",
