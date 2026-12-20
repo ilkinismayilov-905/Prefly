@@ -1,3 +1,4 @@
+import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
@@ -8,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from payproof.core.auth import issue_dev_token
 from payproof.core.settings import get_settings
 from payproof.repositories.base import bind_tenant
-from payproof.repositories.models import AuditEvent, InvoicePackage, Membership, User
+from payproof.repositories.models import (
+    AuditEvent,
+    CustomerContract,
+    InvoicePackage,
+    Membership,
+    User,
+)
 from payproof.seed.fixtures import uid
 from payproof.seed.identity import COMPANY_ID
 from tests.api.test_contract import assert_matches
@@ -370,3 +377,30 @@ async def test_other_company_cannot_create_rules_here(
     assert r.status_code == 404
     bind_tenant(seeded, t.company.id)
     assert await seeded.scalar(select(func.count()).select_from(AuditEvent)) == 0
+
+
+async def test_contract_versions_list_matches_contract(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    bind_tenant(seeded, COMPANY_ID)
+    seeded.add(
+        CustomerContract(
+            customer_id=uid("c2"),
+            company_id=COMPANY_ID,
+            version=1,
+            status="ACTIVE",
+            effective_from=dt.date(2026, 1, 1),
+            sha256="a" * 64,
+            filename="contract.pdf",
+            content_type="application/pdf",
+            uploaded_by=uid("u2"),
+        )
+    )
+    await seeded.flush()
+    r = await client.get(f"/v1/customers/{uid('c2')}/contracts", headers=auth("u5"))
+    assert r.status_code == 200
+    [item] = r.json()["items"]
+    assert_matches("ContractVersion", item)
+    assert item["version"] == 1 and "effective_to" not in item
+    missing = await client.get(f"/v1/customers/{uid('nope')}/contracts", headers=auth("u5"))
+    assert missing.status_code == 404

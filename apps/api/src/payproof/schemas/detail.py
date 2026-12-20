@@ -18,6 +18,25 @@ from payproof.schemas.auth import UserRef
 from payproof.schemas.packages import Blocker, CustomerRef, Money, PackageRef
 
 
+class ContractVersion(BaseModel):
+    id: uuid.UUID
+    version: int
+    status: str
+    effective_from: dt.date
+    effective_to: dt.date | None = None  # omitted (not null) while the contract is open-ended
+    sha256: str
+    filename: str
+    content_type: str
+    created_at: dt.datetime
+
+    @model_serializer(mode="wrap")
+    def _omit_open_end(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("effective_to") is None:
+            data.pop("effective_to", None)
+        return data
+
+
 class RequirementSet(BaseModel):
     id: uuid.UUID
     version: int

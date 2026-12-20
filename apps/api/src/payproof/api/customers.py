@@ -17,7 +17,7 @@ from payproof.domain.permissions import Permission
 from payproof.domain.requirements import RuleProposal
 from payproof.repositories import package_reads as reads
 from payproof.repositories.customers import CustomerRepository
-from payproof.repositories.models import Customer, RequirementSet
+from payproof.repositories.models import Customer, CustomerContract, RequirementSet
 from payproof.schemas import detail as d
 from payproof.schemas.auth import UserRef
 from payproof.services import customer_insight, requirements
@@ -262,6 +262,35 @@ async def preview_rule_set(
         changes=[Change(**c.__dict__) for c in p.changes],
         affected_packages=p.affected_packages,
         approvals_invalidated=p.approvals_invalidated,
+    )
+
+
+@router.get("/customers/{customer_id}/contracts")
+async def list_contracts(
+    customer_id: uuid.UUID, session: Session, _: Viewer
+) -> Items[d.ContractVersion]:
+    if await session.scalar(select(Customer.id).where(Customer.id == customer_id)) is None:
+        raise NotFound
+    rows = await session.scalars(
+        select(CustomerContract)
+        .where(CustomerContract.customer_id == customer_id)
+        .order_by(CustomerContract.version.desc())
+    )
+    return Items(
+        items=[
+            d.ContractVersion(
+                id=r.id,
+                version=r.version,
+                status=r.status,
+                effective_from=r.effective_from,
+                effective_to=r.effective_to,
+                sha256=r.sha256,
+                filename=r.filename,
+                content_type=r.content_type,
+                created_at=r.created_at,
+            )
+            for r in rows.all()
+        ]
     )
 
 
