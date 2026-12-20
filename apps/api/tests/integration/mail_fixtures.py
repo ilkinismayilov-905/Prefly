@@ -31,6 +31,9 @@ class FakeStorage:
         self.puts += 1
         self.objects[key] = data
 
+    async def get(self, key: str) -> bytes:
+        return self.objects[key]
+
 
 def raw_mail(*files: tuple[str, str, bytes], message_id: str = MID) -> bytes:
     msg = EmailMessage()
