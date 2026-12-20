@@ -1,6 +1,6 @@
 # Prefly · Antigravity ilə iş
 
-**Əsas seçim** Mac-da Haiku ilə `/prefly-agy` sessiyası aç. Brauzerdən idarə etmək üçün Remote Control-u seç. Claude və Antigravity eyni maşında işləyir. Mac açıq və internetə bağlı qalmalıdır. Eyni işi ikinci Claude Cloud sessiyasında başlatma.
+**Əsas seçim** Mac-da aşağıdakı skriptlə Haiku və Prefly qaydaları əsasında `/goal` sessiyası aç. Brauzerdən idarə etmək üçün Remote Control-u seç. Claude və Antigravity eyni maşında işləyir. Mac açıq və internetə bağlı qalmalıdır. Eyni işi ikinci Claude Cloud sessiyasında başlatma.
 
 ## Mac-da ilk işə salma
 
@@ -13,9 +13,19 @@ bash .claude/antigravity/start.sh --remote
 ```
 
 - `agy`, `claude`, `gh`, Git, Python 3.9+, Node 22+, pnpm və uv tələb olunur. Yerli testlər üçün Docker Desktop-u aç. Skript lazım gəlsə hesab girişlərini interaktiv açır. Google-da Antigravity planın olan şəxsi hesabı seç. GitHub-da Prefly-yə yazma icazəsi, Claude-da abunə girişi lazımdır. Girişləri və Remote Control sorğusunu özün təsdiqlə.
-- Giriş kodunu, OAuth faylını və ya açarı çatda paylaşma. Bu rejim Gemini API açarı tələb etmir. Girişlərdən sonra skript `main`-i yalnız fast-forward ilə yeniləyir, lazım gəlsə asılılıqları quraşdırır və Claude-u Haiku ilə başladır. İcra dərhal başlaya bilər. Əmr mətn kimi görünərsə, Claude-a `/prefly-agy` yaz.
+- Giriş kodunu, OAuth faylını və ya açarı çatda paylaşma. Bu rejim Gemini API açarı tələb etmir. Girişlərdən sonra skript `main`-i yalnız fast-forward ilə yeniləyir, lazım gəlsə asılılıqları quraşdırır və Claude-u Haiku ilə başladır. İcra dərhal başlaya bilər. Terminalda `◎ /goal active` göstəricisini yoxla. Mövcud sessiya üçün aşağıdakı əmri istifadə et.
 - Brauzer olmadan işləmək üçün `--local` seç. Növbəti sessiyada `cd "$HOME/Projects/Prefly-AGY" && bash .claude/antigravity/start.sh --remote` kifayətdir. Çirkli iş ağacını sıfırlama. Əvvəlcə yarımçıq işi və sahibini yoxla.
 - Əl ilə hazırlıq üçün `pnpm install --frozen-lockfile`, `(cd apps/api && uv sync --locked --python 3.12)`, `pnpm --filter web exec playwright install chromium` istifadə olunur. Repo hook-ları üçün təmiz nüsxədə `git config --local core.hooksPath .githooks` işlət.
+
+## Mövcud sessiyada davam
+
+İş yarımçıq dayanıbsa, həmin Claude Code sessiyasında `/goal` ilə vəziyyəti yoxla. Aktiv hədəf yoxdursa, aşağıdakı bir sətri Claude Code-a göndər. İkinci koordinator açma.
+
+```text
+/goal Follow .claude/commands/prefly-agy.md in this session, Haiku coordinating Antigravity first. Finish the Prefly master plan through Stage 16. Use the earliest unmet acceptance criterion, including gaps in closed stages. Complete one small tested slice at a time, decide in-scope choices autonomously and continue after merges. Size or stage boundaries alone never block work. Show merged PRs, required CI results, verified acceptance evidence and updated progress through I-46c. Respect stop requests, permissions and all plan safeguards. If no eligible work remains due to a concrete external blocker, report evidence and the resume point without claiming completion.
+```
+
+[`/goal`](https://code.claude.com/docs/en/goal) hər cavabdan sonra nəticəni qiymətləndirir və əlavə token sərf edir. İcazə rejimini dəyişmir. Təkcə `/prefly-agy` yazmaq hədəfi aktivləşdirmir. Hədəf mümkün sayılmadıqda və ya müdaxilə tələb edən xətada silinə bilər. Hədəfi ləğv etmək üçün `/goal clear` yaz.
 
 ## Ayrı Cloud maşını
 
