@@ -29,7 +29,14 @@ from payproof.services.validation import revalidate
 from payproof.services.versioning import bump
 
 # compared to decide "nothing changed"; effective_from alone is not a new rule set
-COMPARED = ("require_po", "require_delivery", "require_signature", "tolerance", "price_tolerance")
+COMPARED = (
+    "require_po",
+    "require_delivery",
+    "require_signature",
+    "tolerance",
+    "price_tolerance",
+    "payment_term_days",
+)
 INVALID = Msg("Qayda dəstində yanlış dəyər var.", "The rule set has an invalid value.")
 
 
@@ -43,6 +50,7 @@ class NewRules:
     reason: str
     expected_version: int
     price_tolerance: Decimal | None = None  # R-005; None = exact unit-price match
+    payment_term_days: int | None = None
 
     def proposal(self) -> RuleProposal:
         return RuleProposal(
@@ -130,8 +138,8 @@ async def create_rule_set(
         company_id=customer.company_id, customer_id=customer.id, version=version + 1,
         require_po=new.require_po, require_delivery=new.require_delivery,
         require_signature=new.require_signature, tolerance=new.tolerance,
-        price_tolerance=new.price_tolerance, effective_from=new.effective_from,
-        approved_by=actor_id, reason=new.reason.strip(),
+        price_tolerance=new.price_tolerance, payment_term_days=new.payment_term_days,
+        effective_from=new.effective_from, approved_by=actor_id, reason=new.reason.strip(),
     )  # fmt: skip
     session.add(rs)
     await session.flush()

@@ -66,6 +66,10 @@ class RequirementSet(TenantEntity, Base):
             "price_tolerance IS NULL OR price_tolerance BETWEEN 0 AND 1",
             name="price_tolerance_range",
         ),
+        CheckConstraint(
+            "payment_term_days IS NULL OR payment_term_days BETWEEN 0 AND 365",
+            name="payment_term_range",
+        ),
         CheckConstraint("length(reason) > 0", name="reason_present"),
     )
 
@@ -76,6 +80,7 @@ class RequirementSet(TenantEntity, Base):
     require_signature: Mapped[bool] = mapped_column(Boolean)
     tolerance: Mapped[Decimal] = mapped_column(Numeric(3, 2))
     price_tolerance: Mapped[Decimal | None] = mapped_column(Numeric(3, 2), default=None)  # R-005
+    payment_term_days: Mapped[int | None] = mapped_column(Integer, default=None)
     effective_from: Mapped[dt.date] = mapped_column(Date)
     approved_by: Mapped[uuid.UUID] = mapped_column()
     reason: Mapped[str] = mapped_column(Text)
