@@ -26,16 +26,19 @@ class RequirementSet(BaseModel):
     require_signature: bool
     tolerance: str  # "0.01"
     price_tolerance: str | None = None  # "0.05"; omitted (not null) when absent = exact match
+    payment_term_days: int | None = None  # omitted when absent (no agreed term)
     effective_from: dt.date
     approved_by: UserRef
     reason: str
     created_at: dt.datetime
 
     @model_serializer(mode="wrap")
-    def _omit_absent_price_tolerance(self, handler: SerializerFunctionWrapHandler) -> Any:
+    def _omit_absent_optionals(self, handler: SerializerFunctionWrapHandler) -> Any:
         data = handler(self)
-        if isinstance(data, dict) and data.get("price_tolerance") is None:
-            data.pop("price_tolerance", None)
+        if isinstance(data, dict):
+            for key in ("price_tolerance", "payment_term_days"):
+                if data.get(key) is None:
+                    data.pop(key, None)
         return data
 
     @staticmethod

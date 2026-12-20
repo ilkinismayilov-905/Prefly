@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.18.0
+  version: 0.19.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2298,6 +2298,13 @@ paths:
                 tolerance: { $ref: "#/components/schemas/Tolerance" }
                 price_tolerance: { $ref: "#/components/schemas/Tolerance" }
                 effective_from: { type: string, format: date }
+                payment_term_days:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 365,
+                    description: Agreed payment term in days (optional; absent keeps none),
+                  }
                 reason: { type: string, minLength: 10, maxLength: 500 }
                 expected_version:
                   { type: integer, minimum: 1, description: Current requirement set version }
@@ -3555,6 +3562,8 @@ components:
             description: Unit-price tolerance (R-005); absent means exact match,
           }
         effective_from: { type: string, format: date }
+        payment_term_days:
+          { type: integer, minimum: 0, maximum: 365, description: Agreed payment term in days }
         approved_by: { $ref: "#/components/schemas/UserRef" }
         reason: { type: string }
         created_at: { type: string, format: date-time }
