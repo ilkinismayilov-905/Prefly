@@ -1,3 +1,5 @@
+"use client";
+
 import { formatDateTime } from "@payproof/api-client/format";
 import { Button } from "@/components/ui/button";
 import { QueryError } from "@/components/ui/query-error";
@@ -23,10 +25,7 @@ export function InboxListScreen() {
 
   if (!items || items.length === 0) {
     return (
-      <div
-        role="status"
-        className="text-text-2 mx-auto max-w-md px-6 py-16 text-center text-sm"
-      >
+      <div role="status" className="text-text-2 mx-auto max-w-md px-6 py-16 text-center text-sm">
         Baxılmalı mesaj yoxdur
       </div>
     );
@@ -50,9 +49,7 @@ export function InboxListScreen() {
                 {formatDateTime(item.received_at)}
               </td>
               <td className="text-text px-4 py-3 font-medium">{item.provider}</td>
-              <td className="text-text-2 px-4 py-3">
-                {STATUS_LABELS[item.status] ?? item.status}
-              </td>
+              <td className="text-text-2 px-4 py-3">{STATUS_LABELS[item.status] ?? item.status}</td>
               <td className="px-4 py-3 text-right">
                 {item.status === "FAILED" && (
                   <Button
