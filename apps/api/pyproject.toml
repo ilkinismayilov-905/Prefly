@@ -22,6 +22,7 @@ dependencies = [
 payproof-api = "payproof.main:run"
 payproof-seed = "payproof.seed.cli:run"
 payproof-worker = "payproof.worker.cli:run"
+payproof-inbox-simulate = "payproof.seed.inbox_simulate:main"
 
 [dependency-groups]
 dev = [
