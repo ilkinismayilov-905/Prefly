@@ -11,6 +11,7 @@ from payproof.core.settings import get_settings
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models import (
     AuditEvent,
+    ContractReviewItem,
     CustomerContract,
     InvoicePackage,
     Membership,
@@ -404,3 +405,39 @@ async def test_contract_versions_list_matches_contract(
     assert item["version"] == 1 and "effective_to" not in item
     missing = await client.get(f"/v1/customers/{uid('nope')}/contracts", headers=auth("u5"))
     assert missing.status_code == 404
+
+
+async def test_contract_reviews_list_open_items(
+    client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
+) -> None:
+    bind_tenant(seeded, COMPANY_ID)
+    contract = CustomerContract(
+        customer_id=uid("c2"),
+        company_id=COMPANY_ID,
+        version=1,
+        status="ACTIVE",
+        effective_from=dt.date(2026, 1, 1),
+        sha256="b" * 64,
+        filename="contract.pdf",
+        content_type="application/pdf",
+        uploaded_by=uid("u2"),
+    )
+    seeded.add(contract)
+    await seeded.flush()
+    seeded.add(
+        ContractReviewItem(
+            customer_id=uid("c2"),
+            company_id=COMPANY_ID,
+            contract_id=contract.id,
+            reason="CONFLICT",
+            kind="PRICE",
+            value="1000.00, 1200.00",
+            status="OPEN",
+        )
+    )
+    await seeded.flush()
+    r = await client.get(f"/v1/customers/{uid('c2')}/contract-reviews", headers=auth("u5"))
+    assert r.status_code == 200
+    [item] = r.json()["items"]
+    assert_matches("ContractReviewItem", item)
+    assert item["reason"] == "CONFLICT" and item["kind"] == "PRICE"

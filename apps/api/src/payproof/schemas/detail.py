@@ -37,6 +37,23 @@ class ContractVersion(BaseModel):
         return data
 
 
+class ContractReviewItem(BaseModel):
+    id: uuid.UUID
+    contract_id: uuid.UUID
+    reason: str
+    kind: str | None = None  # omitted (not null) when the item is not tied to a clause kind
+    value: str
+    status: str
+    created_at: dt.datetime
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_kind(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("kind") is None:
+            data.pop("kind", None)
+        return data
+
+
 class RequirementSet(BaseModel):
     id: uuid.UUID
     version: int
