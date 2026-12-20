@@ -6,6 +6,7 @@ from payproof.repositories.models.allocations import Allocation
 from payproof.repositories.models.approvals import ApprovalRecord, ExportRecord
 from payproof.repositories.models.audit import AuditEvent
 from payproof.repositories.models.comments import Comment, CommentRevision
+from payproof.repositories.models.contracts import CustomerContract
 from payproof.repositories.models.customers import Customer, RequirementSet
 from payproof.repositories.models.decisions import PackageDecision
 from payproof.repositories.models.documents import Document, DocumentVersion
@@ -36,6 +37,7 @@ __all__ = [
     "CommentRevision",
     "Company",
     "Customer",
+    "CustomerContract",
     "DeliveryNote",
     "DeliveryNoteLine",
     "Document",
