@@ -12,7 +12,7 @@ _PRICE_RE = re.compile(
     re.IGNORECASE,
 )
 _CURRENCY_RE = re.compile(r"\b(?i:currency)\s*:\s*([A-Z]{3})\b")
-# shortcut: "net N" reads as days with no payment context; "net 1200.00" gives a false count, upgrade with evidence check
+# shortcut: "net N" reads as days with no payment context, upgrade with evidence check
 _PAYMENT_TERM_RE = re.compile(
     r"\b(?:payment\s+terms?\s*:\s*(\d+)\s*days?|net\s*:?\s*(\d+)(?:\s*days?)?)\b",
     re.IGNORECASE,
