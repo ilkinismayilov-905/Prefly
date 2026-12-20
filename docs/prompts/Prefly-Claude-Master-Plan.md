@@ -4,6 +4,10 @@
 
 ## Cloud model seçimi və qənaət
 
+**Antigravity ilə başladılan sessiya** — `/prefly-agy` əmri üçün `.claude/antigravity/policy.md` model seçimində üstünlük daşıyır. Haiku işi bölür, Antigravity hesabda görünən Gemini modelləri ilə icra edir. Kvota bitdikdə Haiku rutin işləri Sonnet-ə, kritik işləri Opus 5.5-ə verir. Digər icra, test və Git qaydaları qüvvədədir.
+
+### Yalnız Claude ilə işləyən sessiyalar
+
 **Bütün icranı eyni modellə aparma.** Ana sessiyanı Sonnet ilə başlat. Orkestrasiya, rutin UI, lokallaşdırma, sənədlər, test fixture-ləri, commit, PR və CI izləməsi Sonnet-də qalsın. Sadə, müstəqil işlər üçün yalnız lazım gəldikdə `prefly-routine` istifadə et. Ən vacib məntiqi `prefly-critical` agentinə (`claude-opus-5-5`) ver. Hər iki agentin təsvirini və `.claude/cloud/routing.md` qaydasını oxu. Model adını promptda dəyişmək faktiki model keçidi hesab edilmir.
 
 Yalnız aktiv mərhələni və lazımi sənədləri kontekstə gətir. İlk oxunuşdan sonra planı hər agentə tam ötürmə. Hər checkpoint-də tələb olunan və təsdiqlənə bilən faktiki modeli ayrı qeyd et. Opus 5.5 əlçatan deyilsə bunu göstər, icazəli Opus alternativini qeyd et, riskli hissəni yoxlamadan merge etmə.
