@@ -97,6 +97,8 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/packages/{package_id}/export"): P.EXPORT_PACKAGE,
     ("DELETE", "/v1/packages/{package_id}"): P.DELETE_PACKAGE,
     # B-42 internal comments: everyone who views reads them; the auditor never writes or hides
+    ("GET", "/v1/inbox/review"): P.EDIT_PACKAGE,  # mail review queue; operator-level (B-43b)
+    ("POST", "/v1/inbox/messages/{message_id}/reprocess"): P.EDIT_PACKAGE,  # FAILED only
     ("GET", "/v1/packages/{package_id}/comments"): P.VIEW,
     ("POST", "/v1/packages/{package_id}/comments"): P.COMMENT,
     ("GET", "/v1/packages/{package_id}/mention-candidates"): P.COMMENT,
