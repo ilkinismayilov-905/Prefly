@@ -42,13 +42,15 @@ async def test_operator_lists_only_messages_waiting_for_review(
     client: httpx.AsyncClient, seeded: AsyncSession, auth: Auth
 ) -> None:
     review = await _message(seeded, "api-review", "NEEDS_REVIEW")
+    failed = await _message(seeded, "api-failed-q", "FAILED")
     await _message(seeded, "api-done", "PROCESSED")
 
     r = await client.get("/v1/inbox/review", headers=auth("u1"))
 
     assert r.status_code == 200, r.text
     assert_matches("InboxReviewList", r.json())
-    assert [i["id"] for i in r.json()["items"]] == [str(review)]
+    listed = {i["id"]: i["status"] for i in r.json()["items"]}
+    assert listed == {str(review): "NEEDS_REVIEW", str(failed): "FAILED"}
 
 
 async def test_read_only_user_cannot_read_the_queue(

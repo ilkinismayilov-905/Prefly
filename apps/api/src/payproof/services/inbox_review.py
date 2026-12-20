@@ -14,7 +14,9 @@ from payproof.services import audit
 from payproof.worker.inbound import INBOUND_PROCESS_JOB
 from payproof.worker.queue import PostgresQueue
 
-__all__ = ["NotReprocessable", "reprocess", "review_queue"]
+__all__ = ["QUEUE_STATUSES", "NotReprocessable", "reprocess", "review_queue"]
+
+QUEUE_STATUSES = ("NEEDS_REVIEW", "FAILED")
 
 
 class NotReprocessable(Conflict):
@@ -31,7 +33,10 @@ async def review_queue(
     bind_tenant(session, company_id)
     stmt = (
         select(InboxMessage)
-        .where(InboxMessage.company_id == company_id, InboxMessage.status == "NEEDS_REVIEW")
+        .where(
+            InboxMessage.company_id == company_id,
+            InboxMessage.status.in_(QUEUE_STATUSES),  # FAILED too: an operator retries it here
+        )
         .order_by(InboxMessage.received_at.desc(), InboxMessage.id)
         .limit(limit)
     )

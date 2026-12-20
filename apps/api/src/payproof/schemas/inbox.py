@@ -13,7 +13,7 @@ class InboxReviewItem(BaseModel):
     id: uuid.UUID
     provider: str
     received_at: dt.datetime
-    status: Literal["NEEDS_REVIEW"]
+    status: Literal["NEEDS_REVIEW", "FAILED"]
 
 
 class InboxReviewList(BaseModel):

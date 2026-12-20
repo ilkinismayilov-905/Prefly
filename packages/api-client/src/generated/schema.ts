@@ -1878,7 +1878,7 @@ export interface paths {
         };
         /**
          * Inbound mail waiting for an operator (EDIT_PACKAGE), newest first, at most 50
-         * @description Only this company's messages in NEEDS_REVIEW. Mail never becomes a package by itself: an operator
+         * @description Only this company's messages in NEEDS_REVIEW or FAILED (FAILED ones can be retried below). Mail never becomes a package by itself: an operator
          *     creates the package through the normal upload flow. Attachment bytes are never returned here.
          */
         get: operations["listInboxReview"];
@@ -1932,7 +1932,7 @@ export interface components {
             /** Format: date-time */
             received_at: string;
             /** @enum {string} */
-            status: "NEEDS_REVIEW";
+            status: "NEEDS_REVIEW" | "FAILED";
         };
         InboxReviewList: {
             items: components["schemas"]["InboxReviewItem"][];
