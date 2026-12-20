@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.19.0
+  version: 0.20.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2204,6 +2204,33 @@ paths:
                     { type: array, items: { $ref: "#/components/schemas/CustomerHistoryEvent" } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/customers/{customer_id}/contracts:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - {
+          name: customer_id,
+          in: path,
+          required: true,
+          schema: { $ref: "#/components/schemas/Uuid" },
+        }
+    get:
+      tags: [customers]
+      operationId: listCustomerContracts
+      summary: Contract document versions of a customer, newest first (VIEW)
+      responses:
+        "200":
+          description: Contract versions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContractVersion" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/customers/{customer_id}/requirements/preview:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3524,6 +3551,21 @@ components:
           format: date-time
           description: Since when the package is NEEDS_FIX/NEEDS_REVIEW (null otherwise); problem age = now − problem_since.
         updated_at: { type: string, format: date-time }
+    ContractVersion:
+      type: object
+      additionalProperties: false
+      required: [id, version, status, effective_from, sha256, filename, content_type, created_at]
+      description: Stored customer contract document; a new version is added on each upload.
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [ACTIVE, SUPERSEDED] }
+        effective_from: { type: string, format: date }
+        effective_to: { type: string, format: date }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        filename: { type: string }
+        content_type: { type: string }
+        created_at: { type: string, format: date-time }
     PackagePage:
       type: object
       additionalProperties: false
