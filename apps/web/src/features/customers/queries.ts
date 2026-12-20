@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 export const customerKeys = {
   all: ["customers"] as const,
   history: (id: string) => [...customerKeys.all, "history", id] as const,
+  contracts: (id: string) => [...customerKeys.all, "contracts", id] as const,
   registry: (q: string, archived: boolean) =>
     [...customerKeys.all, "registry", q, archived] as const,
 };
@@ -125,6 +126,20 @@ export const useCustomerHistory = (id: string) =>
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/v1/customers/{customer_id}/history", {
+          params: { path: { customer_id: id } },
+          signal,
+        }),
+      ),
+    select: (data) => data.items,
+  });
+
+/** Contract versions of a customer, newest first. */
+export const useCustomerContracts = (id: string) =>
+  useQuery({
+    queryKey: customerKeys.contracts(id),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/customers/{customer_id}/contracts", {
           params: { path: { customer_id: id } },
           signal,
         }),

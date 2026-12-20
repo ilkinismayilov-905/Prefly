@@ -12,6 +12,7 @@ import { Loading, SkeletonBar } from "@/components/ui/skeleton";
 import { useCan } from "@/features/auth";
 import { useArchiveCustomer, useCustomerProfile } from "../queries";
 import { CustomerForm } from "./customer-form";
+import { ContractsSection } from "./customer-contracts";
 import { CustomerHistory, NotConnectedSection, RelatedPackages } from "./customer-sections";
 
 const FIELDS = [
@@ -114,7 +115,7 @@ export function CustomerProfileScreen({ id }: { id: string }) {
         <RelatedPackages customerId={c.id} />
         <CustomerHistory customerId={c.id} />
         <NotConnectedSection title={t.sections.issues} body={t.issuesNotConnected} />
-        <NotConnectedSection title={t.sections.contract} body={t.contractNotConnected} />
+        <ContractsSection customerId={c.id} />
         <NotConnectedSection title={t.sections.accounting} body={t.accountingNotConnected} />
       </div>
       <CustomerForm customer={c} open={editing} onOpenChange={setEditing} />
