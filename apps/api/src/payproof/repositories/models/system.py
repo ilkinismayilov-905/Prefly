@@ -35,6 +35,7 @@ JOB_KINDS = (
     "process_import_batch",  # B-40a bulk import
     "purge_import_batches",  # B-40b batch TTL
     "inbound_process",  # B-43b stored inbound mail processing
+    "purge_inbound_raw",  # B-43b raw .eml retention purge
 )
 JOB_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")
 NOTIFICATION_KINDS = ("GENERAL", "MENTION")  # mirror `NotificationKind` in openapi.yaml

@@ -24,6 +24,11 @@ class FakeStorage:
         self.objects: dict[str, bytes] = {}
         self.fail = fail
         self.puts = 0
+        self.deletes = 0
+
+    async def delete(self, key: str) -> None:
+        self.deletes += 1
+        self.objects.pop(key, None)
 
     async def put(self, key: str, data: bytes, mime: str) -> None:
         if self.fail:
