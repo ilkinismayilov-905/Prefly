@@ -54,7 +54,11 @@ class InboxMessage(TenantEntity, Base):
             "attachments_fingerprint IS NULL OR attachments_fingerprint ~ '^[0-9a-f]{64}$'",
             name="attachments_fingerprint_format",
         ),
-        CheckConstraint("status IN ('RECEIVED')", name="status_known"),
+        CheckConstraint(
+            "status IN ('RECEIVED', 'PROCESSING', 'PROCESSED', "
+            "'NEEDS_REVIEW', 'REJECTED', 'FAILED')",
+            name="status_known",
+        ),
         UniqueConstraint("company_id", "provider", "provider_event_id"),
         UniqueConstraint("company_id", "provider", "message_id"),
         Index(
@@ -88,6 +92,22 @@ class InboundAttachment(TenantEntity, Base):
         CheckConstraint("position >= 0", name="position_not_negative"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_format"),
         CheckConstraint("size_bytes >= 0", name="size_not_negative"),
+        CheckConstraint(
+            "scan_status IN ('PENDING_SCAN', 'CLEAN', 'QUARANTINED', 'REJECTED')",
+            name="scan_status_known",
+        ),
+        CheckConstraint(
+            "(scan_status IN ('QUARANTINED', 'REJECTED')) = (scan_reason IS NOT NULL)",
+            name="scan_reason_matches_status",
+        ),
+        CheckConstraint(
+            "storage_key IS NULL OR scan_status = 'CLEAN'",
+            name="storage_key_only_when_clean",
+        ),
+        CheckConstraint(
+            "scan_status <> 'CLEAN' OR storage_key IS NOT NULL",
+            name="clean_requires_storage_key",
+        ),
         UniqueConstraint("inbound_message_id", "position"),
     )
 
@@ -97,3 +117,12 @@ class InboundAttachment(TenantEntity, Base):
     filename: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(128))
     size_bytes: Mapped[int] = mapped_column(Integer)
+    scan_status: Mapped[str] = mapped_column(
+        String(16), default="PENDING_SCAN", server_default=text("'PENDING_SCAN'")
+    )
+    scan_reason: Mapped[str | None] = mapped_column(String(32), default=None)
+    storage_key: Mapped[str | None] = mapped_column(String(512), default=None)
+    retention_until: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("(now() + interval '30 days')"),
+    )
