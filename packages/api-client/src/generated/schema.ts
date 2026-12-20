@@ -1480,6 +1480,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers/{customer_id}/contracts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** Contract document versions of a customer, newest first (VIEW) */
+        get: operations["listCustomerContracts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customer_id}/requirements/preview": {
         parameters: {
             query?: never;
@@ -2234,6 +2262,22 @@ export interface components {
             problem_since: string | null;
             /** Format: date-time */
             updated_at: string;
+        };
+        /** @description Stored customer contract document; a new version is added on each upload. */
+        ContractVersion: {
+            id: components["schemas"]["Uuid"];
+            version: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUPERSEDED";
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string;
+            sha256: string;
+            filename: string;
+            content_type: string;
+            /** Format: date-time */
+            created_at: string;
         };
         PackagePage: {
             items: components["schemas"]["PackageListItem"][];
@@ -6456,6 +6500,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCustomerContracts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contract versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ContractVersion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
