@@ -1,5 +1,7 @@
 """Inbox intake rules (B-43a): alias shape, provider signature over the raw body, replay window."""
 
+from collections.abc import Callable
+
 import pytest
 
 from payproof.domain.inbox import (
@@ -17,7 +19,7 @@ SECRET = b"test-secret-not-real"
 BODY = b'{"event_id":"evt_1","message_id":"<m1@example.test>"}'
 
 
-def _indices(values: list[int]):
+def _indices(values: list[int]) -> Callable[[int], int]:
     it = iter(values)
     return lambda n: next(it)
 

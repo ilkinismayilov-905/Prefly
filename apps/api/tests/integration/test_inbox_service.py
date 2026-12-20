@@ -1,6 +1,7 @@
 """Inbound receive use case (B-43a slice 3b): verification, tenant by alias, idempotency."""
 
 import datetime as dt
+import uuid
 
 import pytest
 from sqlalchemy import func, select
@@ -13,6 +14,7 @@ from payproof.services.inbox import (
     InboundAttachmentInput,
     InboundEvent,
     InboxRejected,
+    ReceiveResult,
     receive_event,
 )
 from tests.integration.factories import add, make_tenant
@@ -57,7 +59,7 @@ async def _receive(
     ts: int = NOW,
     signature: str | None = None,
     secret: bytes = SECRET,
-) -> object:
+) -> ReceiveResult:
     sig = sign(SECRET, ts, BODY) if signature is None else signature
     return await receive_event(
         db,
@@ -72,11 +74,13 @@ async def _receive(
     )
 
 
-async def _alias(db: AsyncSession, company_id, value: str = "abcdefghjkmn", active=True) -> None:
+async def _alias(
+    db: AsyncSession, company_id: uuid.UUID, value: str = "abcdefghjkmn", active: bool = True
+) -> None:
     await add(db, InboxAlias(company_id=company_id, alias=value, active=active))
 
 
-async def _count_messages(db: AsyncSession, company_id) -> int:
+async def _count_messages(db: AsyncSession, company_id: uuid.UUID) -> int:
     bind_tenant(db, company_id)
     return await db.scalar(select(func.count()).select_from(InboxMessage)) or 0
 
