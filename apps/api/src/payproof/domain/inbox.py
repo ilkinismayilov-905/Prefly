@@ -17,6 +17,7 @@ __all__ = [
     "ALIAS_ALPHABET",
     "ALIAS_LENGTH",
     "TIMESTAMP_TOLERANCE_S",
+    "attachments_fingerprint",
     "check_timestamp",
     "generate_alias",
     "is_valid_alias",
@@ -75,3 +76,21 @@ def check_timestamp(
 ) -> bool:
     """Return True when abs(now - timestamp) <= tolerance_s."""
     return abs(now - timestamp) <= tolerance_s
+
+
+_LOWER_HEX_SET: Final[frozenset[str]] = frozenset("0123456789abcdef")
+
+
+def attachments_fingerprint(sha256s: list[str]) -> str | None:
+    """Return a deterministic SHA-256 hex fingerprint over sorted unique attachment hashes."""
+    if not sha256s:
+        return None
+    for digest in sha256s:
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or not all(ch in _LOWER_HEX_SET for ch in digest)
+        ):
+            raise ValueError("each sha256 must be 64 lowercase hex characters")
+    payload = "\n".join(sorted(set(sha256s))).encode("ascii")
+    return hashlib.sha256(payload).hexdigest()
