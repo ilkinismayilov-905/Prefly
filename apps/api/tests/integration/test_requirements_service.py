@@ -89,6 +89,21 @@ async def test_new_rule_set_bumps_unexported_packages_adr_0009(db: AsyncSession)
     assert (inv_1031.package.version, inv_1031.status.value) == (exported_before, "EXPORTED")
 
 
+async def test_duplicate_acceptance_creates_one_version(db: AsyncSession) -> None:
+    # B-44b ③: a repeated accept with the same expected_version must not add a second version
+    await seed(db)
+    bind_tenant(db, COMPANY_ID)
+    c2 = uid("c2")
+    first = await create_rule_set(db, actor_id=uid("u2"), customer_id=c2, new=_rules())
+    before = await db.scalar(select(func.count()).select_from(RequirementSet))
+
+    with pytest.raises(Conflict):
+        await create_rule_set(db, actor_id=uid("u2"), customer_id=c2, new=_rules())
+
+    assert first.version == 2
+    assert await db.scalar(select(func.count()).select_from(RequirementSet)) == before
+
+
 async def test_stale_or_unchanged_rules_are_refused(db: AsyncSession) -> None:
     await seed(db)
     bind_tenant(db, COMPANY_ID)
