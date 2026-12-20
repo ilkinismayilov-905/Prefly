@@ -17,7 +17,12 @@ from payproof.domain.permissions import Permission
 from payproof.domain.requirements import RuleProposal
 from payproof.repositories import package_reads as reads
 from payproof.repositories.customers import CustomerRepository
-from payproof.repositories.models import Customer, CustomerContract, RequirementSet
+from payproof.repositories.models import (
+    ContractReviewItem,
+    Customer,
+    CustomerContract,
+    RequirementSet,
+)
 from payproof.schemas import detail as d
 from payproof.schemas.auth import UserRef
 from payproof.services import customer_insight, requirements
@@ -262,6 +267,36 @@ async def preview_rule_set(
         changes=[Change(**c.__dict__) for c in p.changes],
         affected_packages=p.affected_packages,
         approvals_invalidated=p.approvals_invalidated,
+    )
+
+
+@router.get("/customers/{customer_id}/contract-reviews")
+async def list_contract_reviews(
+    customer_id: uuid.UUID, session: Session, _: Viewer
+) -> Items[d.ContractReviewItem]:
+    if await session.scalar(select(Customer.id).where(Customer.id == customer_id)) is None:
+        raise NotFound
+    rows = await session.scalars(
+        select(ContractReviewItem)
+        .where(
+            ContractReviewItem.customer_id == customer_id,
+            ContractReviewItem.status == "OPEN",
+        )
+        .order_by(ContractReviewItem.created_at.desc())
+    )
+    return Items(
+        items=[
+            d.ContractReviewItem(
+                id=r.id,
+                contract_id=r.contract_id,
+                reason=r.reason,
+                kind=r.kind,
+                value=r.value,
+                status=r.status,
+                created_at=r.created_at,
+            )
+            for r in rows.all()
+        ]
     )
 
 

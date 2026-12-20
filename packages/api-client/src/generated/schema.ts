@@ -1508,6 +1508,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers/{customer_id}/contract-reviews": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** Open contract review items of a customer (CONFLICT, EXPIRED), newest first (VIEW) */
+        get: operations["listContractReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customer_id}/requirements/preview": {
         parameters: {
             query?: never;
@@ -2262,6 +2290,20 @@ export interface components {
             problem_since: string | null;
             /** Format: date-time */
             updated_at: string;
+        };
+        /** @description Contract clause that needs a human decision (conflict or expired term). */
+        ContractReviewItem: {
+            id: components["schemas"]["Uuid"];
+            contract_id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            reason: "CONFLICT" | "EXPIRED";
+            /** @description Clause kind: PRICE, CURRENCY, PAYMENT_TERM_DAYS or DELIVERY */
+            kind?: string;
+            value: string;
+            /** @enum {string} */
+            status: "OPEN" | "DISMISSED";
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description Stored customer contract document; a new version is added on each upload. */
         ContractVersion: {
@@ -6531,6 +6573,42 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ContractVersion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listContractReviews: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contract review items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ContractReviewItem"][];
                     };
                 };
             };
