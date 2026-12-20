@@ -1,24 +1,33 @@
 """Deterministic contract clause review routing: conflicting clause values and an expired
 contract go to a human. Unreadable clauses need the source document, so they are not here."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Literal
-
-from payproof.extraction.contract_clauses import ClauseCandidate, ClauseKind
+from typing import Literal, Protocol
 
 ReviewReason = Literal["CONFLICT", "EXPIRED"]
+
+
+class Candidate(Protocol):
+    """Any clause candidate with a kind and value (structural, so domain imports no extraction)."""
+
+    @property
+    def kind(self) -> str: ...
+
+    @property
+    def value(self) -> str: ...
 
 
 @dataclass(frozen=True)
 class ReviewItem:
     reason: ReviewReason
-    kind: ClauseKind | None
+    kind: str | None
     value: str
 
 
-def _same_value(kind: ClauseKind, a: str, b: str) -> bool:
+def _same_value(kind: str, a: str, b: str) -> bool:
     if kind == "PRICE":  # "100" and "100.00" are one price; never compared as float
         try:
             return Decimal(a) == Decimal(b)
@@ -28,10 +37,10 @@ def _same_value(kind: ClauseKind, a: str, b: str) -> bool:
 
 
 def route_for_review(
-    candidates: list[ClauseCandidate], reference: date, effective_to: date | None
+    candidates: Sequence[Candidate], reference: date, effective_to: date | None
 ) -> list[ReviewItem]:
     items: list[ReviewItem] = []
-    by_kind: dict[ClauseKind, list[str]] = {}
+    by_kind: dict[str, list[str]] = {}
     for c in candidates:
         values = by_kind.setdefault(c.kind, [])
         if not any(_same_value(c.kind, c.value, seen) for seen in values):
