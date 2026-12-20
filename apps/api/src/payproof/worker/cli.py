@@ -18,6 +18,7 @@ from payproof.worker.create import create_handler
 from payproof.worker.extract import extract_handler
 from payproof.worker.import_purge import import_purge_handler
 from payproof.worker.imports import import_handler
+from payproof.worker.inbound import INBOUND_PROCESS_JOB, inbound_process_handler
 from payproof.worker.intake import purge_handler
 from payproof.worker.queue import PostgresQueue
 from payproof.worker.runner import Handler, run_once
@@ -37,6 +38,7 @@ def handlers() -> dict[str, Handler]:
             get_sessionmaker(), storage, get_settings().import_parallelism
         ),
         IMPORT_PURGE_JOB: import_purge_handler(storage),  # expired import batches (B-40b)
+        INBOUND_PROCESS_JOB: inbound_process_handler(storage),
     }
 
 
