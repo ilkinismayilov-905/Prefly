@@ -17,9 +17,13 @@ PayProof B2B fakturanı sifariş və təhvil sənədləri ilə tutuşdurur, öd�
 
 Hər app-in öz `CLAUDE.md` faylı var — həmin qovluqda işləyəndə onu da oxu.
 
+## Prefly planı üzrə avtomatik iş
+
+`/prefly-agy`, `/prefly-start` və `/prefly-swarm` ilə başlayan və bərpa olunan icralarda məhsul və texniki seçimləri istifadəçiyə qaytarma. `docs/prompts/Prefly-Claude-Master-Plan.md` sənədindəki “Avtonom qərarlar” bölməsini tətbiq et. Asılılığı çatışmayan addımı saxla, uyğun müstəqil işi davam etdir.
+
 ## İş protokolu (məcburi)
 1. İş **yalnız step** ilə görülür: `docs/roadmap/steps/*.md`. Step-i `/step <ID>` əmri ilə başla.
-2. Başlamazdan əvvəl: step-in asılılıqları `docs/progress/*.md`-də ✅ olmalıdır; olmayıbsa dayan və de.
+2. Başlamazdan əvvəl: step-in asılılıqları `docs/progress/*.md`-də ✅ olmalıdır; olmayıbsa həmin step-i başlatma və çatışmayan asılılığı qeyd et.
 3. Hər step = **bir branch**: `feat/<STEP-ID>-<qısa-ad>` (məs. `feat/B-07-rules-engine-1`). `main`-ə birbaşa commit yoxdur.
 4. Əvvəl qısa plan yaz (commit-lərə bölünmüş), sonra icra et. Step-in "Daxil deyil" siyahısındakı işi görmə.
 5. **Kiçik commit-lər:** hər commit bir məntiqi addım, hədəf 50–150 sətir, **maksimum 200 sətir** (lock, generasiya olunan fayllar, fixtures və docs sayılmır). `.githooks/pre-commit` bunu yoxlayır. `--no-verify` qadağandır.
