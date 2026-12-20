@@ -2,7 +2,7 @@
 and retry failed processing. Mail never creates a package here; company comes from membership."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends
 
@@ -21,7 +21,10 @@ async def list_inbox_review(session: Session, member: Operator) -> s.InboxReview
     return s.InboxReviewList(
         items=[
             s.InboxReviewItem(
-                id=r.id, provider=r.provider, received_at=r.received_at, status="NEEDS_REVIEW"
+                id=r.id,
+                provider=r.provider,
+                received_at=r.received_at,
+                status=cast("Literal['NEEDS_REVIEW', 'FAILED']", r.status),  # queue filter
             )
             for r in rows
         ]
