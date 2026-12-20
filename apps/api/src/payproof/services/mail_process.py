@@ -14,6 +14,7 @@ from payproof.domain.intake import ScanReason, ScanStatus
 from payproof.domain.mail import MailAttachment, MailRejected, parse_mime
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models.inbox import InboundAttachment, InboxMessage
+from payproof.services import audit
 from payproof.services.intake_scan import scan
 
 __all__ = ["AttachmentStorage", "process_message"]
@@ -33,11 +34,33 @@ class _StorageWriteError(Exception):
     pass
 
 
+_OUTCOME_TEXT: dict[str, str] = {
+    "PROCESSED": "Poçt emalı tamamlandı",
+    "NEEDS_REVIEW": "Poçt operator yoxlamasına göndərildi",
+    "REJECTED": "Poçt emalı rədd edildi",
+    "FAILED": "Poçt emalı uğursuz oldu, təkrar cəhd mümkündür",
+}
+
+
+async def _audit(session: AsyncSession, msg_id: uuid.UUID, outcome: str, code: str) -> None:
+    """One append-only event per outcome; the message carries no mail or document text."""
+    await audit.record(
+        session,
+        actor_id=None,  # system: mail processing is not a person's action
+        action=f"mail.{outcome.lower()}",
+        message=_OUTCOME_TEXT[outcome],
+        object_type="inbound_message",
+        object_id=msg_id,
+        detail={"code": code},
+    )
+
+
 async def _reject(
     session: AsyncSession, msg: InboxMessage, company_id: uuid.UUID, msg_id: uuid.UUID, code: str
 ) -> str:
     msg.status = "REJECTED"
     await session.flush()
+    await _audit(session, msg_id, "REJECTED", code)
     log.warning("mail process rejected company=%s message=%s code=%s", company_id, msg_id, code)
     return "REJECTED"
 
@@ -150,6 +173,7 @@ async def process_message(
         except _StorageWriteError:
             msg.status = "FAILED"
             await session.flush()
+            await _audit(session, inbound_message_id, "FAILED", "STORAGE_ERROR")
             log.warning(
                 "mail process failed company=%s message=%s code=STORAGE_ERROR",
                 company_id,
@@ -160,6 +184,7 @@ async def process_message(
     status = "PROCESSED" if rows and all(r.scan_status == _CLEAN for r in rows) else "NEEDS_REVIEW"
     msg.status = status
     await session.flush()
+    await _audit(session, inbound_message_id, status, status)
     log.info(
         "mail process done company=%s message=%s status=%s", company_id, inbound_message_id, status
     )
