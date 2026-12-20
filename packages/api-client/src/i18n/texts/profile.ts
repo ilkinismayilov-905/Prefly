@@ -70,6 +70,13 @@ export const profileText = defineTexts({
     notConnected: "Hələ qoşulmayıb",
     issuesNotConnected: "Müştəriyə görə açıq problemlər bu mərhələdə ayrıca göstərilmir.",
     contractNotConnected: "Müqavilə çıxarışı hazırda aktiv deyil.",
+    contractsEmpty: "Hələ müqavilə yoxdur.",
+    contractLabels: {
+      version: "Versiya",
+      status: "Status",
+      effectiveDates: "Qüvvədə olma tarixləri",
+      fileName: "Fayl adı",
+    },
     accountingNotConnected: "Uçot inteqrasiyası hazırda aktiv deyil.",
   },
   en: {
@@ -140,6 +147,13 @@ export const profileText = defineTexts({
     notConnected: "Not connected yet",
     issuesNotConnected: "Open issues per customer are not shown separately at this stage.",
     contractNotConnected: "Contract extraction is not active at the moment.",
+    contractsEmpty: "No contracts yet.",
+    contractLabels: {
+      version: "Version",
+      status: "Status",
+      effectiveDates: "Effective dates",
+      fileName: "File name",
+    },
     accountingNotConnected: "The accounting integration is not active at the moment.",
   },
 });
