@@ -147,6 +147,14 @@ export const customerHandlers = (ctx: Ctx) => [
     ),
   ),
   http.get(
+    "*/v1/customers/:customer_id/contracts",
+    route(ctx, ({ request, params }, db) => {
+      currentUser(db, request);
+      find(db, params.customer_id);
+      return json({ items: [] });
+    }),
+  ),
+  http.get(
     "*/v1/customers/:customer_id/history",
     route(ctx, ({ request, params }, db) => {
       currentUser(db, request);
