@@ -2253,6 +2253,8 @@ export interface components {
             price_tolerance?: components["schemas"]["Tolerance"];
             /** Format: date */
             effective_from: string;
+            /** @description Agreed payment term in days */
+            payment_term_days?: number;
             approved_by: components["schemas"]["UserRef"];
             reason: string;
             /** Format: date-time */
@@ -6602,6 +6604,8 @@ export interface operations {
                     price_tolerance?: components["schemas"]["Tolerance"];
                     /** Format: date */
                     effective_from: string;
+                    /** @description Agreed payment term in days (optional; absent keeps none) */
+                    payment_term_days?: number;
                     reason: string;
                     /** @description Current requirement set version */
                     expected_version: number;
