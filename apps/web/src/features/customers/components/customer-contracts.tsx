@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { QueryError } from "@/components/ui/query-error";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { useCustomerContracts } from "../queries";
+import { ContractReviewItems } from "./contract-review-items";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -49,6 +50,7 @@ export function ContractsSection({ customerId }: { customerId: string }) {
           ))}
         </ol>
       )}
+      <ContractReviewItems customerId={customerId} />
     </Section>
   );
 }
