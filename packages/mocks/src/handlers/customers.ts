@@ -162,6 +162,48 @@ export const customerHandlers = (ctx: Ctx) => [
       return json({ items: [] });
     }),
   ),
+  http.post(
+    "*/v1/contract-reviews/:review_id/accept",
+    route(ctx, ({ request, params }, db) => {
+      currentUser(db, request);
+      return json({
+        id: params.review_id,
+        contract_id: params.review_id,
+        reason: "CONFLICT",
+        value: "",
+        status: "ACCEPTED",
+        created_at: new Date(0).toISOString(),
+      });
+    }),
+  ),
+  http.post(
+    "*/v1/contract-reviews/:review_id/dismiss",
+    route(ctx, ({ request, params }, db) => {
+      currentUser(db, request);
+      return json({
+        id: params.review_id,
+        contract_id: params.review_id,
+        reason: "CONFLICT",
+        value: "",
+        status: "DISMISSED",
+        created_at: new Date(0).toISOString(),
+      });
+    }),
+  ),
+  http.post(
+    "*/v1/contract-reviews/:review_id/reopen",
+    route(ctx, ({ request, params }, db) => {
+      currentUser(db, request);
+      return json({
+        id: params.review_id,
+        contract_id: params.review_id,
+        reason: "CONFLICT",
+        value: "",
+        status: "OPEN",
+        created_at: new Date(0).toISOString(),
+      });
+    }),
+  ),
   http.get(
     "*/v1/customers/:customer_id/history",
     route(ctx, ({ request, params }, db) => {

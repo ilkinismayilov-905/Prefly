@@ -111,7 +111,12 @@ def invalidated(package_ids: Select[uuid.UUID]) -> Select[ApprovalRecord]:
 
 
 async def create_rule_set(
-    session: AsyncSession, *, actor_id: uuid.UUID, customer_id: uuid.UUID, new: NewRules
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    customer_id: uuid.UUID,
+    new: NewRules,
+    commit: bool = True,  # False: the caller (e.g. a review decision) commits with its own write
 ) -> RequirementSet:
     customer = await session.scalar(
         select(Customer).where(Customer.id == customer_id).with_for_update()
@@ -176,5 +181,6 @@ async def create_rule_set(
             detail={"requirement_set_id": str(rs.id), "requirement_set_version": rs.version},
         )  # fmt: skip
         await revalidate(session, pkg)  # once per package
-    await session.commit()
+    if commit:
+        await session.commit()
     return rs

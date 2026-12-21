@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.21.0
+  version: 0.22.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2258,6 +2258,83 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/contract-reviews/{review_id}/accept:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - { name: review_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    post:
+      tags: [customers]
+      operationId: acceptContractReview
+      summary: Accept a review item; a payment term proposal creates a new rule set version (MANAGE_REQUIREMENTS)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version:
+                  { type: integer, minimum: 1, description: Current requirement set version }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Accepted review item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractReviewItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/contract-reviews/{review_id}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - { name: review_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    post:
+      tags: [customers]
+      operationId: dismissContractReview
+      summary: Dismiss a review item with a reason; no rule changes (MANAGE_REQUIREMENTS)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200":
+          description: Dismissed review item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractReviewItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/contract-reviews/{review_id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - { name: review_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    post:
+      tags: [customers]
+      operationId: reopenContractReview
+      summary: Send an accepted or dismissed review item back to review (MANAGE_REQUIREMENTS)
+      responses:
+        "200":
+          description: Reopened review item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractReviewItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/customers/{customer_id}/requirements/preview:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3593,7 +3670,18 @@ components:
             description: "Clause kind: PRICE, CURRENCY, PAYMENT_TERM_DAYS or DELIVERY",
           }
         value: { type: string }
-        status: { type: string, enum: [OPEN, DISMISSED] }
+        status: { type: string, enum: [OPEN, ACCEPTED, DISMISSED] }
+        page: { type: integer, minimum: 1, description: Source page of the clause }
+        quote: { type: string, description: Source quote of the clause }
+        proposed_value: { type: string, description: Value the rule change would apply }
+        impact_packages:
+          {
+            type: integer,
+            minimum: 0,
+            description: Open packages of this customer that the item touches,
+          }
+        decision_note: { type: string }
+        decided_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
     ContractVersion:
       type: object
