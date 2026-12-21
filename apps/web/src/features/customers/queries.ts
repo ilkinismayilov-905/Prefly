@@ -10,6 +10,7 @@ export const customerKeys = {
   all: ["customers"] as const,
   history: (id: string) => [...customerKeys.all, "history", id] as const,
   contracts: (id: string) => [...customerKeys.all, "contracts", id] as const,
+  reviews: (id: string) => [...customerKeys.all, "reviews", id] as const,
   registry: (q: string, archived: boolean) =>
     [...customerKeys.all, "registry", q, archived] as const,
 };
@@ -189,5 +190,46 @@ export function useArchiveCustomer(id: string) {
         }),
       ),
     onSettled: () => refreshCustomers(client),
+  });
+}
+
+export const useContractReviews = (id: string) =>
+  useQuery({
+    queryKey: customerKeys.reviews(id),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/customers/{customer_id}/contract-reviews", {
+          params: { path: { customer_id: id } },
+          signal,
+        }),
+      ),
+    select: (data) => data.items,
+  });
+
+export type DecideContractReviewInput =
+  | { review_id: string; action: "accept"; expected_version: number; note?: string }
+  | { review_id: string; action: "dismiss"; note: string };
+
+export function useDecideContractReview() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DecideContractReviewInput) =>
+      unwrap(
+        input.action === "accept"
+          ? api.POST("/v1/contract-reviews/{review_id}/accept", {
+              params: { path: { review_id: input.review_id } },
+              body: { expected_version: input.expected_version, note: input.note },
+            })
+          : api.POST("/v1/contract-reviews/{review_id}/dismiss", {
+              params: { path: { review_id: input.review_id } },
+              body: { note: input.note },
+            }),
+      ),
+    onSettled: () =>
+      Promise.all(
+        [customerKeys.all, packageKeys.all, dashboardKeys.all, taskKeys.all].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
