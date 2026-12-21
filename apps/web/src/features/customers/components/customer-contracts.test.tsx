@@ -7,6 +7,8 @@ import { ContractsSection } from "./customer-contracts";
 vi.mock("../queries", () => ({
   useCustomerContracts: vi.fn(),
 }));
+// review items have their own test; this one covers the contract list only
+vi.mock("./contract-review-items", () => ({ ContractReviewItems: () => null }));
 
 describe("ContractsSection", () => {
   afterEach(() => {
