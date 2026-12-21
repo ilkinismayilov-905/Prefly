@@ -36,7 +36,7 @@ def _number(text: str) -> Decimal | None:
         return None
 
 
-def _pages(data: bytes) -> list[str]:
+def pdf_pages(data: bytes) -> list[str]:
     with pymupdf.open(stream=data, filetype="pdf") as doc:  # type: ignore[no-untyped-call]
         return [page.get_text() for page in doc]
 
@@ -98,7 +98,7 @@ class PdfTextAdapter:
         if src.doc_type != "invoice" or src.scanned:
             return ExtractionResult("pdf", warnings=("no text layer or not an invoice",))
         if src.data.startswith(b"%PDF-"):
-            invoice, evidence = _from_text(await asyncio.to_thread(_pages, src.data))
+            invoice, evidence = _from_text(await asyncio.to_thread(pdf_pages, src.data))
         else:
             xlsx = src.data.startswith(b"PK")
             invoice, evidence = _from_table(await asyncio.to_thread(_rows, src.data, xlsx))
