@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.errors import Conflict, InvalidInput, NotFound
 from payproof.core.i18n import Msg
-from payproof.domain.contract_review import Candidate, route_for_review
+from payproof.domain.contract_review import route_for_review
+from payproof.extraction.contract_clauses import ClauseCandidate
 from payproof.repositories.models import ContractReviewItem, InvoicePackage
 from payproof.services import requirements
 from payproof.services.audit import record
@@ -22,13 +23,17 @@ async def record_review_items(
     company_id: uuid.UUID,
     customer_id: uuid.UUID,
     contract_id: uuid.UUID,
-    candidates: Sequence[Candidate],
+    candidates: Sequence[ClauseCandidate],
     reference: dt.date,
     effective_to: dt.date | None,
 ) -> int:
     """Insert one OPEN item per routed review reason; the caller owns the transaction."""
+    first_by_kind: dict[str, ClauseCandidate] = {}
+    for candidate in candidates:
+        first_by_kind.setdefault(candidate.kind, candidate)
     items = route_for_review(candidates, reference, effective_to)
     for item in items:
+        first = first_by_kind.get(item.kind) if item.kind is not None else None
         session.add(
             ContractReviewItem(
                 company_id=company_id,
@@ -37,6 +42,9 @@ async def record_review_items(
                 reason=item.reason,
                 kind=item.kind,
                 value=item.value,
+                proposed_value=first.value if first is not None else None,
+                page=first.page if first is not None else None,
+                quote=first.quote if first is not None else None,
                 status="OPEN",
             )
         )
