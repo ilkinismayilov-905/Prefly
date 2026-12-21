@@ -3,11 +3,12 @@
 import datetime as dt
 import uuid
 from collections.abc import Sequence
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from payproof.core.errors import InvalidInput, NotFound
+from payproof.core.errors import Conflict, InvalidInput, NotFound
 from payproof.core.i18n import Msg
 from payproof.domain.contract_review import Candidate, route_for_review
 from payproof.repositories.models import ContractReviewItem, InvoicePackage
@@ -120,3 +121,152 @@ async def impact_packages(
     if company_id is not None:
         stmt = stmt.where(InvoicePackage.company_id == company_id)
     return int(await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+
+
+async def accept_review(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    review_id: uuid.UUID,
+    expected_version: int | None = None,
+    note: str | None = None,
+    company_id: uuid.UUID | None = None,
+) -> ContractReviewItem:
+    item = await _load_item(session, review_id, company_id=company_id)
+    if item.status != "OPEN":
+        raise Conflict(
+            Msg("Baxış elementi açıq deyil.", "Review item is not open."), {"status": item.status}
+        )
+    clean_note = _clean_note(note)
+    item_id, customer_id, contract_id, kind, proposed, rs = (
+        item.id,
+        item.customer_id,
+        item.contract_id,
+        item.kind,
+        item.proposed_value,
+        None,
+    )
+    if kind == "PAYMENT_TERM_DAYS" and proposed is not None and proposed.strip():
+        days = _parse_days(proposed)
+        current = await requirements.latest(session, customer_id)
+        version = current.version if current else 0
+        if expected_version != version:
+            raise Conflict(
+                Msg(f"Qayda dəsti v{version}-ə yenilənib.", f"Rule set updated to v{version}."),
+                {"current_version": version, "expected_version": expected_version},
+            )
+        today = dt.datetime.now(dt.UTC).date()
+        eff = max(today, current.effective_from) if current and current.effective_from else today
+        reason = (
+            clean_note
+            if clean_note and len(clean_note) >= 5
+            else f"Contract review: PAYMENT_TERM_DAYS={days}"
+        )
+        new = requirements.NewRules(
+            require_po=current.require_po if current else False,
+            require_delivery=current.require_delivery if current else False,
+            require_signature=current.require_signature if current else False,
+            tolerance=current.tolerance if current else Decimal("0"),
+            price_tolerance=current.price_tolerance if current else None,
+            payment_term_days=days,
+            effective_from=eff,
+            reason=reason,
+            expected_version=version,
+        )
+        rs = await requirements.create_rule_set(
+            session, actor_id=actor_id, customer_id=customer_id, new=new, commit=False
+        )
+    item.status, item.decided_by, item.decided_at, item.decision_note = (
+        "ACCEPTED",
+        actor_id,
+        dt.datetime.now(dt.UTC),
+        clean_note,
+    )
+    extra: dict[str, object] = {
+        **({"decision_note": clean_note} if clean_note is not None else {}),
+        **(
+            {"requirement_set_id": str(rs.id), "requirement_set_version": rs.version}
+            if rs is not None
+            else {}
+        ),
+    }
+    await _audit(
+        session,
+        actor_id,
+        "contract_review.accepted",
+        item_id,
+        customer_id,
+        contract_id,
+        kind,
+        "OPEN",
+        "ACCEPTED",
+        **extra,
+    )
+    await session.commit()
+    return item
+
+
+async def dismiss_review(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    review_id: uuid.UUID,
+    note: str | None = None,
+    company_id: uuid.UUID | None = None,
+) -> ContractReviewItem:
+    item = await _load_item(session, review_id, company_id=company_id)
+    if item.status != "OPEN":
+        raise Conflict(
+            Msg("Baxış elementi açıq deyil.", "Review item is not open."), {"status": item.status}
+        )
+    clean_note = _clean_note(note)
+    item.status, item.decided_by, item.decided_at, item.decision_note = (
+        "DISMISSED",
+        actor_id,
+        dt.datetime.now(dt.UTC),
+        clean_note,
+    )
+    await _audit(
+        session,
+        actor_id,
+        "contract_review.dismissed",
+        item.id,
+        item.customer_id,
+        item.contract_id,
+        item.kind,
+        "OPEN",
+        "DISMISSED",
+        decision_note=clean_note,
+    )
+    await session.commit()
+    return item
+
+
+async def reopen_review(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    review_id: uuid.UUID,
+    company_id: uuid.UUID | None = None,
+) -> ContractReviewItem:
+    item = await _load_item(session, review_id, company_id=company_id)
+    if item.status not in ("ACCEPTED", "DISMISSED"):
+        raise Conflict(
+            Msg("Baxış elementi artıq açıqdır.", "Review item is already open."),
+            {"status": item.status},
+        )
+    prev = item.status
+    item.status, item.decided_by, item.decided_at, item.decision_note = "OPEN", None, None, None
+    await _audit(
+        session,
+        actor_id,
+        "contract_review.reopened",
+        item.id,
+        item.customer_id,
+        item.contract_id,
+        item.kind,
+        prev,
+        "OPEN",
+    )
+    await session.commit()
+    return item
