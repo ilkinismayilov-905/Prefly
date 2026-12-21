@@ -43,14 +43,30 @@ class ContractReviewItem(BaseModel):
     reason: str
     kind: str | None = None  # omitted (not null) when the item is not tied to a clause kind
     value: str
-    status: str
+    status: Literal["OPEN", "ACCEPTED", "DISMISSED"]
     created_at: dt.datetime
+    page: int | None = None
+    quote: str | None = None
+    proposed_value: str | None = None
+    impact_packages: int | None = Field(default=None, ge=0)
+    decision_note: str | None = None
+    decided_at: dt.datetime | None = None
 
     @model_serializer(mode="wrap")
-    def _omit_absent_kind(self, handler: SerializerFunctionWrapHandler) -> Any:
+    def _omit_absent_optionals(self, handler: SerializerFunctionWrapHandler) -> Any:
         data = handler(self)
-        if isinstance(data, dict) and data.get("kind") is None:
-            data.pop("kind", None)
+        if isinstance(data, dict):
+            for key in (
+                "kind",
+                "page",
+                "quote",
+                "proposed_value",
+                "impact_packages",
+                "decision_note",
+                "decided_at",
+            ):
+                if data.get(key) is None:
+                    data.pop(key, None)
         return data
 
 

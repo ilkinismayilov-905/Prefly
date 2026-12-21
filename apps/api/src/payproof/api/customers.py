@@ -25,7 +25,7 @@ from payproof.repositories.models import (
 )
 from payproof.schemas import detail as d
 from payproof.schemas.auth import UserRef
-from payproof.services import customer_insight, requirements
+from payproof.services import contract_reviews, customer_insight, requirements
 from payproof.services import customers as customers_service
 
 router = APIRouter(tags=["customers"])
@@ -127,6 +127,44 @@ class CreateRules(BaseModel):
     effective_from: dt.date
     reason: str = Field(min_length=10, max_length=500)
     expected_version: int = Field(ge=1)
+
+
+class AcceptContractReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class DismissContractReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str = Field(min_length=10, max_length=500)
+
+
+def _review_out(item: ContractReviewItem, impact: int) -> d.ContractReviewItem:
+    # shortcut: impact is the customer's open package count, not per clause kind
+    return d.ContractReviewItem(
+        id=item.id,
+        contract_id=item.contract_id,
+        reason=item.reason,
+        kind=item.kind,
+        value=item.value,
+        status=item.status,
+        created_at=item.created_at,
+        page=item.page,
+        quote=item.quote,
+        proposed_value=item.proposed_value,
+        impact_packages=impact,
+        decision_note=item.decision_note,
+        decided_at=item.decided_at,
+    )
+
+
+async def _impact(session: AsyncSession, item: ContractReviewItem, member: Member) -> int:
+    return await contract_reviews.impact_packages(
+        session, item.customer_id, company_id=member.company_id
+    )
 
 
 async def _out(session: AsyncSession, sets: list[RequirementSet]) -> list[d.RequirementSet]:
@@ -284,20 +322,58 @@ async def list_contract_reviews(
         )
         .order_by(ContractReviewItem.created_at.desc())
     )
-    return Items(
-        items=[
-            d.ContractReviewItem(
-                id=r.id,
-                contract_id=r.contract_id,
-                reason=r.reason,
-                kind=r.kind,
-                value=r.value,
-                status=r.status,
-                created_at=r.created_at,
-            )
-            for r in rows.all()
-        ]
+    impact = await contract_reviews.impact_packages(session, customer_id, company_id=None)
+    return Items(items=[_review_out(r, impact) for r in rows.all()])
+
+
+@router.post("/contract-reviews/{review_id}/accept")
+async def accept_contract_review(
+    review_id: uuid.UUID,
+    body: AcceptContractReview,
+    session: Session,
+    member: RuleKeeper,
+) -> d.ContractReviewItem:
+    item = await contract_reviews.accept_review(
+        session,
+        actor_id=member.user_id,
+        review_id=review_id,
+        expected_version=body.expected_version,
+        note=body.note,
+        company_id=member.company_id,
     )
+    return _review_out(item, await _impact(session, item, member))
+
+
+@router.post("/contract-reviews/{review_id}/dismiss")
+async def dismiss_contract_review(
+    review_id: uuid.UUID,
+    body: DismissContractReview,
+    session: Session,
+    member: RuleKeeper,
+) -> d.ContractReviewItem:
+    item = await contract_reviews.dismiss_review(
+        session,
+        actor_id=member.user_id,
+        review_id=review_id,
+        note=body.note,
+        company_id=member.company_id,
+    )
+    return _review_out(item, await _impact(session, item, member))
+
+
+@router.post("/contract-reviews/{review_id}/reopen")
+async def reopen_contract_review(
+    review_id: uuid.UUID,
+    session: Session,
+    member: RuleKeeper,
+) -> d.ContractReviewItem:
+    item = await contract_reviews.reopen_review(
+        session,
+        actor_id=member.user_id,
+        review_id=review_id,
+        company_id=member.company_id,
+    )
+    return _review_out(item, await _impact(session, item, member))
 
 
 @router.get("/customers/{customer_id}/contracts")
