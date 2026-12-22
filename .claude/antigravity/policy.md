@@ -6,7 +6,21 @@ One Haiku parent owns the queue, validation, Git and CI. Use the Agent tool with
 
 This applies to every slice, retry, compaction and quota handoff. Haiku may read, plan, dispatch requirements, inspect diffs, run checks, manage Git and CI, and report. Delegate **all** file edits, including tests, migration files, schemas, formatting, localization, progress notes and one-line fixes. Never supply implementation snippets, paste a patch, use a shell writer, invoke an editor, run autofix or substitute yourself for an unavailable worker. No Haiku subagent may implement either. Do not bypass or weaken the role check.
 
-Use one plain command per Bash call. No shell expansions, redirects, pipes, scripts, multiline commands or chains. For API checks use e.g. `cd apps/api && uv run --locked pytest -q`. For UI use `pnpm --filter web test`. Deterministic `pnpm --filter @payproof/api-client generate` may regenerate client types from a worker-authored contract. Inspect its output separately. Use separate `-m` arguments for commit paragraphs. Read the head SHA first and pass its full literal value to `gh pr merge NUMBER --merge --match-head-commit SHA` only after all required gates. Sync main in separate calls using fetch and fast-forward only.
+Use one plain command per Bash call. No shell expansions, redirects, pipes, scripts, multiline commands or chains. For UI use `pnpm --filter web test`. Deterministic `pnpm --filter @payproof/api-client generate` may regenerate client types from a worker-authored contract. Inspect its output separately. Use separate `-m` arguments for commit paragraphs. Read the head SHA first and pass its full literal value to `gh pr merge NUMBER --merge --match-head-commit SHA` only after all required gates. Sync main in separate calls using fetch and fast-forward only.
+
+## Keep dispatches at the repository root
+
+Run `pwd` if the working directory is uncertain. If a previous command left the shell in a subdirectory, issue a standalone `cd` to this checkout's absolute root, then verify with `pwd`. From apps/api or apps/web, `cd ../..` works too. Run the relative router command in a separate call. A blocked navigation command is not a quota error. Preserve the current branch, HEAD and unstaged worker files until any needed `--revise` calls finish.
+
+Run API checks from the root with `uv run --directory apps/api --no-sync` followed by the normal test or lint arguments. Use `--locked` instead of `--no-sync` if the locked environment needs syncing. Examples with a prepared virtual environment:
+
+```bash
+uv run --directory apps/api --no-sync ruff check src tests
+uv run --directory apps/api --no-sync ruff format --check src tests
+uv run --directory apps/api --no-sync pytest --noconftest -p no:cacheprovider -q tests/domain/test_receivables.py
+```
+
+Use the isolated example only for pure tests that need no shared fixtures. Never disable conftest for API, DB or integration tests. Keep their normal checks and isolated test infrastructure. Use `grep -E 'first|second' file` or the Grep tool for alternatives, with no shell pipeline.
 
 ## For each small slice
 
