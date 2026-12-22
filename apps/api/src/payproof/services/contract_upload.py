@@ -74,9 +74,16 @@ async def upload_contract(
     if active:
         await session.flush()
     contract = CustomerContract(
-        company_id=company_id, customer_id=customer_id, version=version, status="ACTIVE",
-        effective_from=effective_from, effective_to=effective_to, storage_key=key,
-        sha256=info.sha256, filename=filename, content_type="application/pdf",
+        company_id=company_id,
+        customer_id=customer_id,
+        version=version,
+        status="ACTIVE",
+        effective_from=effective_from,
+        effective_to=effective_to,
+        storage_key=key,
+        sha256=info.sha256,
+        filename=filename,
+        content_type="application/pdf",
         uploaded_by=actor_id,
     )
     session.add(contract)
@@ -84,15 +91,28 @@ async def upload_contract(
     candidates = extract_clauses(await asyncio.to_thread(pdf_pages, data))
     ref = today if today is not None else dt.datetime.now(dt.UTC).date()
     await record_review_items(
-        session, company_id=company_id, customer_id=customer_id, contract_id=contract.id,
-        candidates=candidates, reference=ref, effective_to=effective_to,
+        session,
+        company_id=company_id,
+        customer_id=customer_id,
+        contract_id=contract.id,
+        candidates=candidates,
+        reference=ref,
+        effective_to=effective_to,
     )
     await record(
-        session, actor_id=actor_id, action="contract.uploaded",
-        message=f"Contract v{version} uploaded", object_type="customer_contract",
-        object_id=contract.id, company_id=company_id,
-        detail={"customer_id": str(customer_id), "version": version,
-                "sha256": info.sha256, "filename": filename},
+        session,
+        actor_id=actor_id,
+        action="contract.uploaded",
+        message=f"Contract v{version} uploaded",
+        object_type="customer_contract",
+        object_id=contract.id,
+        company_id=company_id,
+        detail={
+            "customer_id": str(customer_id),
+            "version": version,
+            "sha256": info.sha256,
+            "filename": filename,
+        },
     )
     await session.commit()
     return contract
