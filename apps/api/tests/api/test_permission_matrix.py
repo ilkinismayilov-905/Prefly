@@ -84,6 +84,7 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/packages/{package_id}/tasks"): P.MANAGE_TASKS,
     ("PATCH", "/v1/tasks/{task_id}"): P.MANAGE_TASKS,
     ("DELETE", "/v1/tasks/{task_id}"): P.MANAGE_TASKS,
+    ("POST", "/v1/customers/{customer_id}/contracts"): P.MANAGE_REQUIREMENTS,
     ("POST", "/v1/customers/{customer_id}/requirements"): P.MANAGE_REQUIREMENTS,
     ("POST", "/v1/customers/{customer_id}/requirements/preview"): P.MANAGE_REQUIREMENTS,
     ("POST", "/v1/contract-reviews/{review_id}/accept"): P.MANAGE_REQUIREMENTS,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.22.0
+  version: 0.23.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2231,6 +2231,42 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [customers]
+      operationId: uploadCustomerContract
+      summary: Upload a contract PDF as a new version; clause review items are recorded (MANAGE_REQUIREMENTS)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, effective_from]
+              properties:
+                file:
+                  {
+                    type: string,
+                    contentEncoding: binary,
+                    description: "PDF with a text layer, ≤ 20 MB, ≤ 50 pages",
+                  }
+                effective_from: { type: string, format: date }
+                effective_to:
+                  { type: string, format: date, description: "Must be after effective_from" }
+      responses:
+        "201":
+          description: Stored contract version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractVersion" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/FileTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedFileType" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/customers/{customer_id}/contract-reviews:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"

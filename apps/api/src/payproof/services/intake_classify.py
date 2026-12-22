@@ -18,7 +18,7 @@ from payproof.domain.grouping import CustomerReason
 from payproof.domain.identifiers import identifiers
 from payproof.domain.intake import ScanStatus
 from payproof.extraction.mock import IntakeHint, intake_hint
-from payproof.extraction.pdf import _pages
+from payproof.extraction.pdf import pdf_pages
 from payproof.repositories.models import Company, Customer, UploadSession, UploadSessionFile
 from payproof.services.audit import record
 from payproof.services.intake import files_of
@@ -44,7 +44,7 @@ async def _text(data: bytes) -> str | None:
     """The PDF text layer (existing adapter); other files have none here."""
     if not data.startswith(b"%PDF-"):
         return None
-    pages = await asyncio.to_thread(_pages, data)
+    pages = await asyncio.to_thread(pdf_pages, data)
     return "\n".join(pages) or None
 
 

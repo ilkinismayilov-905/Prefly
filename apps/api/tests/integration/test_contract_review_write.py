@@ -3,12 +3,12 @@
 import datetime as dt
 import hashlib
 import uuid
-from dataclasses import dataclass
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from payproof.extraction.contract_clauses import ClauseCandidate
 from payproof.repositories.base import bind_tenant
 from payproof.repositories.models import ContractReviewItem, CustomerContract
 from payproof.services.contract_reviews import record_review_items
@@ -17,12 +17,6 @@ from tests.integration.factories import add, make_tenant
 pytestmark = pytest.mark.asyncio
 
 SHA = hashlib.sha256(b"contract").hexdigest()
-
-
-@dataclass(frozen=True)
-class _Clause:
-    kind: str
-    value: str
 
 
 async def test_conflicting_prices_are_stored_as_one_open_item(db: AsyncSession) -> None:
@@ -45,7 +39,10 @@ async def test_conflicting_prices_are_stored_as_one_open_item(db: AsyncSession) 
         company_id=t.company.id,
         customer_id=t.customer.id,
         contract_id=contract.id,
-        candidates=[_Clause("PRICE", "1000.00"), _Clause("PRICE", "1200.00")],
+        candidates=[
+            ClauseCandidate(kind="PRICE", value="1000.00", page=1, quote="Price: 1000.00"),
+            ClauseCandidate(kind="PRICE", value="1200.00", page=2, quote="Price: 1200.00"),
+        ],
         reference=dt.date(2026, 6, 1),
         effective_to=None,
     )
