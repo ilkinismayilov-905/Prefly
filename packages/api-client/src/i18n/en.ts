@@ -62,6 +62,7 @@ export const permissionLabel: En<"permissionLabel"> = {
   MANAGE_COMPANY_POLICY: "Change the company control policy",
   COMMENT: "Write internal comments",
   MODERATE_COMMENTS: "Hide comments",
+  MANAGE_RECEIVABLES: "Record payments and reversals",
 };
 
 export const ruleTitle: En<"ruleTitle"> = {

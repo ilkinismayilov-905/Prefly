@@ -20,7 +20,7 @@ describe("contract coverage", () => {
         return `${info.method} ${norm(String(info.path).replace(/^\*/, ""))}`;
       }),
     );
-    expect(contract.length).toBe(79); // +1 contract upload (contract 0.23.0); +3 review decisions (0.22.0)
+    expect(contract.length).toBe(82); // +3 receivable ledger (contract 0.24.0); +1 contract upload (0.23.0); +3 review decisions (0.22.0)
     expect(contract.filter((op) => !handled.has(op))).toEqual([]);
   });
 });
