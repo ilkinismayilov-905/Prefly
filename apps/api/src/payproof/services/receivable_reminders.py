@@ -3,11 +3,13 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.domain.reminders import plan_reminder_dates, reminder_idempotency_key
+from payproof.repositories.models import Job
 from payproof.repositories.models.receivables import ReceivableReminder
 
 STATUS_PLANNED = "PLANNED"
@@ -89,3 +91,34 @@ async def cancel_for_receivable(
         row.status = STATUS_CANCELLED
     await session.flush()
     return len(rows)
+
+
+async def enqueue_reminder_job(
+    session: AsyncSession,
+    company_id: uuid.UUID,
+    receivable_id: uuid.UUID,
+    due_date: date | None,
+    balance: Decimal,
+    company_timezone: str,
+    today: date,
+) -> Job:
+    """Enqueue a tenant-scoped receivable reminder planning/cancellation job."""
+    if not isinstance(balance, Decimal):
+        raise TypeError("Money amount must be Decimal, never float")
+
+    from payproof.worker.queue import PostgresQueue
+    from payproof.worker.receivable_reminders import RECEIVABLE_REMINDERS_JOB
+
+    payload: dict[str, Any] = {
+        "receivable_id": str(receivable_id),
+        "balance": str(balance),
+        "due_date": due_date.isoformat() if due_date is not None else None,
+        "company_timezone": company_timezone,
+        "today": today.isoformat(),
+    }
+    return await PostgresQueue().enqueue(
+        session,
+        company_id=company_id,
+        kind=RECEIVABLE_REMINDERS_JOB,
+        payload=payload,
+    )
