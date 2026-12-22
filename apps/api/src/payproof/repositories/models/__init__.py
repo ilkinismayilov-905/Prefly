@@ -25,6 +25,7 @@ from payproof.repositories.models.inbox import InboundAttachment, InboxAlias, In
 from payproof.repositories.models.intake import UploadSession, UploadSessionFile
 from payproof.repositories.models.orders import Order, OrderLine
 from payproof.repositories.models.packages import InvoicePackage, PackageOrder
+from payproof.repositories.models.receivables import Receivable, ReceivableEntry
 from payproof.repositories.models.system import IdempotencyKey, Job, Notification
 from payproof.repositories.models.tasks import ResolutionTask
 from payproof.repositories.models.validation import CheckResult, ValidationRun
@@ -64,6 +65,8 @@ __all__ = [
     "OrderLine",
     "PackageDecision",
     "PackageOrder",
+    "Receivable",
+    "ReceivableEntry",
     "RequirementSet",
     "ResolutionTask",
     "UploadSession",
