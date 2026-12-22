@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("idempotency_key", sa.Text(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("created_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint(
             "status IN ('PLANNED', 'CANCELLED', 'SENT')",
             name=op.f("ck_receivable_reminders_status_known"),
@@ -34,7 +35,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["company_id"],
             ["companies.id"],
-            ondelete="CASCADE",
             name=op.f("fk_receivable_reminders_company_id_companies"),
         ),
         sa.ForeignKeyConstraint(
