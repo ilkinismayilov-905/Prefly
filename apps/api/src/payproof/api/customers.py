@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Annotated, Self
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,8 +25,15 @@ from payproof.repositories.models import (
 )
 from payproof.schemas import detail as d
 from payproof.schemas.auth import UserRef
-from payproof.services import contract_reviews, customer_insight, requirements
+from payproof.services import (
+    contract_reviews,
+    contract_upload,
+    customer_insight,
+    files,
+    requirements,
+)
 from payproof.services import customers as customers_service
+from payproof.storage.s3 import Storage, get_storage
 
 router = APIRouter(tags=["customers"])
 Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
@@ -402,6 +409,41 @@ async def list_contracts(
             )
             for r in rows.all()
         ]
+    )
+
+
+@router.post("/customers/{customer_id}/contracts", status_code=201)
+async def upload_contract(
+    customer_id: uuid.UUID,
+    session: Session,
+    member: RuleKeeper,
+    storage: Annotated[Storage, Depends(get_storage)],
+    file: Annotated[UploadFile, File()],
+    effective_from: Annotated[dt.date, Form()],
+    effective_to: Annotated[dt.date | None, Form()] = None,
+) -> d.ContractVersion:
+    data = await file.read(files.MAX_BYTES + 1)
+    contract = await contract_upload.upload_contract(
+        session,
+        storage,
+        actor_id=member.user_id,
+        company_id=member.company_id,
+        customer_id=customer_id,
+        data=data,
+        filename=file.filename or "",
+        effective_from=effective_from,
+        effective_to=effective_to,
+    )
+    return d.ContractVersion(
+        id=contract.id,
+        version=contract.version,
+        status=contract.status,
+        effective_from=contract.effective_from,
+        effective_to=contract.effective_to,
+        sha256=contract.sha256,
+        filename=contract.filename,
+        content_type=contract.content_type,
+        created_at=contract.created_at,
     )
 
 
