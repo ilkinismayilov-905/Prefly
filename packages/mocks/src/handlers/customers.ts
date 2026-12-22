@@ -154,6 +154,27 @@ export const customerHandlers = (ctx: Ctx) => [
       return json({ items: [] });
     }),
   ),
+  // shortcut: the mock does not store the file or its review items; it answers the shape only
+  http.post(
+    "*/v1/customers/:customer_id/contracts",
+    route(ctx, ({ request, params }, db) => {
+      requirePermission(currentUser(db, request), "MANAGE_REQUIREMENTS");
+      find(db, params.customer_id);
+      return json(
+        {
+          id: params.customer_id,
+          version: 1,
+          status: "ACTIVE",
+          effective_from: "2026-01-01",
+          sha256: "0".repeat(64),
+          filename: "contract.pdf",
+          content_type: "application/pdf",
+          created_at: new Date(0).toISOString(),
+        },
+        201,
+      );
+    }),
+  ),
   http.get(
     "*/v1/customers/:customer_id/contract-reviews",
     route(ctx, ({ request, params }, db) => {
