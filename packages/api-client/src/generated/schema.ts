@@ -1537,6 +1537,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/receivable": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /** Receivable of an exported package with its ledger, balance and overdue days (VIEW) */
+        get: operations["getPackageReceivable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/packages/{package_id}/receivable/payments": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a payment against the receivable; refuses overpayment, wrong currency and a repeated reference (MANAGE_RECEIVABLES) */
+        post: operations["createReceivablePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivable-entries/{entry_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                entry_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append a reversal of a payment entry; each payment is reversed at most once (MANAGE_RECEIVABLES) */
+        post: operations["reverseReceivableEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contract-reviews/{review_id}/accept": {
         parameters: {
             query?: never;
@@ -2138,7 +2222,60 @@ export interface components {
          * @description Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
          * @enum {string}
          */
-        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE" | "MANAGE_COMPANY_POLICY" | "COMMENT" | "MODERATE_COMMENTS";
+        Permission: "VIEW" | "EDIT_PACKAGE" | "MANAGE_TASKS" | "MANAGE_REQUIREMENTS" | "MANAGE_CUSTOMERS" | "APPROVE_PACKAGE" | "EXPORT_PACKAGE" | "DELETE_PACKAGE" | "MANAGE_COMPANY_POLICY" | "COMMENT" | "MODERATE_COMMENTS" | "MANAGE_RECEIVABLES";
+        /** @description Append-only ledger line; a payment is never edited, only reversed. */
+        ReceivableEntry: {
+            id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            kind: "PAYMENT" | "REVERSAL";
+            amount: components["schemas"]["Decimal"];
+            currency: components["schemas"]["Currency"];
+            /** Format: date */
+            entry_date: string;
+            reference: string;
+            note?: string;
+            reverses_entry_id?: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Amount owed for an exported invoice; balance = amount − payments + reversals. */
+        Receivable: {
+            id: components["schemas"]["Uuid"];
+            package_id: components["schemas"]["Uuid"];
+            customer_id: components["schemas"]["Uuid"];
+            amount: components["schemas"]["Money"];
+            balance: components["schemas"]["Money"];
+            /** @enum {string} */
+            paid_state: "UNPAID" | "PARTIAL" | "PAID";
+            /**
+             * Format: date
+             * @description Invoice date (payment term basis)
+             */
+            basis_date?: string;
+            payment_term_days?: number;
+            /**
+             * Format: date
+             * @description Omitted while the basis or term is unknown
+             */
+            due_date?: string;
+            /** @description Omitted while the due date is unknown */
+            overdue_days?: number;
+            entries: components["schemas"]["ReceivableEntry"][];
+            /** Format: date-time */
+            opened_at: string;
+        };
+        RecordPayment: {
+            amount: components["schemas"]["Decimal"];
+            currency: components["schemas"]["Currency"];
+            /** Format: date */
+            entry_date: string;
+            reference: string;
+            note?: string;
+        };
+        ReverseEntry: {
+            reference: string;
+            note?: string;
+        };
         CompanyPolicy: {
             /** @description Separation of duties: the preparer and the current critical changer cannot approve */
             maker_checker: boolean;
@@ -6764,6 +6901,120 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPackageReceivable: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receivable */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivable"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createReceivablePayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPayment"];
+            };
+        };
+        responses: {
+            /** @description Recorded payment entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableEntry"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    reverseReceivableEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                entry_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseEntry"];
+            };
+        };
+        responses: {
+            /** @description Reversal entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableEntry"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     acceptContractReview: {

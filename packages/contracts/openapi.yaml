@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.23.0
+  version: 0.24.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2294,6 +2294,71 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/packages/{package_id}/receivable:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [receivables]
+      operationId: getPackageReceivable
+      summary: Receivable of an exported package with its ledger, balance and overdue days (VIEW)
+      responses:
+        "200":
+          description: Receivable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receivable" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/packages/{package_id}/receivable/payments:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    post:
+      tags: [receivables]
+      operationId: createReceivablePayment
+      summary: Record a payment against the receivable; refuses overpayment, wrong currency and a repeated reference (MANAGE_RECEIVABLES)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordPayment" }
+      responses:
+        "201":
+          description: Recorded payment entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceivableEntry" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/receivable-entries/{entry_id}/reverse:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - { name: entry_id, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    post:
+      tags: [receivables]
+      operationId: reverseReceivableEntry
+      summary: Append a reversal of a payment entry; each payment is reversed at most once (MANAGE_RECEIVABLES)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReverseEntry" }
+      responses:
+        "201":
+          description: Reversal entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceivableEntry" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/contract-reviews/{review_id}/accept:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3266,8 +3331,61 @@ components:
           MANAGE_COMPANY_POLICY,
           COMMENT,
           MODERATE_COMMENTS,
+          MANAGE_RECEIVABLES,
         ]
       description: Server-side permission matrix (docs/architecture/security.md); the UI only mirrors it.
+    ReceivableEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, amount, currency, entry_date, reference, created_at]
+      description: Append-only ledger line; a payment is never edited, only reversed.
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        kind: { type: string, enum: [PAYMENT, REVERSAL] }
+        amount: { $ref: "#/components/schemas/Decimal" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        entry_date: { type: string, format: date }
+        reference: { type: string, minLength: 1, maxLength: 100 }
+        note: { type: string, maxLength: 500 }
+        reverses_entry_id: { $ref: "#/components/schemas/Uuid" }
+        created_at: { type: string, format: date-time }
+    Receivable:
+      type: object
+      additionalProperties: false
+      required: [id, package_id, customer_id, amount, balance, paid_state, entries, opened_at]
+      description: Amount owed for an exported invoice; balance = amount − payments + reversals.
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        package_id: { $ref: "#/components/schemas/Uuid" }
+        customer_id: { $ref: "#/components/schemas/Uuid" }
+        amount: { $ref: "#/components/schemas/Money" }
+        balance: { $ref: "#/components/schemas/Money" }
+        paid_state: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        basis_date: { type: string, format: date, description: Invoice date (payment term basis) }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365 }
+        due_date:
+          { type: string, format: date, description: Omitted while the basis or term is unknown }
+        overdue_days:
+          { type: integer, minimum: 0, description: Omitted while the due date is unknown }
+        entries: { type: array, items: { $ref: "#/components/schemas/ReceivableEntry" } }
+        opened_at: { type: string, format: date-time }
+    RecordPayment:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, entry_date, reference]
+      properties:
+        amount: { $ref: "#/components/schemas/Decimal" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        entry_date: { type: string, format: date }
+        reference: { type: string, minLength: 1, maxLength: 100 }
+        note: { type: string, maxLength: 500 }
+    ReverseEntry:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 1, maxLength: 100 }
+        note: { type: string, maxLength: 500 }
     CompanyPolicy:
       type: object
       additionalProperties: false
