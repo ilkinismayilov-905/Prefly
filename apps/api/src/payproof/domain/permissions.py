@@ -17,6 +17,7 @@ class Permission(StrEnum):
     MANAGE_COMPANY_POLICY = "MANAGE_COMPANY_POLICY"  # maker-checker switch (B-38b)
     COMMENT = "COMMENT"  # write, edit and hide one's own internal comments (B-42)
     MODERATE_COMMENTS = "MODERATE_COMMENTS"  # hide anyone's comment, read hidden text (B-42)
+    MANAGE_RECEIVABLES = "MANAGE_RECEIVABLES"  # record payments and reversals (B-45a)
 
 
 _OPERATOR = frozenset(
@@ -44,6 +45,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.EXPORT_PACKAGE,
             Permission.COMMENT,
             Permission.MODERATE_COMMENTS,
+            Permission.MANAGE_RECEIVABLES,
         }
     ),
     Role.READONLY: frozenset({Permission.VIEW}),  # the auditor reads comments, never writes
@@ -53,6 +55,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.MANAGE_REQUIREMENTS,
         Permission.MANAGE_COMPANY_POLICY,
         Permission.MODERATE_COMMENTS,
+        Permission.MANAGE_RECEIVABLES,
     },
     Role.ASSIGNEE: frozenset(),  # ADR-0008: task assignee only, cannot sign in
 }

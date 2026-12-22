@@ -30,6 +30,7 @@ from payproof.repositories.models import (
     InvoicePackage,
     RequirementSet,
 )
+from payproof.services import receivables
 from payproof.services.audit import record
 from payproof.services.linking import locked_package
 from payproof.services.package_query import load_states
@@ -169,6 +170,17 @@ async def export(
     )  # fmt: skip
     session.add(rec)
     await session.flush()
+    if state.total is not None and pkg.currency:
+        await receivables.open_for_export(
+            session,
+            company_id=pkg.company_id,
+            package_id=pkg.id,
+            customer_id=pkg.customer_id,
+            currency=pkg.currency,
+            amount=state.total.amount,
+            basis_date=pkg.invoice_date,
+            payment_term_days=rs.payment_term_days,
+        )
     await record(
         session, actor_id=actor_id, action="export.created",
         message=f"v{pkg.version} · manifest: {', '.join(f['file_name'] for f in files)}",

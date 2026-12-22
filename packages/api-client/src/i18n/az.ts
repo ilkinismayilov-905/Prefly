@@ -66,6 +66,7 @@ export const permissionLabel = {
   MANAGE_COMPANY_POLICY: "Şirkətin nəzarət siyasətini dəyişmək",
   COMMENT: "Daxili şərh yazmaq",
   MODERATE_COMMENTS: "Şərhləri gizlətmək",
+  MANAGE_RECEIVABLES: "Ödənişləri və geri qaytarmaları qeyd etmək",
 } as const satisfies Record<S["Permission"], string>;
 
 export const ruleTitle = {

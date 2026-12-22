@@ -26,9 +26,16 @@ export const ROLE_PERMISSIONS: Record<User["role"], Permission[]> = {
     "EXPORT_PACKAGE",
     "COMMENT",
     "MODERATE_COMMENTS",
+    "MANAGE_RECEIVABLES",
   ],
   readonly: ["VIEW"],
-  admin: [...OPERATOR, "MANAGE_REQUIREMENTS", "MANAGE_COMPANY_POLICY", "MODERATE_COMMENTS"],
+  admin: [
+    ...OPERATOR,
+    "MANAGE_REQUIREMENTS",
+    "MANAGE_COMPANY_POLICY",
+    "MODERATE_COMMENTS",
+    "MANAGE_RECEIVABLES",
+  ],
   assignee: [],
 };
 

@@ -20,6 +20,7 @@ import { jobHandlers } from "./jobs";
 import type { Ctx } from "./http";
 import { listHandlers } from "./lists";
 import { readHandlers } from "./read";
+import { receivableHandlers } from "./receivables";
 import { reportHandlers } from "./report";
 import { reviewHandlers } from "./review";
 import { settingsHandlers } from "./settings";
@@ -70,6 +71,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ...adminHandlers(ctx),
     ...settingsHandlers(ctx),
     ...customerHandlers(ctx),
+    ...receivableHandlers(ctx),
     ...eventHandlers(ctx, options.heartbeatMs ?? 15_000),
   ];
   return {
