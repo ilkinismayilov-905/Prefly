@@ -71,3 +71,28 @@ class ReceivableEntry(TenantEntity, Base):
     reverses_entry_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
     created_by: Mapped[uuid.UUID] = mapped_column()
     created_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(True), server_default=sa.func.now())
+
+
+class ReceivableReminder(TenantEntity, Base):
+    __tablename__ = "receivable_reminders"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["receivable_id", "company_id"],
+            ["receivables.id", "receivables.company_id"],
+            ondelete="CASCADE",
+        ),
+        sa.CheckConstraint("status IN ('PLANNED', 'CANCELLED', 'SENT')", name="status_known"),
+        sa.UniqueConstraint("idempotency_key", name="uq_receivable_reminders_idempotency_key"),
+        sa.UniqueConstraint(
+            "company_id",
+            "receivable_id",
+            "reminder_date",
+            name="uq_receivable_reminders_company_id_receivable_id_reminder_date",
+        ),
+    )
+
+    receivable_id: Mapped[uuid.UUID] = mapped_column()
+    reminder_date: Mapped[dt.date] = mapped_column(sa.Date)
+    idempotency_key: Mapped[str] = mapped_column(sa.Text)
+    status: Mapped[str] = mapped_column(sa.Text)
+    created_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(True), server_default=sa.func.now())
