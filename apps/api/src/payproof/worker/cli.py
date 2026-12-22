@@ -22,6 +22,10 @@ from payproof.worker.inbound import INBOUND_PROCESS_JOB, inbound_process_handler
 from payproof.worker.inbound_purge import INBOUND_RAW_PURGE_JOB, inbound_raw_purge_handler
 from payproof.worker.intake import purge_handler
 from payproof.worker.queue import PostgresQueue
+from payproof.worker.receivable_reminders import (
+    RECEIVABLE_REMINDERS_JOB,
+    receivable_reminders_handler,
+)
 from payproof.worker.runner import Handler, run_once
 
 log = logging.getLogger(__name__)
@@ -41,6 +45,7 @@ def handlers() -> dict[str, Handler]:
         IMPORT_PURGE_JOB: import_purge_handler(storage),  # expired import batches (B-40b)
         INBOUND_PROCESS_JOB: inbound_process_handler(storage),
         INBOUND_RAW_PURGE_JOB: inbound_raw_purge_handler(storage),  # raw .eml retention (B-43b)
+        RECEIVABLE_REMINDERS_JOB: receivable_reminders_handler(),  # B-45b reminder job
     }
 
 
