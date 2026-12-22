@@ -30,6 +30,8 @@ def upgrade() -> None:
         sa.Column("payment_term_days", sa.Integer(), nullable=True),
         sa.Column("due_date", sa.Date(), nullable=True),
         sa.Column("opened_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint("amount > 0", name=op.f("ck_receivables_amount_positive")),
         sa.ForeignKeyConstraint(
             ["company_id"], ["companies.id"], name=op.f("fk_receivables_company_id_companies")
@@ -63,6 +65,7 @@ def upgrade() -> None:
         sa.Column("reverses_entry_id", sa.Uuid(), nullable=True),
         sa.Column("created_by", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint(
             "kind IN ('PAYMENT', 'REVERSAL')", name=op.f("ck_receivable_entries_kind_known")
         ),
