@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from coordinator import blocked
+from coordinator import ROOT, blocked
 
 HAIKU = "claude-haiku-5-5"
 
@@ -21,10 +21,30 @@ class RoleTest(unittest.TestCase):
         for tool in ("Read", "Grep", "Agent", "TaskOutput"):
             self.assertFalse(blocked({"model": HAIKU, "tool_name": tool}))
 
-    def check(self, commands, expected):
+    def check(self, commands, expected, cwd=ROOT):
         for command in commands:
-            event = {"model": HAIKU, "tool_name": "Bash", "tool_input": {"command": command}}
+            event = {"model": HAIKU, "tool_name": "Bash", "cwd": str(cwd),
+                     "tool_input": {"command": command}}
             self.assertEqual(blocked(event), expected, command)
+
+    def test_recover_after_api_and_web_checks(self):
+        for subdir in ("apps/api", "apps/web"):
+            self.check(["pwd", f'cd "{ROOT}"', "cd ../.."], False, ROOT / subdir)
+            self.check(["cd ..", "cd ../../..", "cd /tmp", "cd -", "cd ../.. && git status",
+                        f"cd {ROOT}; touch x", f"cd {ROOT} > file"], True, ROOT / subdir)
+        self.check(["cd ../.."], True, ROOT)
+        self.check(["cd .."], True, ROOT.parent)
+
+    def test_checks_without_mutating_shell_cwd(self):
+        prefix = "uv run --directory apps/api --no-sync "
+        self.check([prefix + "pytest --noconftest -p no:cacheprovider -q tests/domain/test_receivables.py",
+                    prefix + "ruff format --check src", prefix + "ruff check tests",
+                    prefix + "mypy src", "grep -E 'balance|overdue' file",
+                    "python3 -B .claude/antigravity/route.py dispatch critical --revise --write apps/api/test.py --task fix"], False)
+        self.check([prefix + "ruff format src", prefix + "ruff check --fix",
+                    prefix + "python -c pass", prefix + "pytest | tee file",
+                    "uv run --directory /tmp pytest", "uv run --directory apps/api/.. pytest",
+                    "grep balance file | tee output", "cd /tmp && uv run pytest"], True)
 
     def test_no_manual_patches(self):
         self.check(["cat > code.py", "echo x>>test.ts", "sed -i x src", "tee test.py",

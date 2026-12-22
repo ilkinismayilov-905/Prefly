@@ -3,7 +3,9 @@ import json
 import re
 import shlex
 import sys
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 ROUTE = ["python3", "-B", ".claude/antigravity/route.py"]
 READ = {"pwd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "sleep", "which"}
 GIT = {"status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "fetch",
@@ -12,7 +14,19 @@ CHECKS = {"test", "test:unit", "test:e2e", "lint", "typecheck", "format:check",
           "fixtures:check", "contracts:lint", "build"}
 
 
-def command_ok(command):
+def return_to_root(words, cwd):
+    """Only a standalone return to this checkout. Never allow a second command."""
+    if len(words) != 2:
+        return False
+    if words[1] == str(ROOT):
+        return True
+    if not cwd or not Path(cwd).is_absolute() or not re.fullmatch(r"\.\.(?:/\.\.)*", words[1]):
+        return False
+    here = Path(cwd)
+    return here.resolve() == here and (here / words[1]).resolve() == ROOT
+
+
+def command_ok(command, cwd=None):
     # Use one simple command. Never try to parse arbitrary shell programs.
     if not command or any(c in command for c in "$`\r\n\\"):
         return False
@@ -20,6 +34,8 @@ def command_ok(command):
     lexer.whitespace_split = True
     lexer.commenters = ""
     words = list(lexer)
+    if words[:1] == ["cd"] and len(words) == 2:
+        return return_to_root(words, cwd)
     if words[:3] in (["cd", "apps/api", "&&"], ["cd", "apps/web", "&&"]):
         words = words[3:]
     if not words or any(re.fullmatch(r"[();<>|&]+", w) for w in words):
@@ -58,6 +74,10 @@ def command_ok(command):
                 or words[1:2] == ["run"] and words[2:3] in (["view"], ["list"], ["watch"]))
     if words[:2] == ["uv", "run"]:
         args = words[2:]
+        # uv changes only its child process's directory, so the next dispatch
+        # can still use the root-relative router. Never pass arbitrary paths.
+        if args[:2] == ["--directory", "apps/api"]:
+            args = args[2:]
         while args and args[0] in ("--locked", "--frozen", "--offline", "--no-sync"):
             args = args[1:]
         return (args[:1] in (["pytest"], ["mypy"]) or args[:2] == ["ruff", "check"]
@@ -82,7 +102,7 @@ def blocked(event):
         return False
     tool = event.get("tool_name")
     if tool == "Bash":
-        return not command_ok(event["tool_input"]["command"])
+        return not command_ok(event["tool_input"]["command"], event.get("cwd"))
     return tool not in {"Read", "Grep", "Glob", "Agent", "Task", "TaskCreate", "TaskUpdate",
                         "TaskGet", "TaskList", "TaskOutput", "TaskStop", "TodoWrite",
                         "ToolSearch", "Skill", "EnterPlanMode", "ExitPlanMode", "Sleep"}
@@ -94,7 +114,9 @@ if __name__ == "__main__":
             sys.exit(0)
     except (KeyError, AttributeError, ValueError, TypeError):
         pass
-    print("Prefly: coordination only. Delegate all edits to Antigravity. Use one simple "
-          "check, Git or CI command per call. See .claude/antigravity/policy.md. "
+    print("Prefly: coordination only. Delegate all edits to Antigravity. "
+          "Use pwd, then a standalone cd to the absolute repository root if needed. "
+          "From root use uv run --directory apps/api --no-sync pytest or "
+          "python3 -B .claude/antigravity/route.py dispatch. One command per call. "
           "Only confirmed quota exhaustion permits Sonnet or Opus workers.", file=sys.stderr)
     sys.exit(2)
