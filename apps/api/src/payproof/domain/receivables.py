@@ -118,3 +118,37 @@ def check_reversal(original: Entry, already_reversed: bool) -> None:
         raise ReceivableRuleError("NOT_PAYMENT", "Only PAYMENT entries can be reversed")
     if already_reversed:
         raise ReceivableRuleError("ALREADY_REVERSED", "Payment entry is already reversed")
+
+
+def outstanding_balance(amount: Decimal, payments: Iterable[tuple[Any, Decimal]]) -> Decimal:
+    total = _quantize(amount)
+    seen: set[Any] = set()
+    for reference, payment_amount in payments:
+        amt = _quantize(payment_amount)
+        if reference in seen:
+            continue
+        seen.add(reference)
+        total -= amt
+    return total.quantize(CENT)
+
+
+def days_overdue(due_date: date | None, today: date) -> int | None:
+    if due_date is None:
+        return None
+    if today <= due_date:
+        return 0
+    return (today - due_date).days
+
+
+def aging_bucket(days_overdue: int | None, due_date_known: bool = True) -> str:
+    if not due_date_known or days_overdue is None:
+        return "UNKNOWN"
+    if days_overdue <= 0:
+        return "CURRENT"
+    if days_overdue <= 30:
+        return "1-30"
+    if days_overdue <= 60:
+        return "31-60"
+    if days_overdue <= 90:
+        return "61-90"
+    return "90+"
