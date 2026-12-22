@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.repositories.base import bind_tenant
@@ -58,7 +59,7 @@ async def _pay(
     return entry.id
 
 
-async def _reminder_jobs(db: AsyncSession, company_id: uuid.UUID) -> list[Mapping[str, Any]]:
+async def _reminder_jobs(db: AsyncSession, company_id: uuid.UUID) -> list[RowMapping]:
     result = await db.execute(
         text("SELECT * FROM jobs WHERE company_id = :company_id AND kind = :kind"),
         {"company_id": company_id, "kind": REMINDER_KIND},
@@ -66,14 +67,14 @@ async def _reminder_jobs(db: AsyncSession, company_id: uuid.UUID) -> list[Mappin
     return list(result.mappings().all())
 
 
-def _payload(row: Mapping[str, Any]) -> dict[str, Any]:
+def _payload(row: RowMapping) -> dict[str, Any]:
     raw = row["payload"]
     parsed = json.loads(raw) if isinstance(raw, str) else raw
     assert isinstance(parsed, Mapping)
     return {str(k): v for k, v in parsed.items()}
 
 
-def _receivable_id(row: Mapping[str, Any]) -> str | None:
+def _receivable_id(row: RowMapping) -> str | None:
     value = _payload(row).get("receivable_id")
     if value is None:
         value = row.get("receivable_id")
