@@ -36,7 +36,7 @@ if mode == "probe":
     sys.exit(0)
 path = Path("apps/web/src/login.ts")
 if mode != "read":
-    path.write_text("new\n" * (201 if mode == "big" else 1))
+    path.write_text("fixed\n" if mode == "fix" else "new\n" * (201 if mode == "big" else 1))
 if mode == "extra":
     Path("unassigned.ts").write_text("x\n")
 if mode == "symlink":
@@ -97,6 +97,37 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(self.dispatch("ok")["lines"], 2)
         self.assertEqual(self.file.read_text(), "new\n")
         self.assertEqual(self.dispatch("ok", 21)["status"], "blocked")
+
+    def revise(self, code=0):
+        return self.invoke("fix", "dispatch", "web", "--write", "apps/web/src/login.ts",
+                           "--revise", "--task", "repair failing case", code=code)
+
+    def test_worker_revision(self):
+        self.dispatch("ok")
+        self.assertEqual(self.revise()["status"], "applied")
+        self.assertEqual(self.file.read_text(), "fixed\n")
+
+    def test_worker_revision_new_file(self):
+        self.file.unlink()
+        self.git("add", "-u")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "commit", "-qm", "remove fixture")
+        self.dispatch("ok")
+        self.assertEqual(self.revise()["status"], "applied")
+        self.assertEqual(self.file.read_text(), "fixed\n")
+
+    def test_revision_preserves_other_work(self):
+        self.dispatch("ok")
+        self.git("switch", "-c", "feat/other")
+        self.revise(21)
+        self.git("switch", "-")
+        self.file.write_text("user edit\n")
+        self.revise(21)
+        self.assertEqual(self.file.read_text(), "user edit\n")
+        self.file.write_text("new\n")
+        self.git("add", "apps")
+        self.revise(21)
+        self.assertEqual(self.file.read_text(), "new\n")
 
     def test_create(self):
         self.file.unlink()

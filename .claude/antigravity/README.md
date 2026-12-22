@@ -2,6 +2,12 @@
 
 **Əsas seçim** Mac-da aşağıdakı skriptlə Haiku və Prefly qaydaları əsasında `/goal` sessiyası aç. Brauzerdən idarə etmək üçün Remote Control-u seç. Claude və Antigravity eyni maşında işləyir. Mac açıq və internetə bağlı qalmalıdır. Eyni işi ikinci Claude Cloud sessiyasında başlatma.
 
+## Haiku-nun rolu
+
+Haiku planlaşdırır, tapşırıq verir, nəticəni yoxlayır və Git əməliyyatlarını aparır. Testləri də, kiçik düzəlişləri də icraçı yazır. Uğursuz testdən sonra eyni faylı `dispatch` əmrinə `--revise` ilə ver. Bu seçim yalnız həmin branch və HEAD-də routerin tətbiq etdiyi, sonra dəyişdirilməmiş və stage edilməmiş nəticəni qəbul edir.
+
+Claude Code 2.1.345+ istifadə et. `start.sh` sessiya boyu, `/prefly-agy` isə əmrin qüvvədə olduğu müddətdə alət çağırışlarını yoxlayır. Model məlum olmayanda da məhdudiyyət tətbiq edilir. Qayda birbaşa redaktələri və icazəli siyahıdan kənar Bash əmrlərini bloklayır. Bu yoxlama OS səviyyəsində izolyasiya vermir. Əvvəldən açıq sessiyada təkcə `/goal` yazmaq yoxlamanı yükləmir. Yenilənmiş nüsxədə bir aktiv koordinator saxla.
+
 ## Mac-da ilk işə salma
 
 Əvvəlki sessiyanın son addımı və PR-ı saxladığını yoxla. Terminalda bu əmrləri çalışdır. Artıq ayrıca təmiz nüsxən varsa, birbaşa həmin qovluqdan son əmri işə sal.
@@ -22,7 +28,7 @@ bash .claude/antigravity/start.sh --remote
 İş yarımçıq dayanıbsa, həmin Claude Code sessiyasında `/goal` ilə vəziyyəti yoxla. Aktiv hədəf yoxdursa, aşağıdakı bir sətri Claude Code-a göndər. İkinci koordinator açma.
 
 ```text
-/goal Follow .claude/commands/prefly-agy.md in this session, Haiku coordinating Antigravity first. Finish the Prefly master plan through Stage 16. Use the earliest unmet acceptance criterion, including gaps in closed stages. Complete one small tested slice at a time, decide in-scope choices autonomously and continue after merges. Size or stage boundaries alone never block work. Show merged PRs, required CI results, verified acceptance evidence and updated progress through I-46c. Respect stop requests, permissions and all plan safeguards. If no eligible work remains due to a concrete external blocker, report evidence and the resume point without claiming completion.
+/goal Follow .claude/commands/prefly-agy.md in this session, Haiku coordinating only. Delegate every edit including tests and fixes to Antigravity first. Haiku never writes code. Finish the Prefly master plan through Stage 16. Use the earliest unmet acceptance criterion, including gaps in closed stages. Complete one small tested slice at a time, decide in-scope choices autonomously and continue after merges. Size or stage boundaries alone never block work. Show merged PRs, required CI results, verified acceptance evidence and updated progress through I-46c. Respect stop requests, permissions and all plan safeguards. If no eligible work remains due to a concrete external blocker, report evidence and the resume point without claiming completion.
 ```
 
 [`/goal`](https://code.claude.com/docs/en/goal) hər cavabdan sonra nəticəni qiymətləndirir və əlavə token sərf edir. İcazə rejimini dəyişmir. Təkcə `/prefly-agy` yazmaq hədəfi aktivləşdirmir. Hədəf mümkün sayılmadıqda və ya müdaxilə tələb edən xətada silinə bilər. Hədəfi ləğv etmək üçün `/goal clear` yaz.
@@ -52,4 +58,4 @@ Seçimlər layihə üçün müəyyən olunub. Real seçim `agy models` siyahıs�
 - `python3 -B .claude/antigravity/route.py doctor` model siyahısını yoxlayır. Real cavab sınağı üçün `python3 -B .claude/antigravity/route.py probe small` bir qısa sorğu sərf edir.
 - Təsdiqlənmiş kvota xətasında router çıxış kodu 20 qaytarır. Haiku həmin tapşırığı Sonnet və ya Opus 5.5-ə ötürür. Claude avtomatik davamı Agent alətinə və hesab icazələrinə bağlıdır. Lokal iş nüsxəsi altı saat təkrar Google sorğularını saxlayır. Bu, Google-un kvota yenilənmə vaxtı deyil. Kvota bərpa olunandan sonra `python3 -B .claude/antigravity/route.py reset` ilə yalnız lokal gözləməni sil və yeni sessiya aç.
 - Kod 21 giriş, alət, format və ya digər xətadır. Xətanın səbəbini düzəlt. Qeyri-müəyyən 429 avtomatik ödənişli keçid yaratmır.
-- Offline yoxlama üçün `python3 -B .claude/antigravity/test_route.py` istifadə et. [İcra qaydaları](policy.md), [Google CLI](https://antigravity.google/docs/cli/headless/), [Remote Control](https://code.claude.com/docs/en/remote-control).
+- Offline yoxlama üçün `python3 -B -m unittest discover -s .claude/antigravity` istifadə et. [İcra qaydaları](policy.md), [Google CLI](https://antigravity.google/docs/cli/headless/), [Remote Control](https://code.claude.com/docs/en/remote-control).

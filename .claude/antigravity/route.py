@@ -21,6 +21,7 @@ def run():
     p.add_argument("kind", nargs="?", choices=ROUTES)
     p.add_argument("--read", action="append", default=[])
     p.add_argument("--write", action="append", default=[])
+    p.add_argument("--revise", action="store_true", help="rework exact unstaged worker output")
     p.add_argument("--task", help="brief, no secrets")
     args = p.parse_args()
     if git("rev-parse", "--show-prefix") != "":
@@ -60,7 +61,7 @@ def run():
                     raise Blocked("unexpected probe response")
             emit(status="probe_ok", requested_model=model)
         else:
-            emit(requested_model=model, **execute(model, args.task, args.read, args.write))
+            emit(requested_model=model, **execute(model, args.task, args.read, args.write, args.revise))
         return 0
     except Exhausted:
         if not cooling:

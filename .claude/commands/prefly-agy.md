@@ -2,9 +2,19 @@
 description: Resume Prefly with Haiku dispatch, Google Antigravity workers and Claude fallback on confirmed quota exhaustion.
 model: haiku
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: ".*"
+      hooks:
+        - type: command
+          command: 'python3 -I -B "$CLAUDE_PROJECT_DIR/.claude/antigravity/coordinator.py"'
+          onFailure: block
+          timeout: 10
 ---
 
 Resume the Prefly master plan now using the Antigravity-first policy below. Keep the active coordinator on Haiku. This command overrides the older model preferences in prefly-start, prefly-swarm, the roadmap and the plan only for this run. It preserves their acceptance, commit, PR, CI and safety requirements. Never start a second coordinator.
+
+Haiku only coordinates. Never write or patch code, tests, docs, configuration or fixes, even after failed dispatches. Use the worker and revision protocol in policy.md. Pass requirements and failed checks in prose without authoring a patch. Reapply this rule on every resume and compaction.
 
 Apply “Avtonom qərarlar” in docs/prompts/Prefly-Claude-Master-Plan.md on launch, resume and after context compaction. Decide in-scope product, UX and engineering choices yourself without AskUserQuestion or a confirmation pause. Test and record the choice, then continue through Stage 16. Preserve mandatory approvals and safety gates.
 
