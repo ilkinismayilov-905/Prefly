@@ -1501,7 +1501,8 @@ export interface paths {
         /** Contract document versions of a customer, newest first (VIEW) */
         get: operations["listCustomerContracts"];
         put?: never;
-        post?: never;
+        /** Upload a contract PDF as a new version; clause review items are recorded (MANAGE_REQUIREMENTS) */
+        post: operations["uploadCustomerContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6674,6 +6675,59 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    uploadCustomerContract: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customer_id: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description PDF with a text layer, ≤ 20 MB, ≤ 50 pages */
+                    file: Blob;
+                    /** Format: date */
+                    effective_from: string;
+                    /**
+                     * Format: date
+                     * @description Must be after effective_from
+                     */
+                    effective_to?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored contract version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractVersion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["FileTooLarge"];
+            415: components["responses"]["UnsupportedFileType"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listContractReviews: {
