@@ -60,6 +60,8 @@ async def _enqueue(db: AsyncSession, company_id: uuid.UUID, payload: dict[str, A
 async def test_positive_balance_plans_reminders_once(db: AsyncSession) -> None:
     """A positive balance with a due date plans reminders; re-running plans zero."""
     sessions, company_id, receivable_id = await _setup(db)
+    handlers = {RECEIVABLE_REMINDERS_JOB: receivable_reminders_handler()}
+    assert await run_once(sessions, queue, handlers) is True
     payload: dict[str, Any] = {
         "receivable_id": str(receivable_id),
         "balance": "1500.00",
@@ -67,7 +69,6 @@ async def test_positive_balance_plans_reminders_once(db: AsyncSession) -> None:
         "company_timezone": "Asia/Baku",
         "today": "2026-05-04",
     }
-    handlers = {RECEIVABLE_REMINDERS_JOB: receivable_reminders_handler()}
 
     first = await _enqueue(db, company_id, payload)
     assert await run_once(sessions, queue, handlers)
@@ -89,6 +90,7 @@ async def test_zero_balance_cancels_planned_reminders(db: AsyncSession) -> None:
     sessions, company_id, rec_id = await _setup(db)
     receivable_id = str(rec_id)
     handlers = {RECEIVABLE_REMINDERS_JOB: receivable_reminders_handler()}
+    assert await run_once(sessions, queue, handlers) is True
 
     plan_job = await _enqueue(
         db,
