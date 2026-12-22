@@ -114,9 +114,7 @@ async def test_cancel_for_another_company_changes_no_rows(db: AsyncSession) -> N
     t, rec = await _open(db)
     planned = await _plan(db, t.company.id, rec.id)
     assert len(planned) >= 1
-    expected = sorted(
-        (row.reminder_date, row.idempotency_key, row.status) for row in planned
-    )
+    expected = sorted((row.reminder_date, row.idempotency_key, row.status) for row in planned)
 
     other_company_id = uuid.uuid4()
     cancelled_count = await reminders_svc.cancel_for_receivable(
@@ -127,7 +125,5 @@ async def test_cancel_for_another_company_changes_no_rows(db: AsyncSession) -> N
     assert cancelled_count == 0
 
     rows = await _fetch_reminders(db, t.company.id, rec.id)
-    assert [
-        (row.reminder_date, row.idempotency_key, row.status) for row in rows
-    ] == expected
+    assert [(row.reminder_date, row.idempotency_key, row.status) for row in rows] == expected
     assert all(row.status == reminders_svc.STATUS_PLANNED for row in rows)
