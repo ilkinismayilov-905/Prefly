@@ -25,6 +25,7 @@ from payproof.api import (
     notifications,
     package_writes,
     packages,
+    receivables,
     review,
     tasks,
 )
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(comments.router, prefix="/v1")
     app.include_router(inbox.router, prefix="/v1")
     app.include_router(package_writes.router, prefix="/v1")
+    app.include_router(receivables.router, prefix="/v1")
     app.include_router(events.router, prefix="/v1")
     return app
 
