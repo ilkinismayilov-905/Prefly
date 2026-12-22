@@ -1,6 +1,7 @@
 """Integration tests for contract PDF upload, versioning, and review routing."""
 
 import datetime as dt
+import uuid
 
 import pymupdf
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from payproof.core.errors import Conflict, InvalidInput, UnsupportedFileType
 from payproof.repositories.base import bind_tenant
-from payproof.repositories.models import AuditEvent, ContractReviewItem
+from payproof.repositories.models import AuditEvent, ContractReviewItem, CustomerContract
 from payproof.services.contract_upload import upload_contract
 from tests.integration.factories import make_tenant
 
@@ -33,23 +34,31 @@ class FakeStorage:
 
 
 def _pdf(*pages: str) -> bytes:
-    doc = pymupdf.open()
+    doc = pymupdf.open()  # type: ignore[no-untyped-call]
     try:
         for text in pages:
             doc.new_page().insert_text((72, 72), text)
-        return doc.tobytes()
+        return bytes(doc.tobytes())  # type: ignore[no-untyped-call]
     finally:
-        doc.close()
+        doc.close()  # type: ignore[no-untyped-call]
 
 
-async def _ctx(db):
+async def _ctx(db: AsyncSession) -> dict[str, uuid.UUID]:
     t = await make_tenant(db)
     bind_tenant(db, t.company.id)
     return {"actor_id": t.user.id, "company_id": t.company.id, "customer_id": t.customer.id}
 
 
-def _up(db, storage, ctx, data, name="c.pdf", eff_from=EFF_FROM, eff_to=EFF_TO):
-    return upload_contract(
+async def _up(
+    db: AsyncSession,
+    storage: FakeStorage,
+    ctx: dict[str, uuid.UUID],
+    data: bytes,
+    name: str = "c.pdf",
+    eff_from: dt.date = EFF_FROM,
+    eff_to: dt.date | None = EFF_TO,
+) -> CustomerContract:
+    return await upload_contract(
         db,
         storage,
         **ctx,
