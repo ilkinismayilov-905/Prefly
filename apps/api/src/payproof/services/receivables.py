@@ -148,3 +148,118 @@ async def open_for_export(
             return existing
         raise
     return rec
+
+
+async def record_payment(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    company_id: uuid.UUID,
+    receivable_id: uuid.UUID,
+    amount: Decimal,
+    currency: str,
+    entry_date: dt.date,
+    reference: str,
+    note: str | None = None,
+) -> ReceivableEntry:
+    """Record a payment entry against a receivable under FOR UPDATE lock."""
+    if not isinstance(amount, Decimal):
+        raise TypeError("Money amount must be Decimal, never float")
+    ref, clean_note = _clean_ref_note(reference, note)
+    rec, entries = await _lock_and_load(session, company_id, receivable_id)
+    if any(e.kind == domain.EntryKind.PAYMENT and e.reference == ref for e in entries):
+        raise Conflict(_DUP_MSG, {"reason": "DUPLICATE_REFERENCE", "reference": ref})
+    bal = domain.balance(rec.amount, (domain.Entry(e.kind, e.amount, e.id) for e in entries))
+    try:
+        domain.check_payment(amount, currency, rec.currency, bal)
+    except domain.ReceivableRuleError as exc:
+        raise _map_rule_error(exc) from exc
+    entry = ReceivableEntry(
+        company_id=company_id,
+        receivable_id=rec.id,
+        kind=domain.EntryKind.PAYMENT.value,
+        amount=amount.quantize(domain.CENT),
+        currency=currency,
+        entry_date=entry_date,
+        reference=ref,
+        note=clean_note,
+        reverses_entry_id=None,
+        created_by=actor_id,
+    )
+    await record(
+        session, actor_id=actor_id, action="receivable.payment_recorded",
+        message="Receivable payment recorded", object_type="receivable", object_id=rec.id,
+        detail={"reference": ref, "amount": str(entry.amount), "currency": currency},
+        company_id=company_id,
+    )  # fmt: skip
+    return await _commit_entry(session, entry, ref)
+
+
+async def reverse_entry(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    company_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    reference: str,
+    note: str | None = None,
+) -> ReceivableEntry:
+    """Append a REVERSAL entry for an existing payment under FOR UPDATE lock."""
+    ref, clean_note = _clean_ref_note(reference, note)
+    orig_stmt = select(ReceivableEntry).where(
+        ReceivableEntry.id == entry_id, ReceivableEntry.company_id == company_id
+    )
+    if (orig := await session.scalar(orig_stmt)) is None:
+        raise NotFound
+    rec, entries = await _lock_and_load(session, company_id, orig.receivable_id)
+    already_reversed = any(e.reverses_entry_id == orig.id for e in entries)
+    try:
+        domain.check_reversal(domain.Entry(orig.kind, orig.amount, orig.id), already_reversed)
+    except domain.ReceivableRuleError as exc:
+        raise _map_rule_error(exc) from exc
+    if any(e.kind == domain.EntryKind.REVERSAL and e.reference == ref for e in entries):
+        raise Conflict(_DUP_MSG, {"reason": "DUPLICATE_REFERENCE", "reference": ref})
+    rev = ReceivableEntry(
+        company_id=company_id,
+        receivable_id=rec.id,
+        kind=domain.EntryKind.REVERSAL.value,
+        amount=orig.amount.quantize(domain.CENT),
+        currency=orig.currency,
+        entry_date=dt.datetime.now(dt.UTC).date(),
+        reference=ref,
+        note=clean_note,
+        reverses_entry_id=orig.id,
+        created_by=actor_id,
+    )
+    await record(
+        session, actor_id=actor_id, action="receivable.reversed",
+        message="Receivable payment reversed", object_type="receivable", object_id=rec.id,
+        detail={"reference": ref, "reverses_entry_id": str(orig.id), "amount": str(rev.amount)},
+        company_id=company_id,
+    )  # fmt: skip
+    return await _commit_entry(session, rev, ref)
+
+
+async def get_view(
+    session: AsyncSession,
+    *,
+    company_id: uuid.UUID,
+    package_id: uuid.UUID,
+    today: dt.date | None = None,
+) -> ReceivableView | None:
+    """Return a package's receivable, entries, balance, paid state, and overdue days."""
+    stmt = select(Receivable).where(
+        Receivable.company_id == company_id, Receivable.package_id == package_id
+    )
+    if (rec := await session.scalar(stmt)) is None:
+        return None
+    entries = await _load_entries(session, company_id, rec.id)
+    bal = domain.balance(rec.amount, (domain.Entry(e.kind, e.amount, e.id) for e in entries))
+    as_of = today if today is not None else dt.datetime.now(dt.UTC).date()
+    return ReceivableView(
+        receivable=rec,
+        entries=entries,
+        balance=bal,
+        paid_state=domain.paid_state(rec.amount, bal),
+        overdue_days=domain.overdue_days(rec.due_date, bal, as_of),
+    )
