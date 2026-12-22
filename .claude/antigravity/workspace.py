@@ -1,5 +1,6 @@
 """Transfer a bounded source slice. Never give the worker a checkout or Git credentials."""
 import difflib
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -33,7 +34,13 @@ def read_text(path):
     return data
 
 
-def snapshot(name, writable):
+def receipt(name, data, branch, head):
+    # Store only an opaque identifier in this worktree's Git directory.
+    digest = hashlib.sha256("\0".join([branch, head, name, data]).encode()).hexdigest()
+    return Path(git("rev-parse", "--git-path", "prefly-agy-patch-" + digest))
+
+
+def snapshot(name, writable, revision=None):
     path = Path(name)
     if (not SAFE.fullmatch(name) or str(path) != name or path.suffix not in TYPES
             or any(part.startswith(".") for part in path.parts)
@@ -42,6 +49,11 @@ def snapshot(name, writable):
             or path.resolve() != Path.cwd() / name or path.is_symlink()):
         raise Blocked("unsafe or unsupported path")
     if git("status", "--porcelain", "--untracked-files=all", "--", name):
+        if revision and path.is_file() and not git("diff", "--cached", "--name-only", "--", name):
+            data = read_text(path)
+            marker = receipt(name, data, *revision)
+            if marker.is_file() and not marker.is_symlink():
+                return data
         raise Blocked("assigned path has local changes")
     if path.exists():
         git("ls-files", "--error-unmatch", "--", name)
@@ -62,7 +74,7 @@ def patch_for(name, old, new):
     return "".join(lines), sum(line.startswith(("+", "-")) for line in lines[2:])
 
 
-def execute(model, task, reads, writes):
+def execute(model, task, reads, writes, revise=False):
     names = reads + writes
     if not 1 <= len(names) <= 14 or len(set(names)) != len(names):
         raise Blocked("supply 1-14 distinct paths")
@@ -72,7 +84,8 @@ def execute(model, task, reads, writes):
     branch = git("branch", "--show-current")
     if writes and not branch.startswith(("feat/", "contract/", "fix/")):
         raise Blocked("write only on an owned step branch")
-    original = {n: snapshot(n, n in writes) for n in names}
+    revision = (branch, start) if revise and writes else None
+    original = {n: snapshot(n, n in writes, revision) for n in names}
     if sum(len(v or "") for v in original.values()) > 180_000:
         raise Blocked("narrow the source selection")
     prompt = (
@@ -114,9 +127,18 @@ def execute(model, task, reads, writes):
             raise Blocked("empty or oversized patch, divide the task")
         if branch != git("branch", "--show-current") or start != git("rev-parse", "HEAD"):
             raise Blocked("branch changed while worker was active")
-        if any(snapshot(n, n in writes) != original[n] for n in names):
+        if any(snapshot(n, n in writes, revision) != original[n] for n in names):
             raise Blocked("source changed while worker was active")
         patch = "".join(patches)
         git("apply", "--check", "--whitespace=error", "-", source=patch)
+        markers = [receipt(n, read_text(tmp / n), branch, start) for n in changed]
         git("apply", "--whitespace=error", "-", source=patch)
+        for marker in markers:
+            try:
+                marker.touch(mode=0o600, exist_ok=False)
+            except FileExistsError:
+                pass
+            except OSError:
+                return {"status": "applied", "paths": changed, "lines": count,
+                        "warning": "cannot record worker output for revision"}
         return {"status": "applied", "paths": changed, "lines": count}
