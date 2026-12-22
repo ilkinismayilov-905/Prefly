@@ -18,6 +18,7 @@ MATRIX = {
     P.MANAGE_COMPANY_POLICY: "✕✕✕✓✕",  # maker-checker switch (B-38b): admin only
     P.COMMENT: "✓✓✕✓✕",  # B-42: internal comments; the auditor only reads them
     P.MODERATE_COMMENTS: "✕✓✕✓✕",  # B-42: hide anyone's comment, read hidden text
+    P.MANAGE_RECEIVABLES: "✕✓✕✓✕",  # B-45a: approver and admin record payments and reversals
 }
 ROLES = [Role.OPERATOR, Role.APPROVER, Role.READONLY, Role.ADMIN, Role.ASSIGNEE]
 
