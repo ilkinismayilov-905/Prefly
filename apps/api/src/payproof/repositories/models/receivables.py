@@ -15,9 +15,6 @@ class Receivable(TenantEntity, Base):
             ["package_id", "company_id"],
             ["invoice_packages.id", "invoice_packages.company_id"],
         ),
-        sa.ForeignKeyConstraint(
-            ["customer_id", "company_id"], ["customers.id", "customers.company_id"]
-        ),
         sa.UniqueConstraint("package_id", name="uq_receivables_package_id"),
         sa.UniqueConstraint("id", "company_id", name="uq_receivables_id_company_id"),
         sa.CheckConstraint("amount > 0", name="amount_positive"),

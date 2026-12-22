@@ -41,11 +41,8 @@ def upgrade() -> None:
             ["invoice_packages.id", "invoice_packages.company_id"],
             name=op.f("fk_receivables_package_id_invoice_packages"),
         ),
-        sa.ForeignKeyConstraint(
-            ["customer_id", "company_id"],
-            ["customers.id", "customers.company_id"],
-            name=op.f("fk_receivables_customer_id_customers"),
-        ),
+        # no customer FK: it would lock the customer row during export and deadlock with rule
+        # updates; the package FK already pins the tenant and customer
         sa.PrimaryKeyConstraint("id", name=op.f("pk_receivables")),
         sa.UniqueConstraint("package_id", name=op.f("uq_receivables_package_id")),
         sa.UniqueConstraint("id", "company_id", name=op.f("uq_receivables_id_company_id")),
