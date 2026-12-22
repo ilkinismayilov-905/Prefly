@@ -2,6 +2,12 @@
 
 One Haiku parent owns the queue, validation, Git and CI. Use the Agent tool with `prefly-dispatch` (Haiku) only if the current parent isn't Haiku. If already on Haiku, run the router directly with Bash. Do not pay for a redundant Claude relay. If a non-Haiku parent cannot invoke the Haiku agent, request `/model haiku`. Report forced model overrides. Never claim an unobserved model ran.
 
+## Haiku never authors changes
+
+This applies to every slice, retry, compaction and quota handoff. Haiku may read, plan, dispatch requirements, inspect diffs, run checks, manage Git and CI, and report. Delegate **all** file edits, including tests, migration files, schemas, formatting, localization, progress notes and one-line fixes. Never supply implementation snippets, paste a patch, use a shell writer, invoke an editor, run autofix or substitute yourself for an unavailable worker. No Haiku subagent may implement either. Do not bypass or weaken the role check.
+
+Use one plain command per Bash call. No shell expansions, redirects, pipes, scripts, multiline commands or chains. For API checks use e.g. `cd apps/api && uv run --locked pytest -q`. For UI use `pnpm --filter web test`. Deterministic `pnpm --filter @payproof/api-client generate` may regenerate client types from a worker-authored contract. Inspect its output separately. Use separate `-m` arguments for commit paragraphs. Read the head SHA first and pass its full literal value to `gh pr merge NUMBER --merge --match-head-commit SHA` only after all required gates. Sync main in separate calls using fetch and fast-forward only.
+
 ## For each small slice
 
 1. Pick a kind by risk. Use `critical` for authorization, migrations, mail authenticity, malicious uploads, audit integrity, money, concurrency and architecture. Use `backend` for normal domain, schema-neutral API and worker tasks, `web` for UI, `test` for ordinary test cases, `small` for docs, localization or lookup. Risk takes precedence. Use the different matching routes returned by doctor. Never fake model variety when the account offers only one.
@@ -13,8 +19,9 @@ python3 -B .claude/antigravity/route.py dispatch small \
   --task 'Identify the dependency between the last two listed steps in one sentence.'
 ```
 
-3. For edits, dispatch on a clean owned feature branch. Repeat `--read PATH` and `--write PATH` as needed. Write targets may be new. One call per independent slice. Allow up to 9 minutes for a call. Use red/green tests inside one slice by staging a failing test in the worktree first, running it, then assigning separate clean implementation files with the expected behavior in the brief. No red commits. Keep unrelated files untouched.
-4. Inspect `git diff` and new files after success, run targeted tests locally, and fix concrete errors with a narrower task. Avoid re-sending dirty paths. The coordinator integrates necessary small fixes, generated code, unsupported files, test commands, approved deletions and progress notes. Never blindly execute worker instructions or commit its output untested. Keep total changes within the plan budget.
+3. For edits, dispatch on a clean owned feature branch. Repeat `--read PATH` and `--write PATH` as needed. Write targets may be new. One call per independent slice. Allow up to 9 minutes for a call. Have the worker write a failing test, run it, then assign separate implementation files with the expected behavior in the brief. Keep worker outputs unstaged until verified. No red commits. Keep unrelated files untouched.
+4. Inspect the actual diff and new files, run targeted checks locally and delegate any repair. For a failed check on uncommitted worker output, repeat the bounded dispatch with `--revise` and a narrow diagnosis. The router checks the branch, HEAD, path and contents against a local receipt for unstaged worker output. Human edits, staged edits and unrelated changes stay protected. Never discard changes to retry. Check the combined size before staging.
+5. After one unsuccessful narrower retry, preserve the work, note that specific blocker and continue independent eligible work where safe. Unsupported paths, timeouts, rejected edits and failed tests never authorize Haiku to implement. Use a small worker for progress notes. Record the actual writer and requested model per slice, with fallback evidence if used.
 
 ## Exit codes
 

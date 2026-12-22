@@ -19,6 +19,8 @@ Hər app-in öz `CLAUDE.md` faylı var — həmin qovluqda işləyəndə onu da 
 
 ## Prefly planı üzrə avtomatik iş
 
+**Haiku yalnız koordinator kimi işləyir.** Kod, test, sənəd, konfiqurasiya və hətta bir sətirlik düzəlişi özü yazmır. Shell ilə fayl dəyişmir və hazır patch hazırlamır. Bütün dəyişiklikləri əvvəlcə Antigravity-yə ötürür. Yalnız təsdiqlənmiş kvota tükənəndə rutin işi Sonnet, kritik işi Opus 5.5 icra edir. Xəta, vaxt aşımı və kontekst yenilənməsi bu qaydanı dəyişmir. Təkrar iş üçün `.claude/antigravity/policy.md` sənədinə bax.
+
 `/prefly-agy`, `/prefly-start` və `/prefly-swarm` ilə başlayan və bərpa olunan icralarda məhsul və texniki seçimləri istifadəçiyə qaytarma. `docs/prompts/Prefly-Claude-Master-Plan.md` sənədindəki “Avtonom qərarlar” bölməsini tətbiq et. Asılılığı çatışmayan addımı saxla, uyğun müstəqil işi davam etdir.
 
 ## İş protokolu (məcburi)
