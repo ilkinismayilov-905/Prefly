@@ -14,7 +14,10 @@ from payproof.core.i18n import Msg
 from payproof.domain import receivables as domain
 from payproof.repositories.models.receivables import Receivable, ReceivableEntry
 from payproof.services.audit import record
+from payproof.services.receivable_reminders import enqueue_reminder_job
 
+# Shortcut: per-company timezone is not stored yet.
+_COMPANY_TIMEZONE = "Asia/Baku"
 _UQ_REF = "uq_receivable_entries_receivable_id_kind_reference"
 _UQ_REV = "uq_receivable_entries_reverses_entry_id"
 _DUP_MSG = Msg("Bu istinadla qeyd artıq var.", "An entry with this reference already exists.")
@@ -83,9 +86,28 @@ async def _lock_and_load(
     return rec, await _load_entries(session, company_id, rec.id)
 
 
-async def _commit_entry(session: AsyncSession, entry: ReceivableEntry, ref: str) -> ReceivableEntry:
+async def _commit_entry(
+    session: AsyncSession,
+    rec: Receivable,
+    entries: list[ReceivableEntry],
+    entry: ReceivableEntry,
+    ref: str,
+) -> ReceivableEntry:
     session.add(entry)
     try:
+        await session.flush()
+        bal = domain.balance(
+            rec.amount, (domain.Entry(e.kind, e.amount, e.id) for e in (*entries, entry))
+        )
+        await enqueue_reminder_job(
+            session,
+            company_id=rec.company_id,
+            receivable_id=rec.id,
+            due_date=rec.due_date,
+            balance=bal,
+            company_timezone=_COMPANY_TIMEZONE,
+            today=entry.entry_date,
+        )
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
@@ -147,6 +169,15 @@ async def open_for_export(
         if (existing := await session.scalar(stmt)) is not None:
             return existing
         raise
+    await enqueue_reminder_job(
+        session,
+        company_id=rec.company_id,
+        receivable_id=rec.id,
+        due_date=rec.due_date,
+        balance=rec.amount,
+        company_timezone=_COMPANY_TIMEZONE,
+        today=basis_date if basis_date is not None else dt.datetime.now(dt.UTC).date(),
+    )
     return rec
 
 
@@ -192,7 +223,7 @@ async def record_payment(
         detail={"reference": ref, "amount": str(entry.amount), "currency": currency},
         company_id=company_id,
     )  # fmt: skip
-    return await _commit_entry(session, entry, ref)
+    return await _commit_entry(session, rec, entries, entry, ref)
 
 
 async def reverse_entry(
@@ -237,7 +268,7 @@ async def reverse_entry(
         detail={"reference": ref, "reverses_entry_id": str(orig.id), "amount": str(rev.amount)},
         company_id=company_id,
     )  # fmt: skip
-    return await _commit_entry(session, rev, ref)
+    return await _commit_entry(session, rec, entries, rev, ref)
 
 
 async def get_view(
