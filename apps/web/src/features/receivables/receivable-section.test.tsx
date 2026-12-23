@@ -4,8 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useReceivable } from "./queries";
 import { ReceivableSection } from "./receivable-section";
 
+vi.mock("@/features/auth", () => ({
+  useMe: () => ({ data: { permissions: [] } }),
+}));
+
 vi.mock("./queries", () => ({
   useReceivable: vi.fn(),
+  useRecordPayment: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
 }));
 
 vi.mock("./balance-panel", () => ({
@@ -69,7 +79,12 @@ describe("ReceivableSection", () => {
   });
 
   it("renders the balance panel with the amount string on success", () => {
-    setQueryState({ data: { amount: "125.50" } });
+    setQueryState({
+      data: {
+        amount: "125.50",
+        balance: { amount: "125.50", currency: "AZN" },
+      },
+    });
 
     render(<ReceivableSection packageId="pkg-1" packageStatus="EXPORTED" />);
 
