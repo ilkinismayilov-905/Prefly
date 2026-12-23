@@ -83,7 +83,7 @@ describe("RecordPaymentForm", () => {
     fireEvent.submit(container.querySelector("form")!);
 
     expect(mockMutate).toHaveBeenCalledTimes(1);
-    const body = mockMutate.mock.calls[0][0];
+    const body = mockMutate.mock.calls[0]?.[0];
     expect(body).toEqual({
       amount: "12.50",
       currency: "AZN",
