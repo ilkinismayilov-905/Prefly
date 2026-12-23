@@ -7,7 +7,7 @@ export const receivableKeys = {
   forPackage: (packageId: string) => [...receivableKeys.all, packageId] as const,
 };
 
-export const useReceivable = (packageId: string) =>
+export const useReceivable = (packageId: string, enabled: boolean = true) =>
   useQuery({
     queryKey: receivableKeys.forPackage(packageId),
     queryFn: ({ signal }) =>
@@ -17,5 +17,5 @@ export const useReceivable = (packageId: string) =>
           signal,
         }),
       ),
-    enabled: Boolean(packageId),
+    enabled: enabled && Boolean(packageId),
   });

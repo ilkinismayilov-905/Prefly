@@ -192,7 +192,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
           />
         }
       />
-      <ReceivableSection packageId={id} />
+      <ReceivableSection packageId={id} packageStatus={p.status} />
       <ReadinessBanner pkg={p} onRefresh={() => pkg.refetch()} />
       <DecisionBanner pkg={p} />
       <MatchBanner pkg={p} onReview={canEdit ? () => setMatching(true) : undefined} />

@@ -4,12 +4,14 @@ import { useReceivable } from "./queries";
 
 export interface ReceivableSectionProps {
   packageId: string;
+  packageStatus: string;
 }
 
-export function ReceivableSection({ packageId }: ReceivableSectionProps) {
-  const { data, error, isError, isLoading } = useReceivable(packageId);
+export function ReceivableSection({ packageId, packageStatus }: ReceivableSectionProps) {
+  const isExported = packageStatus === "EXPORTED";
+  const { data, error, isError, isLoading } = useReceivable(packageId, isExported);
 
-  if (packageId === "") {
+  if (packageId === "" || !isExported) {
     return null;
   }
 
