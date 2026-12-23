@@ -199,3 +199,123 @@ def test_overdue_dates_and_aging_buckets(
     assert r.overdue_days(due, Decimal("0.01"), today) == expected_days
     assert r.overdue_days(due, Decimal("0.00"), today) == 0
     assert aging_bucket(days) == expected_bucket
+
+
+def test_outstanding_balance_duplicate_references_and_exact_cents() -> None:
+    rem = r.outstanding_balance(
+        Decimal("1000.00"),
+        [
+            ("tx-1", Decimal("125.45")),
+            ("tx-2", Decimal("274.55")),
+            ("tx-1", Decimal("500.00")),
+            ("tx-3", Decimal("199.99")),
+            ("tx-2", Decimal("1.00")),
+            ("tx-3", Decimal("199.99")),
+        ],
+    )
+    assert rem == Decimal("400.01")
+    assert rem.as_tuple().exponent == -2
+
+    unchanged = r.outstanding_balance(Decimal("42"), [])
+    assert unchanged == Decimal("42.00")
+    assert unchanged.as_tuple().exponent == -2
+
+    scoped = r.outstanding_balance(
+        Decimal("500.00"),
+        [
+            (("tenant-a", "pay-1"), Decimal("100.25")),
+            (("tenant-a", "pay-1"), Decimal("100.25")),
+            (("tenant-b", "pay-1"), Decimal("49.75")),
+        ],
+    )
+    assert scoped == Decimal("350.00")
+    assert scoped.as_tuple().exponent == -2
+
+    penny_left = r.outstanding_balance(
+        Decimal("1.00"),
+        [
+            ("c1", Decimal("0.33")),
+            ("c2", Decimal("0.33")),
+            ("c3", Decimal("0.33")),
+        ],
+    )
+    assert penny_left == Decimal("0.01")
+    assert penny_left.as_tuple().exponent == -2
+
+    overpaid = r.outstanding_balance(
+        Decimal("10.00"),
+        [("o1", Decimal("10.01")), ("o1", Decimal("5.00"))],
+    )
+    assert overpaid == Decimal("-0.01")
+    assert overpaid.as_tuple().exponent == -2
+
+
+def test_outstanding_balance_exact_decimal_rounding_and_non_finite() -> None:
+    rounded = r.outstanding_balance(
+        Decimal("100.005"),
+        [("r1", Decimal("0.005")), ("r2", Decimal("0.004"))],
+    )
+    assert rounded == Decimal("100.00")
+    assert rounded.as_tuple().exponent == -2
+
+    large_exact = r.outstanding_balance(
+        Decimal("9999999999.99"),
+        [("big-1", Decimal("9999999999.98"))],
+    )
+    assert large_exact == Decimal("0.01")
+    assert large_exact.as_tuple().exponent == -2
+
+    for non_finite in (Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")):
+        with pytest.raises(ValueError):
+            r.outstanding_balance(non_finite, [])
+        with pytest.raises(ValueError):
+            r.outstanding_balance(Decimal("10.00"), [("p1", non_finite)])
+        with pytest.raises(ValueError):
+            r.outstanding_balance(
+                Decimal("10.00"),
+                [("p1", Decimal("1.00")), ("p1", non_finite)],
+            )
+
+
+def test_days_overdue_and_aging_bucket_missing_and_leap_dates() -> None:
+    assert r.days_overdue(None, date(2026, 4, 1)) is None
+    assert aging_bucket(None) == "UNKNOWN"
+    assert aging_bucket(None, due_date_known=True) == "UNKNOWN"
+    assert aging_bucket(None, due_date_known=False) == "UNKNOWN"
+    for days in (-10, 0, 1, 30, 31, 60, 61, 90, 91):
+        assert aging_bucket(days, due_date_known=False) == "UNKNOWN"
+
+    assert r.days_overdue(date(2028, 2, 29), date(2028, 2, 28)) == 0
+    assert aging_bucket(r.days_overdue(date(2028, 2, 29), date(2028, 2, 28))) == "CURRENT"
+    assert r.days_overdue(date(2028, 2, 29), date(2028, 2, 29)) == 0
+    assert aging_bucket(r.days_overdue(date(2028, 2, 29), date(2028, 2, 29))) == "CURRENT"
+
+    assert r.days_overdue(date(2026, 2, 28), date(2026, 3, 1)) == 1
+    assert aging_bucket(r.days_overdue(date(2026, 2, 28), date(2026, 3, 1))) == "1-30"
+    assert r.days_overdue(date(2028, 2, 28), date(2028, 3, 1)) == 2
+    assert aging_bucket(r.days_overdue(date(2028, 2, 28), date(2028, 3, 1))) == "1-30"
+
+
+@pytest.mark.parametrize(
+    ("due", "expected_days", "expected_bucket"),
+    [
+        (None, None, "UNKNOWN"),
+        (date(2026, 7, 2), 0, "CURRENT"),
+        (date(2026, 7, 1), 0, "CURRENT"),
+        (date(2026, 6, 30), 1, "1-30"),
+        (date(2026, 6, 1), 30, "1-30"),
+        (date(2026, 5, 31), 31, "31-60"),
+        (date(2026, 5, 2), 60, "31-60"),
+        (date(2026, 5, 1), 61, "61-90"),
+        (date(2026, 4, 2), 90, "61-90"),
+        (date(2026, 4, 1), 91, "90+"),
+        (date(2025, 7, 1), 365, "90+"),
+    ],
+)
+def test_days_overdue_and_aging_bucket_full_timeline(
+    due: date | None, expected_days: int | None, expected_bucket: str
+) -> None:
+    today = date(2026, 7, 1)
+    days = r.days_overdue(due, today)
+    assert days == expected_days
+    assert aging_bucket(days) == expected_bucket
