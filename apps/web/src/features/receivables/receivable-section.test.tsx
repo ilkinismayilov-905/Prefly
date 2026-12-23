@@ -40,7 +40,7 @@ describe("ReceivableSection", () => {
   it("renders a loading section with aria-busy true", () => {
     setQueryState({ isLoading: true });
 
-    const { container } = render(<ReceivableSection packageId="pkg-1" />);
+    const { container } = render(<ReceivableSection packageId="pkg-1" packageStatus="EXPORTED" />);
     const section = container.querySelector("section");
 
     expect(section).not.toBeNull();
@@ -54,7 +54,7 @@ describe("ReceivableSection", () => {
     }) as ApiError;
     setQueryState({ error, isError: true });
 
-    const { container } = render(<ReceivableSection packageId="pkg-1" />);
+    const { container } = render(<ReceivableSection packageId="pkg-1" packageStatus="EXPORTED" />);
 
     expect(container.firstChild).toBeNull();
   });
@@ -62,7 +62,7 @@ describe("ReceivableSection", () => {
   it("renders an alert message on generic error", () => {
     setQueryState({ error: new Error("Request failed"), isError: true });
 
-    render(<ReceivableSection packageId="pkg-1" />);
+    render(<ReceivableSection packageId="pkg-1" packageStatus="EXPORTED" />);
     const alert = screen.getByRole("alert");
 
     expect(alert.textContent).toContain("Balans məlumatlarını yükləmək mümkün olmadı.");
@@ -71,8 +71,22 @@ describe("ReceivableSection", () => {
   it("renders the balance panel with the amount string on success", () => {
     setQueryState({ data: { amount: "125.50" } });
 
-    render(<ReceivableSection packageId="pkg-1" />);
+    render(<ReceivableSection packageId="pkg-1" packageStatus="EXPORTED" />);
 
     expect(screen.getByTestId("balance-panel").textContent).toBe("125.50");
+  });
+
+  it("renders nothing and disables the query when packageStatus is DRAFT", () => {
+    setQueryState({});
+
+    const { container } = render(<ReceivableSection packageId="pkg-1" packageStatus="DRAFT" />);
+    const secondArg = mockUseReceivable.mock.lastCall?.[1];
+    const enabled =
+      typeof secondArg === "boolean"
+        ? secondArg
+        : (secondArg as { enabled?: boolean } | undefined)?.enabled;
+
+    expect(container.firstChild).toBeNull();
+    expect(enabled).toBe(false);
   });
 });

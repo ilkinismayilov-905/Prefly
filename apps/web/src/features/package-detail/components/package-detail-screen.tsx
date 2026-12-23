@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Banner, EmptyState } from "@/components/ui/layout";
 import { Loading, SkeletonBar } from "@/components/ui/skeleton";
+import { ReceivableSection } from "../../receivables/receivable-section";
 import { fieldForCheck } from "../correction";
 import {
   packageMutationKey,
@@ -191,6 +192,7 @@ export function PackageDetailScreen({ id }: { id: string }) {
           />
         }
       />
+      <ReceivableSection packageId={id} packageStatus={p.status} />
       <ReadinessBanner pkg={p} onRefresh={() => pkg.refetch()} />
       <DecisionBanner pkg={p} />
       <MatchBanner pkg={p} onReview={canEdit ? () => setMatching(true) : undefined} />
