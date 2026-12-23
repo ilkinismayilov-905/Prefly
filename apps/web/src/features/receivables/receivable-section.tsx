@@ -1,6 +1,7 @@
 import { ApiError } from "@payproof/api-client";
 import { BalancePanel } from "./balance-panel";
 import { useReceivable } from "./queries";
+import { RecordPaymentForm } from "./record-payment-form";
 
 export interface ReceivableSectionProps {
   packageId: string;
@@ -50,5 +51,10 @@ export function ReceivableSection({ packageId, packageStatus }: ReceivableSectio
     return null;
   }
 
-  return <BalancePanel receivable={data} />;
+  return (
+    <>
+      <BalancePanel receivable={data} />
+      <RecordPaymentForm packageId={packageId} currency={data.balance.currency} />
+    </>
+  );
 }
