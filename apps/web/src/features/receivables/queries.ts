@@ -33,3 +33,17 @@ export const useRecordPayment = (packageId: string) => {
     onSuccess: () => client.invalidateQueries({ queryKey: receivableKeys.forPackage(packageId) }),
   });
 };
+
+export const useReverseEntry = (packageId: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entryId, body }: { entryId: string; body: Schemas["ReverseEntry"] }) =>
+      unwrap(
+        api.POST("/v1/receivable-entries/{entry_id}/reverse", {
+          params: { path: { entry_id: entryId } },
+          body,
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: receivableKeys.forPackage(packageId) }),
+  });
+};
