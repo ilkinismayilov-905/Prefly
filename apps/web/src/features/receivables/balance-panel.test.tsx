@@ -3,9 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BalancePanel } from "./balance-panel";
 
-function makeReceivable(
-  overrides: Partial<Schemas["Receivable"]> = {},
-): Schemas["Receivable"] {
+function makeReceivable(overrides: Partial<Schemas["Receivable"]> = {}): Schemas["Receivable"] {
   return {
     amount: { amount: "1250.50", currency: "AZN" },
     balance: { amount: "450.25", currency: "AZN" },
