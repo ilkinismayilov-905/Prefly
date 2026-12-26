@@ -39,3 +39,30 @@ async def test_operator_post_returns_403(client: httpx.AsyncClient) -> None:
         f"/v1/receivable-entries/{uuid.uuid4()}/reverse", json=_REVERSE, headers=_headers("u1")
     )
     assert r.status_code == 403
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_report_is_readable_by_every_member_and_csv_is_safe(
+    client: httpx.AsyncClient,
+) -> None:
+    for user in ("u1", "u2"):
+        r = await client.get("/v1/receivables", headers=_headers(user))
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert set(body) >= {"items", "totals", "total_count", "excluded_unknown_due"}
+    csv = await client.get("/v1/receivables?format=csv", headers=_headers("u1"))
+    assert csv.status_code == 200
+    assert csv.headers["content-type"].startswith("text/csv")
+    assert csv.text.startswith("\ufeffinvoice_number,customer,currency")
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_report_rejects_bad_filters(client: httpx.AsyncClient) -> None:
+    h = _headers("u1")
+    assert (
+        await client.get("/v1/receivables?from=2026-07-02&to=2026-07-01", headers=h)
+    ).status_code == 422
+    assert (await client.get("/v1/receivables?currency=EUR", headers=h)).status_code in (400, 422)
+    assert (await client.get("/v1/receivables?cursor=%21%21", headers=h)).status_code in (400, 422)
+    assert (await client.get("/v1/receivables?limit=0", headers=h)).status_code in (400, 422)
+    assert (await client.get("/v1/receivables")).status_code == 401

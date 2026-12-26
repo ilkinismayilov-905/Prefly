@@ -1537,6 +1537,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receivables": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receivable report of exported invoices with totals per currency; `format=csv` downloads it (VIEW)
+         * @description One row per receivable of the company, ordered by due date (unknown last) then id. `from`/`to` filter by due date (inclusive); with a range, receivables whose due date is unknown are not listed and are counted in `excluded_unknown_due`. `totals` cover every filtered receivable (not only the page), one entry per currency; currencies are never summed together. CSV: UTF-8 BOM, every row of the filter, formula-safe cells.
+         */
+        get: operations["listReceivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages/{package_id}/receivable": {
         parameters: {
             query?: never;
@@ -2237,6 +2266,42 @@ export interface components {
             reverses_entry_id?: components["schemas"]["Uuid"];
             /** Format: date-time */
             created_at: string;
+        };
+        ReceivableRow: {
+            id: components["schemas"]["Uuid"];
+            package: components["schemas"]["PackageRef"];
+            customer: components["schemas"]["CustomerRef"];
+            amount: components["schemas"]["Money"];
+            balance: components["schemas"]["Money"];
+            /** @enum {string} */
+            paid_state: "UNPAID" | "PARTIAL" | "PAID";
+            /**
+             * Format: date
+             * @description Omitted while the due date is unknown
+             */
+            due_date?: string;
+            /** @description Omitted while the due date is unknown */
+            overdue_days?: number;
+            /**
+             * @description UNKNOWN while the due date is unknown (never counted as current)
+             * @enum {string}
+             */
+            aging_bucket: "CURRENT" | "1-30" | "31-60" | "61-90" | "90+" | "UNKNOWN";
+        };
+        ReceivableTotal: {
+            currency: components["schemas"]["Currency"];
+            count: number;
+            amount: components["schemas"]["Money"];
+            balance: components["schemas"]["Money"];
+            overdue_balance: components["schemas"]["Money"];
+        };
+        ReceivableReport: {
+            items: components["schemas"]["ReceivableRow"][];
+            totals: components["schemas"]["ReceivableTotal"][];
+            /** @description Receivables matching the filter */
+            total_count: number;
+            excluded_unknown_due: number;
+            next_cursor?: string;
         };
         /** @description Amount owed for an exported invoice; balance = amount − payments + reversals. */
         Receivable: {
@@ -6901,6 +6966,54 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listReceivables: {
+        parameters: {
+            query?: {
+                customer_id?: components["schemas"]["Uuid"];
+                currency?: components["schemas"]["Currency"];
+                /** @description Due date from (inclusive) */
+                from?: string;
+                /** @description Due date to (inclusive) */
+                to?: string;
+                format?: "json" | "csv";
+                limit?: number;
+                /** @description Opaque cursor from `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report (JSON) or all filtered rows as CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableReport"];
+                    /**
+                     * @example invoice_number,customer,currency,amount,balance,paid_state,due_date,overdue_days,aging_bucket
+                     *     INV-1042,Alfa MMC,AZN,6000.00,2500.00,PARTIAL,2026-06-30,12,1-30
+                     */
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
         };
     };
     getPackageReceivable: {
