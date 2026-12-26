@@ -63,3 +63,18 @@ export const useReceivableReport = (query: ReportQuery) =>
 /** The server-built CSV of every filtered row. */
 export const receivableReportCsv = (query: ReportQuery) =>
   unwrap(api.GET("/v1/receivables", { params: { query }, parseAs: "text" })) as Promise<string>;
+
+/** The draft of an overdue reminder; fetched on demand, nothing is sent or stored. */
+export const useReminderPreview = (packageId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...receivableKeys.forPackage(packageId), "reminder"] as const,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/v1/packages/{package_id}/receivable/reminder-preview", {
+          params: { path: { package_id: packageId } },
+          signal,
+        }),
+      ),
+    enabled,
+    retry: false,
+  });
