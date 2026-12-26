@@ -24,6 +24,8 @@ vi.mock("./queries", () => ({
   }),
 }));
 
+vi.mock("./reminder-preview", () => ({ ReminderPreview: () => null }));
+
 vi.mock("./balance-panel", () => ({
   BalancePanel: ({ receivable }: { receivable: { amount: string } }) => (
     <div data-testid="balance-panel">{receivable.amount}</div>
