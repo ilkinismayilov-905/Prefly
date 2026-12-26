@@ -66,3 +66,10 @@ async def test_report_rejects_bad_filters(client: httpx.AsyncClient) -> None:
     assert (await client.get("/v1/receivables?cursor=%21%21", headers=h)).status_code in (400, 422)
     assert (await client.get("/v1/receivables?limit=0", headers=h)).status_code in (400, 422)
     assert (await client.get("/v1/receivables")).status_code == 401
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_reminder_preview_needs_the_manage_permission(client: httpx.AsyncClient) -> None:
+    url = f"/v1/packages/{uuid.uuid4()}/receivable/reminder-preview"
+    assert (await client.get(url, headers=_headers("u1"))).status_code == 403  # operator
+    assert (await client.get(url, headers=_headers("u2"))).status_code in (403, 404)

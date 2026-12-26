@@ -127,6 +127,22 @@ export const receivableHandlers = (ctx: Ctx) => [
       });
     }),
   ),
+  http.get(
+    "*/v1/packages/:package_id/receivable/reminder-preview",
+    route(ctx, ({ request, params }, db) => {
+      requirePermission(currentUser(db, request), "MANAGE_RECEIVABLES");
+      const pkg = packageOf(db, params.package_id);
+      if (!isExported(pkg)) throw notFound();
+      // the demo has no ledger: the whole invoice is unpaid and its fixed due date has passed
+      const amount = `${formatTwoDecimals(pkg.invoice.total)} ${pkg.currency}`;
+      return json({
+        status: "DRAFT",
+        subject: `Gecikmiş ödəniş xatırlatması: ${amount}`,
+        body: `Hörmətli ${customerRef(db, pkg.customer_id).name},\n\nSon ödəniş tarixi ${FIXED_DUE_DATE} olan ${amount} məbləğində ödənişinizin vaxtı keçib. Zəhmət olmasa gecikmiş ödənişi ən qısa zamanda həyata keçirin.`,
+        send_enabled: false,
+      });
+    }),
+  ),
   http.post(
     "*/v1/packages/:package_id/receivable/payments",
     route(ctx, ({ request }, db) => {

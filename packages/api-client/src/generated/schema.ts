@@ -1622,6 +1622,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/packages/{package_id}/receivable/reminder-preview": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Preview of the overdue payment reminder draft; nothing is sent (MANAGE_RECEIVABLES)
+         * @description Builds the draft text from the current balance and due date. `send_enabled` is always false here: external delivery is a separate, disabled-by-default adapter. A receivable that is paid, not yet due or without a known due date has no reminder and answers `409` with `details.reason` `NOT_OVERDUE`, `PAID` or `DUE_DATE_UNKNOWN`.
+         */
+        get: operations["getReceivableReminderPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receivable-entries/{entry_id}/reverse": {
         parameters: {
             query?: never;
@@ -2266,6 +2297,14 @@ export interface components {
             reverses_entry_id?: components["schemas"]["Uuid"];
             /** Format: date-time */
             created_at: string;
+        };
+        ReminderPreview: {
+            /** @enum {string} */
+            status: "DRAFT";
+            subject: string;
+            body: string;
+            /** @enum {boolean} */
+            send_enabled: false;
         };
         ReceivableRow: {
             id: components["schemas"]["Uuid"];
@@ -7088,6 +7127,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    getReceivableReminderPreview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Language of user-facing texts: `az` (default) or `en`. The server also accepts standard
+                 *     header syntax (`en-GB`, `en;q=0.8, az;q=0.5`); any other language falls back to `az`.
+                 *     Responses carry `Vary: Accept-Language`. Check results stored before English existed are
+                 *     returned in `az` until the package is re-validated.
+                 * @example en
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                package_id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderPreview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     reverseReceivableEntry: {

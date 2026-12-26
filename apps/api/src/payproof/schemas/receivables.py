@@ -2,7 +2,7 @@
 
 import datetime as dt
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
@@ -105,3 +105,10 @@ class ReceivableReport(BaseModel):
     @model_serializer(mode="wrap")
     def _serialize(self, handler: SerializerFunctionWrapHandler) -> Any:
         return _omit_nulls(handler(self), ("next_cursor",))
+
+
+class ReminderPreview(BaseModel):
+    status: Literal["DRAFT"]
+    subject: str
+    body: str
+    send_enabled: Literal[False] = False
