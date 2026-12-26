@@ -77,7 +77,7 @@ async def test_upload_and_batch_item_with_one_number_make_one_package(
             bind_tenant(s, COMPANY_ID)
             return (await s.get_one(ImportBatchItem, item_id)).status
 
-    outcome = await asyncio.gather(upload(), batch())
+    outcome = tuple(await asyncio.gather(upload(), batch()))
     assert outcome in (("CREATED", "DUPLICATE"), ("DUPLICATE", "READY")), outcome
     async with sessions() as s:
         bind_tenant(s, COMPANY_ID)
