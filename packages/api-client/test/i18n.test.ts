@@ -121,6 +121,7 @@ describe("login, shell and action texts", () => {
     "Genişləndir",
     "Paket axtar",
     "Kütləvi idxal",
+    "Debitor borcu", // receivable report nav item (W-45)
     "Bildirişlər tezliklə",
     "Çıxış",
     "Sil",
