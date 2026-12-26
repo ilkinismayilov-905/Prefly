@@ -250,6 +250,7 @@ export const shellText: En<"shellText"> = {
     overview: "Overview",
     packages: "Invoice packages",
     imports: "Bulk import",
+    receivables: "Receivables",
     tasks: "Tasks",
     customers: "Customers",
     rules: "Customer rules",
