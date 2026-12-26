@@ -10,6 +10,7 @@ import { Banner, EmptyState, PageHeader } from "@/components/ui/layout";
 import { QueryError } from "@/components/ui/query-error";
 import { Loading, SkeletonBar } from "@/components/ui/skeleton";
 import { useCan } from "@/features/auth";
+import { CustomerReceivables } from "@/features/receivables/report";
 import { useArchiveCustomer, useCustomerProfile } from "../queries";
 import { CustomerForm } from "./customer-form";
 import { ContractsSection } from "./customer-contracts";
@@ -116,6 +117,7 @@ export function CustomerProfileScreen({ id }: { id: string }) {
         <CustomerHistory customerId={c.id} />
         <NotConnectedSection title={t.sections.issues} body={t.issuesNotConnected} />
         <ContractsSection customerId={c.id} />
+        <CustomerReceivables customerId={c.id} />
         <NotConnectedSection title={t.sections.accounting} body={t.accountingNotConnected} />
       </div>
       <CustomerForm customer={c} open={editing} onOpenChange={setEditing} />
