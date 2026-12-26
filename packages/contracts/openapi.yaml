@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.24.0
+  version: 0.26.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2294,6 +2294,55 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/receivables:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [receivables]
+      operationId: listReceivables
+      summary: Receivable report of exported invoices with totals per currency; `format=csv` downloads it (VIEW)
+      description: >-
+        One row per receivable of the company, ordered by due date (unknown last) then id.
+        `from`/`to` filter by due date (inclusive); with a range, receivables whose due date is
+        unknown are not listed and are counted in `excluded_unknown_due`. `totals` cover every
+        filtered receivable (not only the page), one entry per currency; currencies are never
+        summed together. CSV: UTF-8 BOM, every row of the filter, formula-safe cells.
+      parameters:
+        - { name: customer_id, in: query, schema: { $ref: "#/components/schemas/Uuid" } }
+        - { name: currency, in: query, schema: { $ref: "#/components/schemas/Currency" } }
+        - {
+            name: from,
+            in: query,
+            description: Due date from (inclusive),
+            schema: { type: string, format: date },
+          }
+        - {
+            name: to,
+            in: query,
+            description: Due date to (inclusive),
+            schema: { type: string, format: date },
+          }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 50 },
+          }
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The report (JSON) or all filtered rows as CSV
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceivableReport" }
+            text/csv:
+              schema: { type: string }
+              example: |
+                invoice_number,customer,currency,amount,balance,paid_state,due_date,overdue_days,aging_bucket
+                INV-1042,Alfa MMC,AZN,6000.00,2500.00,PARTIAL,2026-06-30,12,1-30
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /v1/packages/{package_id}/receivable:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -2335,6 +2384,29 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/receivable/reminder-preview:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [receivables]
+      operationId: getReceivableReminderPreview
+      summary: Preview of the overdue payment reminder draft; nothing is sent (MANAGE_RECEIVABLES)
+      description: >-
+        Builds the draft text from the current balance and due date. `send_enabled` is always
+        false here: external delivery is a separate, disabled-by-default adapter. A receivable
+        that is paid, not yet due or without a known due date has no reminder and answers `409`
+        with `details.reason` `NOT_OVERDUE`, `PAID` or `DUE_DATE_UNKNOWN`.
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderPreview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/receivable-entries/{entry_id}/reverse:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3349,6 +3421,53 @@ components:
         note: { type: string, maxLength: 500 }
         reverses_entry_id: { $ref: "#/components/schemas/Uuid" }
         created_at: { type: string, format: date-time }
+    ReminderPreview:
+      type: object
+      additionalProperties: false
+      required: [status, subject, body, send_enabled]
+      properties:
+        status: { type: string, enum: [DRAFT] }
+        subject: { type: string }
+        body: { type: string }
+        send_enabled: { type: boolean, enum: [false] }
+    ReceivableRow:
+      type: object
+      additionalProperties: false
+      required: [id, package, customer, amount, balance, paid_state, aging_bucket]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        package: { $ref: "#/components/schemas/PackageRef" }
+        customer: { $ref: "#/components/schemas/CustomerRef" }
+        amount: { $ref: "#/components/schemas/Money" }
+        balance: { $ref: "#/components/schemas/Money" }
+        paid_state: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        due_date: { type: string, format: date, description: Omitted while the due date is unknown }
+        overdue_days:
+          { type: integer, minimum: 0, description: Omitted while the due date is unknown }
+        aging_bucket:
+          type: string
+          enum: [CURRENT, 1-30, 31-60, 61-90, 90+, UNKNOWN]
+          description: UNKNOWN while the due date is unknown (never counted as current)
+    ReceivableTotal:
+      type: object
+      additionalProperties: false
+      required: [currency, count, amount, balance, overdue_balance]
+      properties:
+        currency: { $ref: "#/components/schemas/Currency" }
+        count: { type: integer }
+        amount: { $ref: "#/components/schemas/Money" }
+        balance: { $ref: "#/components/schemas/Money" }
+        overdue_balance: { $ref: "#/components/schemas/Money" }
+    ReceivableReport:
+      type: object
+      additionalProperties: false
+      required: [items, totals, total_count, excluded_unknown_due]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ReceivableRow" } }
+        totals: { type: array, items: { $ref: "#/components/schemas/ReceivableTotal" } }
+        total_count: { type: integer, description: Receivables matching the filter }
+        excluded_unknown_due: { type: integer }
+        next_cursor: { type: string }
     Receivable:
       type: object
       additionalProperties: false

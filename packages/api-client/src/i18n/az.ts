@@ -263,6 +263,7 @@ export const shellText = {
     overview: "İcmal",
     packages: "Faktura paketləri",
     imports: "Kütləvi idxal",
+    receivables: "Debitor borcu",
     tasks: "Tapşırıqlar",
     customers: "Müştərilər",
     rules: "Müştəri qaydaları",
