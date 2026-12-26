@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prefly API
-  version: 0.25.0
+  version: 0.26.0
   description: |
     Prefly (formerly PayProof) P0 API contract — the single source of truth (docs/architecture/api-contract.md).
     Conventions: `snake_case` fields; money is a decimal **string** with its currency, never a float;
@@ -2384,6 +2384,29 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/packages/{package_id}/receivable/reminder-preview:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/PackageId"
+    get:
+      tags: [receivables]
+      operationId: getReceivableReminderPreview
+      summary: Preview of the overdue payment reminder draft; nothing is sent (MANAGE_RECEIVABLES)
+      description: >-
+        Builds the draft text from the current balance and due date. `send_enabled` is always
+        false here: external delivery is a separate, disabled-by-default adapter. A receivable
+        that is paid, not yet due or without a known due date has no reminder and answers `409`
+        with `details.reason` `NOT_OVERDUE`, `PAID` or `DUE_DATE_UNKNOWN`.
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderPreview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/receivable-entries/{entry_id}/reverse:
     parameters:
       - $ref: "#/components/parameters/AcceptLanguage"
@@ -3398,6 +3421,15 @@ components:
         note: { type: string, maxLength: 500 }
         reverses_entry_id: { $ref: "#/components/schemas/Uuid" }
         created_at: { type: string, format: date-time }
+    ReminderPreview:
+      type: object
+      additionalProperties: false
+      required: [status, subject, body, send_enabled]
+      properties:
+        status: { type: string, enum: [DRAFT] }
+        subject: { type: string }
+        body: { type: string }
+        send_enabled: { type: boolean, enum: [false] }
     ReceivableRow:
       type: object
       additionalProperties: false
