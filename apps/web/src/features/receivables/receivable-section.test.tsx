@@ -10,6 +10,12 @@ vi.mock("@/features/auth", () => ({
 
 vi.mock("./queries", () => ({
   useReceivable: vi.fn(),
+  useReverseEntry: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
   useRecordPayment: () => ({
     mutate: vi.fn(),
     isPending: false,
