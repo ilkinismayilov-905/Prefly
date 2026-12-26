@@ -3,6 +3,7 @@ import { BalancePanel } from "./balance-panel";
 import { Ledger } from "./ledger";
 import { useReceivable } from "./queries";
 import { RecordPaymentForm } from "./record-payment-form";
+import { ReminderPreview } from "./reminder-preview";
 
 export interface ReceivableSectionProps {
   packageId: string;
@@ -56,6 +57,7 @@ export function ReceivableSection({ packageId, packageStatus }: ReceivableSectio
     <>
       <BalancePanel receivable={data} />
       <Ledger packageId={packageId} entries={data.entries ?? []} />
+      <ReminderPreview packageId={packageId} overdueDays={data.overdue_days} />
       <RecordPaymentForm packageId={packageId} currency={data.balance.currency} />
     </>
   );
