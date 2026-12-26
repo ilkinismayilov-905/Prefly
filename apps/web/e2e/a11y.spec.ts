@@ -8,6 +8,8 @@ const PAGES = [
   { path: "/tasks", ready: "Tapşırıqlar" },
   { path: "/rules", ready: "Müştəri qaydaları" },
   { path: "/audit", ready: "Audit tarixçəsi" },
+  { path: "/receivables", ready: "Debitor borcu" },
+  { path: "/imports", ready: "Kütləvi idxal" },
 ];
 
 for (const scheme of ["light", "dark"] as const) {
