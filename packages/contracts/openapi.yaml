@@ -2310,10 +2310,24 @@ paths:
       parameters:
         - { name: customer_id, in: query, schema: { $ref: "#/components/schemas/Uuid" } }
         - { name: currency, in: query, schema: { $ref: "#/components/schemas/Currency" } }
-        - { name: from, in: query, description: Due date from (inclusive), schema: { type: string, format: date } }
-        - { name: to, in: query, description: Due date to (inclusive), schema: { type: string, format: date } }
+        - {
+            name: from,
+            in: query,
+            description: Due date from (inclusive),
+            schema: { type: string, format: date },
+          }
+        - {
+            name: to,
+            in: query,
+            description: Due date to (inclusive),
+            schema: { type: string, format: date },
+          }
         - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 50 },
+          }
         - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
@@ -3396,7 +3410,8 @@ components:
         balance: { $ref: "#/components/schemas/Money" }
         paid_state: { type: string, enum: [UNPAID, PARTIAL, PAID] }
         due_date: { type: string, format: date, description: Omitted while the due date is unknown }
-        overdue_days: { type: integer, minimum: 0, description: Omitted while the due date is unknown }
+        overdue_days:
+          { type: integer, minimum: 0, description: Omitted while the due date is unknown }
         aging_bucket:
           type: string
           enum: [CURRENT, 1-30, 31-60, 61-90, 90+, UNKNOWN]
