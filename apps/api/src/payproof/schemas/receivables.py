@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler
 
 from payproof.domain.enums import Currency
 from payproof.domain.receivables import EntryKind, PaidState
-from payproof.schemas.packages import Money
+from payproof.schemas.packages import CustomerRef, Money, PackageRef
 
 MONEY_PATTERN = r"^-?(0|[1-9][0-9]*)\.[0-9]{2}$"
 
@@ -69,3 +69,39 @@ class RecordPayment(ReverseEntry):
     amount: str = Field(pattern=MONEY_PATTERN)
     currency: Currency
     entry_date: dt.date
+
+
+class ReceivableRow(BaseModel):
+    id: uuid.UUID
+    package: PackageRef
+    customer: CustomerRef
+    amount: Money
+    balance: Money
+    paid_state: PaidState
+    due_date: dt.date | None = None
+    overdue_days: int | None = None
+    aging_bucket: str
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> Any:
+        return _omit_nulls(handler(self), ("due_date", "overdue_days"))
+
+
+class ReceivableTotal(BaseModel):
+    currency: Currency
+    count: int
+    amount: Money
+    balance: Money
+    overdue_balance: Money
+
+
+class ReceivableReport(BaseModel):
+    items: list[ReceivableRow]
+    totals: list[ReceivableTotal]
+    total_count: int
+    excluded_unknown_due: int
+    next_cursor: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> Any:
+        return _omit_nulls(handler(self), ("next_cursor",))
