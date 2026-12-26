@@ -23,10 +23,12 @@ from payproof.schemas.receivables import (
     ReceivableRow,
     ReceivableTotal,
     RecordPayment,
+    ReminderPreview,
     ReverseEntry,
 )
 from payproof.services import receivable_report as report
 from payproof.services import receivables as svc
+from payproof.services import reminder_preview
 
 router = APIRouter(tags=["receivables"])
 Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
@@ -139,6 +141,19 @@ async def get_receivable(package_id: uuid.UUID, session: Session, member: Viewer
         entries=[_entry_out(e) for e in view.entries],
         opened_at=rec.opened_at,
     )
+
+
+@router.get("/packages/{package_id}/receivable/reminder-preview")
+async def get_reminder_preview(
+    package_id: uuid.UUID, session: Session, member: Manager
+) -> ReminderPreview:
+    draft = await reminder_preview.build(
+        session,
+        company_id=member.company_id,
+        package_id=package_id,
+        today=dt.datetime.now(dt.UTC).date(),
+    )
+    return ReminderPreview(status="DRAFT", subject=draft.subject, body=draft.body)
 
 
 @router.post("/packages/{package_id}/receivable/payments", status_code=201)

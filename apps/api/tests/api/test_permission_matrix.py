@@ -112,6 +112,7 @@ EXPECTED: dict[tuple[str, str], Permission | str] = {
     ("POST", "/v1/comments/{comment_id}/hide"): P.COMMENT,  # own, or MODERATE_COMMENTS
     ("GET", "/v1/receivables"): P.VIEW,
     ("GET", "/v1/packages/{package_id}/receivable"): P.VIEW,
+    ("GET", "/v1/packages/{package_id}/receivable/reminder-preview"): P.MANAGE_RECEIVABLES,
     ("POST", "/v1/packages/{package_id}/receivable/payments"): P.MANAGE_RECEIVABLES,
     ("POST", "/v1/receivable-entries/{entry_id}/reverse"): P.MANAGE_RECEIVABLES,
 }
