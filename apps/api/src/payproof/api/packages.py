@@ -17,7 +17,7 @@ from payproof.schemas import packages as s
 from payproof.schemas.auth import UserRef
 from payproof.schemas.detail import PackageDetail
 from payproof.schemas.metrics import Dashboard
-from payproof.services import duplicates, package_list
+from payproof.services import duplicates, package_list, package_list_sql
 from payproof.services.dashboard import build_dashboard
 from payproof.services.package_detail import package_detail
 from payproof.services.package_query import load_states
@@ -80,6 +80,8 @@ async def list_packages(
     cursor: str | None = None,
 ) -> s.PackagePage:
     query = replace(f, sort=sort, limit=limit, cursor=cursor)
+    if package_list_sql.handles(query):
+        return await package_list_sql.list_page(session, query)
     return package_list.page(await load_states(session), query)
 
 
