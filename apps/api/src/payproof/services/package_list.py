@@ -1,6 +1,7 @@
 """GET /v1/packages: filter, sort and page package states (port of the mock list handler).
-shortcut: filtering and sorting run in memory over the tenant's live packages; move them into
-SQL once a tenant has thousands of packages."""
+shortcut: filtering and sorting run in memory over the tenant's live packages. Column-only
+filters and sorts are already paged in SQL (package_list_sql); status, issue, text search and
+sorts by derived state still need every package's state."""
 
 import datetime as dt
 import uuid

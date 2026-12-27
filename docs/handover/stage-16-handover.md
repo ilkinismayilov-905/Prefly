@@ -82,7 +82,7 @@ PR nömrələrinin tam siyahısı `docs/progress/prefly.md`-dədir; burada əsas
 | Davamlılıq: boş DB, migrasiya/seed təkrarı | `test_resilience_migrations` ([#192](https://github.com/ilkinismayilov-905/Prefly/pull/192)) | — |
 | Storage xətası, AI timeout, worker bərpası | `test_upload_service` (`fail_put`), `test_llm_extraction`, `test_job_queue`, `test_runner`, `test_import_resume` | Real S3/Claude kəsilməsi sınanmayıb, fake ilə modelləşdirilib |
 | SSE reconnect | `test_events_api` (`Last-Event-ID`) | Mock rejimdə uzun gözləmədə axın `ERR_CONNECTION_REFUSED` yazır — ayrıca araşdırılmalı |
-| Həcm | `test_volume_baseline` (opt-in) | Siyahı p95 xəttidir: 214 sətir ≈ 226 ms, 2014 sətir ≈ 806 ms (lokal). Böyük həcm üçün DB tərəfli səhifələmə lazımdır |
+| Həcm | `test_volume_baseline` (opt-in) | Əvvəl siyahı p95 xətti idi (2014 sətir ≈ 806 ms, lokal). Sütunlara əsaslanan filtr/sıralamada (müştəri, məsul, tarix; sort: nömrə, müştəri, tarix, yenilənmə, məsul) DB tərəfli səhifələmə ilə ≈ 88 ms. Status, `issue`, mətn axtarışı və törəmə sahə sıralaması (status, məbləğ, bloklayan, problem yaşı) hələ yaddaşdadır |
 | Səhifə düzümü və əlçatanlıq | `e2e/layout-sweep.spec.ts`, `e2e/a11y.spec.ts` ([#193](https://github.com/ilkinismayilov-905/Prefly/pull/193)) | Vizual snapshot müqayisəsi yoxdur; yalnız overflow + axe. EN dil yoxlaması əlavə edilməyib |
 | Mobil təsdiqçi PWA | ayrı repo | Bu repoda test yoxdur |
 
