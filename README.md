@@ -42,6 +42,7 @@ Qısa: qayda mühərriki, versiya/təsdiq/ixrac məntiqi, audit, canlı yeniləm
 - Roadmap və step-lər: `docs/roadmap/`
 - Prompt-lar: `docs/prompts/`
 - Progress: `docs/progress/`
+- Təhvil (rol matrisi, konfiqurasiya, rollback, funksiya→test xəritəsi): `docs/handover/stage-16-handover.md`
 
 ## Prototip
 `docs/product/prototype/payproof-prototype.html` faylını brauzerdə açın — internetsiz işləyir, veb və mobil görünüşləri, 13 addımlı demo bələdçisi var. Implementasiyada ekranlar, mətnlər, statuslar və demo dataset buradan götürülür.
